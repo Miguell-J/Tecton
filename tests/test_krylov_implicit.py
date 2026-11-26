@@ -231,3 +231,13 @@ def test_adjoint_memory_is_independent_of_solver_iterations() -> None:
         pytest.skip("memory_analysis indisponível neste backend")
     assert mem_large.temp_size_in_bytes == mem_small.temp_size_in_bytes
     assert mem_large.temp_size_in_bytes < 64 * n * 8  # nenhuma estrutura O(n·maxiter) ou O(n²)
+
+
+def test_cg_reaches_true_residual_after_recursive_residual_drifts() -> None:
+    """Sistema diagonal SPD em precisão simples, com tolerância próxima ao piso numérico."""
+    diag = jnp.geomspace(jnp.float32(1), jnp.float32(1000), 32)
+    b = jnp.ones_like(diag)
+    cfg = KrylovConfig("cg", rtol=2e-7, maxiter=300)
+    x, info = krylov_solve(lambda v: diag * v, b, cfg)
+    assert bool(info.converged) and int(info.iterations) <= cfg.maxiter
+    assert float(jnp.linalg.norm(b - diag * x)) <= 2e-7 * float(jnp.linalg.norm(b))
