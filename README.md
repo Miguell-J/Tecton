@@ -100,7 +100,7 @@ de graus de liberdade e **independente do número de iterações** do solver (te
 * O pré-condicionador do escoamento é diagonal por blocos (Jacobi na velocidade, diagonal do
   complemento de Schur na pressão): as iterações crescem com a malha. Stokes usa MINRES
   (robusto); **Navier–Stokes** usa GMRES com reinício grande e é **experimental em malhas
-  finas** (melhoria futura: multigrid geométrico no bloco de velocidade).
+  finas** com o pré-condicionador padrão. O ex03 aceita `--multigrid` para aplicar um ciclo V no bloco de velocidade. [Validação e próximos passos](docs/MULTIGRID.md)
 * O termo advectivo da difusão é Galerkin padrão (adequado para Péclet de célula moderado).
 * As configurações completas dos exemplos não foram executadas na máquina de desenvolvimento
   (CPU, 7 GB de RAM); foram validadas em miniatura e os critérios de aceite são impressos ao

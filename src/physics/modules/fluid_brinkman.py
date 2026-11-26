@@ -17,8 +17,8 @@ tangenciais; a pressão é definida a menos de constante e é fixada numa célul
 :math:`\\oint\\mathbf g\\cdot\\mathbf n = 0`, verificada na construção).
 
 Com a fixação simétrica (a pressão fixada também é removida do gradiente) o Jacobiano de
-Stokes–Brinkman é **simétrico indefinido** (ponto de sela): resolve-se com GMRES
-pré-condicionado por blocos diagonais — Jacobi na velocidade e a diagonal do complemento de
+Stokes–Brinkman é **simétrico indefinido** (ponto de sela) e usa MINRES com Jacobi ou
+ciclo V geométrico na velocidade e a diagonal do complemento de
 Schur :math:`B\\,\\mathrm{diag}(A)^{-1}B^T` na pressão. O termo convectivo (forma de
 divergência, MAC clássico) torna o operador não simétrico e não linear (Newton–Krylov).
 
@@ -41,6 +41,7 @@ from geom.projection import DesignMask
 from physics.adjoint import KrylovConfig, SolverConfig
 from physics.base import Coupled, PhysicsModule
 from physics.materials import Brinkman, MaterialLaw
+from physics.modules.mac_multigrid import VelocityCycle
 from utils.grid import Grid, default_float_dtype
 
 VelocityBC = Callable[[np.ndarray], np.ndarray]
@@ -90,6 +91,18 @@ def _with_ghosts(v: jax.Array, axis: int, wall_lo: jax.Array, wall_hi: jax.Array
     return jnp.concatenate([2.0 * wall_lo - first, v, 2.0 * wall_hi - last], axis=axis)
 
 
+class MACPreconditioner(eqx.Module):
+    cycles: tuple[VelocityCycle, ...]
+    pressure_inverse: jax.Array
+
+    def __call__(self, rhs: FlowState) -> FlowState:
+        velocity = []
+        for axis, (cycle, v) in enumerate(zip(self.cycles, rhs.velocity, strict=True)):
+            interior = _sl(v.ndim, axis, slice(1, -1))
+            velocity.append(v.at[interior].set(cycle.cycle(v[interior])))
+        return FlowState(tuple(velocity), self.pressure_inverse * rhs.pressure)
+
+
 class BrinkmanFlow(PhysicsModule):
     """Stokes / Navier–Stokes–Brinkman estacionário em malha MAC (2D/3D)."""
 
@@ -98,6 +111,7 @@ class BrinkmanFlow(PhysicsModule):
     brinkman: MaterialLaw
     viscosity: float = eqx.field(static=True)
     convection: bool = eqx.field(static=True)
+    multigrid: bool = eqx.field(static=True)
     pin_index: tuple[int, ...] = eqx.field(static=True)
     face_values: tuple[jax.Array, ...]  # valores de Dirichlet nas faces normais de fronteira
     face_mask: tuple[jax.Array, ...]  # faces normais de fronteira
@@ -117,6 +131,7 @@ class BrinkmanFlow(PhysicsModule):
         body_force: tuple[float, ...] | None = None,
         design_mask: DesignMask | None = None,
         krylov: KrylovConfig | None = None,
+        multigrid: bool = False,
         flux_rtol: float = 1e-9,
         balance_flux: bool = False,
         dtype: Any = None,
@@ -129,13 +144,14 @@ class BrinkmanFlow(PhysicsModule):
         self.design_mask = design_mask
         self.viscosity = float(viscosity)
         self.convection = bool(convection)
+        self.multigrid = multigrid
         self.brinkman = brinkman if brinkman is not None else Brinkman(1e4 * viscosity, q=1.0)
         self.pin_index = (0,) * nd
         # O pré-condicionador de blocos diagonais é fraco para o bloco de velocidade (iterações
         # crescem com a malha). GMRES(m) reiniciado estagna no ponto de sela simétrico (medido:
         # cavidade 3D 6³ sem convergência em 20 mil its. com m=150) e, com convecção, exige
         # m grande (Kovasznay 12×16: não converge com m=120; 407 its. com m=600). Navier–Stokes
-        # em malhas finas é experimental (melhoria futura: multigrid no bloco de velocidade).
+        # em malhas finas é experimental. multigrid=True aplica um ciclo V na velocidade.
         # Stokes–Brinkman (simétrico indefinido): MINRES, sem reinício. Navier–Stokes (não
         # simétrico): GMRES com reinício grande.
         default = (
@@ -358,6 +374,19 @@ class BrinkmanFlow(PhysicsModule):
         schur = schur.at[self.pin_index].set(1.0)
         inv_p = jnp.where(schur > 0, 1.0 / jnp.where(schur > 0, schur, 1.0), 1.0)
         return FlowState(tuple(inv_v), inv_p)
+
+    def preconditioner(
+        self, rho: jax.Array, coupled: Coupled, penalty: jax.Array | None, state: FlowState
+    ) -> FlowState | MACPreconditioner:
+        diagonal = super().preconditioner(rho, coupled, penalty, state)
+        assert isinstance(diagonal, FlowState)
+        if not self.multigrid:
+            return diagonal
+        cycles = tuple(
+            VelocityCycle(alpha.astype(state.pressure.dtype), self.grid.spacing, self.viscosity, a)
+            for a, alpha in enumerate(self._alpha_faces(rho, penalty))
+        )
+        return MACPreconditioner(cycles, diagonal.pressure)
 
     # ---------------------------------------------------------------- funcionais
     def dissipated_power(

@@ -195,6 +195,8 @@ class SolveInfo(NamedTuple):
 # Solvers de Krylov (laços lax.while_loop; nunca diferenciados)
 # --------------------------------------------------------------------------- #
 def _precond(diag_inv: PyTree | None) -> Operator:
+    if callable(diag_inv):
+        return diag_inv
     if diag_inv is None:
         return lambda v: v
     return lambda v: tree_mul(diag_inv, v)
@@ -617,7 +619,8 @@ def implicit_solve(
         pytree diferenciável :math:`\\boldsymbol\\pi` (densidade, campos acoplados, …).
     preconditioner:
         ``preconditioner(params) -> diag_inv`` (Jacobi, mesma estrutura de ``u``). A diagonal
-        de :math:`A^T` é a de :math:`A`, logo serve também ao sistema adjunto. Não afeta a
+        de :math:`A^T` é a de :math:`A`. Também aceita um pytree chamável que aplica uma
+        inversa aproximada simétrica (SPD para CG/MINRES) no direto e no adjunto. Não afeta a
         solução, portanto não recebe cotangente.
     forward:
         solver direto alternativo ``forward(u0, params) -> (u, SolveInfo)`` (ex.: ponto fixo

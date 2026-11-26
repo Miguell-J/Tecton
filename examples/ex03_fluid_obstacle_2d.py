@@ -62,7 +62,9 @@ CENTER = (1.5, 0.75)
 RADIUS = 0.25
 
 
-def build_module(grid: Grid, viscosity: float, convection: bool) -> BrinkmanFlow:
+def build_module(
+    grid: Grid, viscosity: float, convection: bool, multigrid: bool = False
+) -> BrinkmanFlow:
     def uniform(x: np.ndarray) -> np.ndarray:
         out = np.zeros(x.shape)
         out[..., 0] = 1.0
@@ -84,6 +86,7 @@ def build_module(grid: Grid, viscosity: float, convection: bool) -> BrinkmanFlow
         viscosity=viscosity,
         boundary_velocity=uniform,
         convection=convection,
+        multigrid=multigrid,
         brinkman=Brinkman(alpha_max, q=1.0),
         design_mask=keep_fluid,
     )
@@ -102,7 +105,9 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
     grid = Grid((2 * res, res), (0.0, 0.0), (3.0, 1.5))
-    module = build_module(grid, args.viscosity, args.navier_stokes)
+    module = build_module(
+        grid, args.viscosity, args.navier_stokes, getattr(args, "multigrid", False)
+    )
     h = grid.min_spacing
     model = init_model(
         grid,
@@ -235,6 +240,7 @@ def main() -> None:
     add_common_arguments(
         parser, {"volume_fraction": 0.0, "out": "outputs/ex03", "lr": 2e-3, "beta_area": 2e-3}
     )
+    parser.add_argument("--multigrid", action="store_true", help="ciclo V no bloco de velocidade")
     parser.add_argument("--viscosity", type=float, default=1.0)
     parser.add_argument("--navier-stokes", action="store_true", help="inclui o termo convectivo")
     args = parser.parse_args()

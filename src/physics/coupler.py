@@ -36,10 +36,19 @@ from physics.adjoint import (
     SolveInfo,
     SolverConfig,
     implicit_solve,
+    tree_mul,
     tree_norm,
     tree_sub,
 )
 from physics.base import PhysicsModule
+
+
+def _apply_blocks(blocks: dict[str, PyTree], residual: dict[str, PyTree]) -> dict[str, PyTree]:
+    return {
+        n: block(residual[n]) if callable(block) else tree_mul(block, residual[n])
+        for n, block in blocks.items()
+    }
+
 
 Transfer = Callable[[PyTree, jax.Array], jax.Array]
 
@@ -250,18 +259,16 @@ class MultiPhysics(eqx.Module):
             r, p = prm
             return self.residual(u, r, p)
 
-        def precond_fn(prm: tuple) -> dict[str, PyTree]:
+        def precond_fn(prm: tuple) -> PyTree:
             r, p = prm
             out = {}
             for n in self.order:
                 mod = self.modules[n]
-                d = mod.jacobi_inverse(jax.lax.stop_gradient(mod.effective_density(r)), {}, p)
-                out[n] = (
-                    jax.tree_util.tree_map(jnp.ones_like, u0[n])
-                    if d is None
-                    else jax.tree_util.tree_map(lambda a, b: a.astype(b.dtype), d, u0[n])
+                d = mod.preconditioner(
+                    jax.lax.stop_gradient(mod.effective_density(r)), {}, p, u0[n]
                 )
-            return out
+                out[n] = jax.tree_util.tree_map(jnp.ones_like, u0[n]) if d is None else d
+            return jax.tree_util.Partial(_apply_blocks, out)
 
         def forward_fn(u: dict[str, PyTree], prm: tuple) -> tuple[dict[str, PyTree], SolveInfo]:
             # closure local (hash por identidade): um método ligado faria hash do módulo Equinox,

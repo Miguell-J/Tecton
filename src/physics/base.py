@@ -66,6 +66,13 @@ class PhysicsModule(eqx.Module):
         """Inversa da diagonal de :math:`\\partial\\mathcal R/\\partial\\mathbf u` (pré-condicionador)."""
         return None
 
+    def preconditioner(
+        self, rho: jax.Array, coupled: Coupled, penalty: jax.Array | None, state: PyTree
+    ) -> PyTree | None:
+        """Constrói o pré-condicionador no tipo do estado."""
+        diagonal = self.jacobi_inverse(rho, coupled, penalty)
+        return None if diagonal is None else _cast_like(diagonal, state)
+
     # ------------------------------------------------------------ comportamento
     @property
     def compute_dtype(self) -> np.dtype:
@@ -124,15 +131,14 @@ class PhysicsModule(eqx.Module):
 
         def precond_fn(prm: tuple) -> PyTree | None:
             r, c, p = prm
-            return _cast_like(self.jacobi_inverse(jax.lax.stop_gradient(r), c, p), u0)
+            return self.preconditioner(jax.lax.stop_gradient(r), c, p, u0)
 
-        has_precond = type(self).jacobi_inverse is not PhysicsModule.jacobi_inverse
         return implicit_solve(
             residual_fn,
             u0,
             params,
             self.solver_config(coupled),
-            preconditioner=precond_fn if has_precond else None,
+            preconditioner=precond_fn,
         )
 
 
