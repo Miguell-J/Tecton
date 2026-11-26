@@ -1,0 +1,233 @@
+"""Solvers de Krylov *matrix-free* e diferenciação implícita (``physics/adjoint.py``)."""
+
+from __future__ import annotations
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from physics.adjoint import (
+    KrylovConfig,
+    SolverConfig,
+    implicit_solve,
+    krylov_solve,
+    newton_krylov,
+)
+
+
+def _spd(n: int, key: int, cond: float = 1e3) -> jax.Array:
+    q, _ = jnp.linalg.qr(jax.random.normal(jax.random.PRNGKey(key), (n, n)))
+    eig = jnp.logspace(0, jnp.log10(cond), n)
+    return (q * eig) @ q.T
+
+
+def _nonsym(n: int, key: int) -> jax.Array:
+    a = jax.random.normal(jax.random.PRNGKey(key), (n, n)) / jnp.sqrt(n)
+    return a + 4.0 * jnp.eye(n)
+
+
+@pytest.mark.parametrize("method", ["cg", "bicgstab", "gmres"])
+def test_krylov_solves_against_dense_reference(method: str) -> None:
+    n = 60
+    a = _spd(n, 0) if method == "cg" else _nonsym(n, 1)
+    b = jax.random.normal(jax.random.PRNGKey(2), (n,))
+    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method=method, restart=20))  # type: ignore[arg-type]
+    np.testing.assert_allclose(x, jnp.linalg.solve(a, b), rtol=1e-8, atol=1e-9)
+    assert bool(info.converged) and int(info.iterations) > 0
+    assert float(info.residual_norm) <= 1e-10 * float(jnp.linalg.norm(b)) * (1 + 1e-6)
+
+
+@pytest.mark.parametrize("method", ["cg", "bicgstab", "gmres"])
+def test_jacobi_preconditioning_reduces_iterations(method: str) -> None:
+    n = 80
+    d = jnp.logspace(0, 6, n)  # escala mal condicionada
+    base = _spd(n, 3, cond=10.0) if method == "cg" else _nonsym(n, 4)
+    a = jnp.sqrt(d)[:, None] * base * jnp.sqrt(d)[None, :]
+    b = jnp.ones(n)
+    cfg = KrylovConfig(method=method, maxiter=5000, restart=80)  # type: ignore[arg-type]
+    _, plain = krylov_solve(lambda v: a @ v, b, cfg)
+    x, pre = krylov_solve(lambda v: a @ v, b, cfg, diag_inv=1.0 / jnp.diag(a))
+    assert bool(pre.converged)
+    assert int(pre.iterations) < int(plain.iterations) or not bool(plain.converged)
+    np.testing.assert_allclose(a @ x, b, rtol=1e-7, atol=1e-7)
+
+
+@pytest.mark.parametrize("method", ["cg", "bicgstab", "gmres"])
+def test_zero_rhs_and_pytree_state(method: str) -> None:
+    a = _spd(10, 5)
+    tree_b = {"u": jnp.zeros(6), "v": jnp.zeros(4)}
+
+    def op(t: dict) -> dict:  # type: ignore[type-arg]
+        flat = jnp.concatenate([t["u"], t["v"]])
+        y = a @ flat
+        return {"u": y[:6], "v": y[6:]}
+
+    x, info = krylov_solve(op, tree_b, KrylovConfig(method=method))  # type: ignore[arg-type]
+    assert bool(info.converged) and int(info.iterations) == 0
+    assert float(jnp.max(jnp.abs(x["u"]))) == 0.0
+    b = {"u": jnp.arange(1.0, 7.0), "v": -jnp.ones(4)}
+    x, info = krylov_solve(op, b, KrylovConfig(method=method))  # type: ignore[arg-type]
+    np.testing.assert_allclose(
+        jnp.concatenate([x["u"], x["v"]]),
+        jnp.linalg.solve(a, jnp.concatenate([b["u"], b["v"]])),
+        rtol=1e-8,
+    )
+
+
+def test_minres_symmetric_indefinite_saddle_point() -> None:
+    """Ponto de sela [[A, Bᵀ], [B, 0]] (simétrico indefinido): MINRES com pré-condicionador SPD
+    por blocos converge; CG detecta a indefinição."""
+    n, m = 40, 12
+    a = _spd(n, 20, cond=1e2)
+    bmat = jax.random.normal(jax.random.PRNGKey(21), (m, n))
+    k = jnp.block([[a, bmat.T], [bmat, jnp.zeros((m, m))]])
+    rhs = jax.random.normal(jax.random.PRNGKey(22), (n + m,))
+    schur = jnp.diag(bmat @ jnp.diag(1.0 / jnp.diag(a)) @ bmat.T)
+    prec = jnp.concatenate([1.0 / jnp.diag(a), 1.0 / schur])
+    x, info = krylov_solve(
+        lambda v: k @ v, rhs, KrylovConfig("minres", maxiter=2000), diag_inv=prec
+    )
+    assert bool(info.converged)
+    np.testing.assert_allclose(x, jnp.linalg.solve(k, rhs), rtol=1e-7, atol=1e-8)
+    _, cg_info = krylov_solve(lambda v: k @ v, rhs, KrylovConfig("cg", maxiter=2000), diag_inv=prec)
+    assert not bool(cg_info.converged)
+
+
+def test_maxiter_exhaustion_reports_failure() -> None:
+    a = _spd(50, 6, cond=1e6)
+    _, info = krylov_solve(lambda v: a @ v, jnp.ones(50), KrylovConfig(method="cg", maxiter=3))
+    assert not bool(info.converged) and int(info.iterations) == 3
+
+
+def test_cg_detects_indefinite_operator() -> None:
+    a = jnp.diag(jnp.array([1.0, -1.0, 2.0]))
+    _, info = krylov_solve(lambda v: a @ v, jnp.array([1.0, 1.0, 1.0]), KrylovConfig(method="cg"))
+    assert not bool(info.converged)
+
+
+def test_gmres_lucky_breakdown_exact_in_n_steps() -> None:
+    a = _nonsym(7, 7)
+    b = jnp.arange(1.0, 8.0)
+    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="gmres", restart=50))
+    assert bool(info.converged) and int(info.iterations) <= 7
+    np.testing.assert_allclose(a @ x, b, rtol=1e-9, atol=1e-10)
+
+
+def test_float32_tolerance_default() -> None:
+    a = _spd(30, 8, cond=1e2).astype(jnp.float32)
+    b = jnp.ones(30, jnp.float32)
+    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="cg"))
+    assert x.dtype == jnp.float32 and bool(info.converged)
+    assert float(info.residual_norm) <= 1e-5 * float(jnp.linalg.norm(b)) * 1.01
+
+
+# --------------------------------------------------------------------------- #
+# Diferenciação implícita
+# --------------------------------------------------------------------------- #
+def test_implicit_linear_gradient_matches_dense_formula() -> None:
+    """R(u, θ) = A(θ)u − b(θ): dJ/dθ pelo adjunto = derivada analítica densa."""
+    n = 12
+    base = _spd(n, 9, cond=50.0)
+    c = jax.random.normal(jax.random.PRNGKey(10), (n,))
+
+    def a_of(theta: jax.Array) -> jax.Array:
+        return base + jnp.diag(jnp.exp(theta))
+
+    def objective_dense(theta: jax.Array) -> jax.Array:
+        return jnp.dot(c, jnp.linalg.solve(a_of(theta), jnp.sin(theta)))
+
+    def objective_implicit(theta: jax.Array) -> jax.Array:
+        def res(u: jax.Array, th: jax.Array) -> jax.Array:
+            return a_of(th) @ u - jnp.sin(th)
+
+        u, _ = implicit_solve(res, jnp.zeros(n), theta, SolverConfig(KrylovConfig("cg")))
+        return jnp.dot(c, u)
+
+    theta = jnp.linspace(-1.0, 1.0, n)
+    np.testing.assert_allclose(objective_implicit(theta), objective_dense(theta), rtol=1e-9)
+    np.testing.assert_allclose(
+        jax.grad(objective_implicit)(theta), jax.grad(objective_dense)(theta), rtol=1e-7
+    )
+    np.testing.assert_allclose(
+        jax.jit(jax.grad(objective_implicit))(theta), jax.grad(objective_dense)(theta), rtol=1e-7
+    )
+
+
+def test_implicit_nonlinear_newton_and_closure_capture() -> None:
+    """u³ + u = θ·s (s capturado por closure e diferenciado): du/dθ = s/(3u²+1)."""
+
+    def solve(theta: jax.Array, s: jax.Array) -> jax.Array:
+        def res(u: jax.Array, th: jax.Array) -> jax.Array:
+            return u**3 + u - th * s  # `s` vem da closure (tracer externo)
+
+        cfg = SolverConfig(KrylovConfig("gmres"), linear=False)
+        u, _info = implicit_solve(res, jnp.zeros_like(theta), theta, cfg)
+        return u
+
+    theta = jnp.array([0.3, -2.0, 5.0])
+    s = jnp.array([1.0, 0.5, 2.0])
+    u = solve(theta, s)
+    np.testing.assert_allclose(u**3 + u, theta * s, rtol=1e-9)
+    jac = jax.jacrev(solve)(theta, s)
+    np.testing.assert_allclose(jnp.diag(jac), s / (3 * u**2 + 1), rtol=1e-8)
+    ds = jax.grad(lambda s_: jnp.sum(solve(theta, s_)))(s)  # cotangente da closure
+    np.testing.assert_allclose(ds, theta / (3 * u**2 + 1), rtol=1e-8)
+
+
+def test_nonconvergence_poisons_with_nan_and_info() -> None:
+    a = _spd(40, 11, cond=1e6)
+
+    def res(u: jax.Array, th: jax.Array) -> jax.Array:
+        return a @ u - th
+
+    cfg = SolverConfig(KrylovConfig("cg", maxiter=2))
+    u, info = implicit_solve(res, jnp.zeros(40), jnp.ones(40), cfg)
+    assert not bool(info.converged) and bool(jnp.all(jnp.isnan(u)))
+    u2, info2 = implicit_solve(
+        res,
+        jnp.zeros(40),
+        jnp.ones(40),
+        SolverConfig(KrylovConfig("cg", maxiter=2), on_failure="ignore"),
+    )
+    assert not bool(info2.converged) and bool(jnp.all(jnp.isfinite(u2)))
+
+
+def test_newton_krylov_reports_iterations() -> None:
+    def res(u: jax.Array) -> jax.Array:
+        return jnp.tanh(u) + 0.1 * u - 0.5
+
+    u, info = newton_krylov(res, jnp.zeros(5), SolverConfig(KrylovConfig("gmres"), linear=False))
+    assert bool(info.converged) and int(info.newton_iterations) >= 2
+    np.testing.assert_allclose(res(u), 0.0, atol=1e-12)
+
+
+def test_adjoint_memory_is_independent_of_solver_iterations() -> None:
+    """Guardrail §3.2: memória O(1) em relação às iterações (nada é desenrolado).
+
+    Compara o tamanho temporário do executável XLA do gradiente para ``maxiter`` 10× maior;
+    um solver diferenciado por desenrolamento guardaria um estado por iteração.
+    """
+    n = 4096
+    diag = jnp.linspace(1.0, 2.0, n)
+
+    def grad_fn(maxiter: int):  # type: ignore[no-untyped-def]
+        def loss(theta: jax.Array) -> jax.Array:
+            def res(u: jax.Array, th: jax.Array) -> jax.Array:
+                lap = 2 * u - jnp.roll(u, 1) - jnp.roll(u, -1)
+                return diag * u + 0.1 * lap - th
+
+            u, _ = implicit_solve(
+                res, jnp.zeros(n), theta, SolverConfig(KrylovConfig("cg", maxiter=maxiter))
+            )
+            return jnp.sum(u**2)
+
+        return jax.jit(jax.grad(loss)).lower(jnp.ones(n)).compile()
+
+    small, large = grad_fn(100), grad_fn(1000)
+    mem_small = small.memory_analysis()
+    mem_large = large.memory_analysis()
+    if mem_small is None or mem_large is None:
+        pytest.skip("memory_analysis indisponível neste backend")
+    assert mem_large.temp_size_in_bytes == mem_small.temp_size_in_bytes
+    assert mem_large.temp_size_in_bytes < 64 * n * 8  # nenhuma estrutura O(n·maxiter) ou O(n²)

@@ -1,0 +1,120 @@
+"""Laço de treinamento: aborto informativo em NaN/Inf, checkpoints, continuação e recompilação."""
+
+from __future__ import annotations
+
+import itertools
+from pathlib import Path
+
+import equinox as eqx
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from optim.continuation import ContinuationSchedule
+from optim.trainer import Evaluation, NonFiniteError, Trainer, TrainerConfig
+
+
+class _Vec(eqx.Module):
+    x: jax.Array
+
+
+def _quadratic(model: _Vec, cont, key) -> Evaluation:  # type: ignore[no-untyped-def]
+    x = model.x
+    return Evaluation(jnp.sum((x - 1.0) ** 2), jnp.array([x[0] - 0.5]), jnp.zeros(0), {"x0": x[0]})
+
+
+def test_nonfinite_abort_is_informative_and_keeps_last_model(tmp_path: Path) -> None:
+    def exploding(model: _Vec, cont, key) -> Evaluation:  # type: ignore[no-untyped-def]
+        x = model.x
+        obj = jnp.where(x[0] > 0.3, jnp.nan, jnp.sum((x - 1.0) ** 2))  # diverge ao cruzar 0.3
+        return Evaluation(obj, jnp.zeros(0), jnp.zeros(0), {"x0": x[0]})
+
+    cfg = TrainerConfig(
+        outer_iterations=5,
+        inner_steps=50,
+        learning_rate=0.05,
+        verbose=False,
+        checkpoint_dir=str(tmp_path),
+    )
+    with pytest.raises(NonFiniteError) as info:
+        Trainer(exploding, _Vec(jnp.zeros(2)), cfg).run()
+    err = info.value
+    assert "não finito" in str(err) and "k=" in str(err)
+    assert err.details["outer"] == 0 and err.details["inner"] >= 1
+    assert bool(jnp.all(jnp.isfinite(err.last_finite_model.x)))
+    assert float(err.last_finite_model.x[0]) <= 0.3 + 1e-12
+    assert (tmp_path / "last_finite.eqx").exists()
+
+
+def test_checkpoint_roundtrip_and_resume(tmp_path: Path) -> None:
+    cfg = TrainerConfig(outer_iterations=4, inner_steps=20, learning_rate=0.05, verbose=False)
+    tr = Trainer(_quadratic, _Vec(jnp.zeros(2)), cfg)
+    res = tr.run()
+    tr.save_checkpoint(tmp_path, outer=4)
+    fresh = Trainer(_quadratic, _Vec(jnp.zeros(2)), cfg)
+    k = fresh.load_checkpoint(tmp_path)
+    assert k == 4
+    np.testing.assert_array_equal(fresh.model.x, res.model.x)
+    np.testing.assert_array_equal(fresh.al_state.lam, res.al_state.lam)
+    assert fresh.history["objective"] == res.history["objective"]
+    # retomar após o fim não executa novos passos externos
+    res2 = fresh.run()
+    assert len(res2.history["outer"]) == len(res.history["outer"])
+
+
+def test_no_recompilation_across_outer_iterations() -> None:
+    """Guardrail §3.1: ε, p, λ, μ, τ mudam a cada laço externo sem recompilar o passo."""
+    traces = []
+
+    def counted(model: _Vec, cont, key) -> Evaluation:  # type: ignore[no-untyped-def]
+        traces.append(1)  # efeito Python: executa só durante o *tracing*
+        return _quadratic(model, cont, key)
+
+    cfg = TrainerConfig(
+        outer_iterations=6,
+        inner_steps=5,
+        learning_rate=0.01,
+        verbose=False,
+        continuation=ContinuationSchedule(0.4, 0.05, 0.5, 1.0, 4.0, 1.0),
+    )
+    tr = Trainer(counted, _Vec(jnp.zeros(2)), cfg)
+    n0 = len(traces)  # traçado de eval_shape no construtor
+    tr.run()
+    # 1 traçado para o passo jitado + 1 para a avaliação jitada do laço externo
+    assert len(traces) - n0 == 2
+    assert len(set(tr.history["eps"])) > 1 and len(set(tr.history["penalty"])) > 1
+
+
+def test_continuation_schedule() -> None:
+    s = ContinuationSchedule(
+        eps0=0.2, eps_min=0.02, eps_decay=0.5, p0=1.0, p_max=3.0, p_step=0.75, start=1
+    )
+    vals = [s.values(k) for k in range(8)]
+    assert vals[0] == vals[1] == (0.2, 1.0)  # retenção até `start`
+    eps = [v[0] for v in vals]
+    pens = [v[1] for v in vals]
+    assert all(a >= b for a, b in itertools.pairwise(eps)) and eps[-1] == 0.02
+    assert all(a <= b for a, b in itertools.pairwise(pens)) and pens[-1] == 3.0
+    assert s.is_final(7) and not s.is_final(2)
+    assert ContinuationSchedule.constant(0.1, 3.0).values(10) == (0.1, 3.0)
+    for bad in (
+        dict(eps0=0.1, eps_min=0.2),
+        dict(eps0=0.1, eps_min=0.05, eps_decay=0.0),
+        dict(eps0=0.1, eps_min=0.05, p0=3.0, p_max=1.0),
+    ):
+        with pytest.raises(ValueError):
+            ContinuationSchedule(**bad)  # type: ignore[arg-type]
+
+
+def test_config_validation_and_scalar_objective() -> None:
+    with pytest.raises(ValueError):
+        TrainerConfig(outer_iterations=0)
+    with pytest.raises(ValueError):
+        TrainerConfig(learning_rate=float("nan"))
+
+    def vector_obj(model: _Vec, cont, key) -> Evaluation:  # type: ignore[no-untyped-def]
+        return Evaluation(model.x, jnp.zeros(0), jnp.zeros(0), {})
+
+    with pytest.raises(ValueError, match="escalar"):
+        Trainer(vector_obj, _Vec(jnp.zeros(2)), TrainerConfig(verbose=False))

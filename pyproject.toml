@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neural-geom-opt"
+version = "0.1.0"
+description = "Motor de Otimização Geométrica Multifísica: Neural SDF, curvatura média, solvers diferenciáveis (método adjunto) e Lagrangiano Aumentado."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "jax>=0.4.30",
+    "equinox>=0.11.4",
+    "optax>=0.2.2",
+    "numpy>=1.26",
+]
+
+[project.urls]
+Repository = "https://github.com/Miguell-J/Tecton"
+
+[project.optional-dependencies]
+viz = ["matplotlib>=3.8"]
+gpu = ["jax[cuda12]>=0.4.30"]
+dev = [
+    "pytest>=8.0",
+    "mypy>=1.10",
+    "ruff>=0.5",
+    "matplotlib>=3.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# --------------------------------------------------------------------------- #
+# Testes: todo warning é tratado como erro (guardrail: "sem warnings de precisão
+# ou tipagem"). Os testes numéricos ativam float64 em tests/conftest.py.
+# --------------------------------------------------------------------------- #
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
+markers = [
+    "slow: testes de integração longos (experimentos de convergência e 3D)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "RUF", "SIM"]
+ignore = [
+    "E741",    # nomes como `l` são notação matemática corrente
+    "RUF001",  # caracteres gregos/unicode em strings (notação da especificação)
+    "RUF002",
+    "RUF003",
+    "SIM108",  # preferência de estilo (ternários longos prejudicam a leitura das fórmulas)
+]
+
+[tool.ruff.lint.pycodestyle]
+# docstrings com notação matemática podem ir até 120 colunas; o código é formatado em 100
+max-line-length = 120
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B018"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+mypy_path = "src"
+explicit_package_bases = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = ["optax.*", "equinox.*", "matplotlib.*", "mpl_toolkits.*"]
+ignore_missing_imports = true

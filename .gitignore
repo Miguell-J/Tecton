@@ -9,3 +9,4 @@ checkpoints/
 *.stl
 *.obj
 !tests/data/*.stl
+.claude/

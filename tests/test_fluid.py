@@ -1,0 +1,203 @@
+"""Plugin de escoamento Stokes/Navier–Stokes–Brinkman (MAC): soluções exatas e invariantes."""
+
+from __future__ import annotations
+
+import math
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from physics.adjoint import KrylovConfig
+from physics.materials import Brinkman
+from physics.modules.fluid_brinkman import BrinkmanFlow, FlowState
+from utils.grid import Grid
+
+NU = 0.1
+
+
+def _poiseuille_bc(x: np.ndarray) -> np.ndarray:
+    u = 4.0 * x[..., 1] * (1.0 - x[..., 1])
+    return np.stack([u, np.zeros_like(u)], axis=-1)
+
+
+def _channel(n: int, convection: bool = False, alpha_max: float = 1e3) -> BrinkmanFlow:
+    grid = Grid((2 * n, n), (0.0, 0.0), (2.0, 1.0))
+    return BrinkmanFlow(
+        grid,
+        viscosity=NU,
+        boundary_velocity=_poiseuille_bc,
+        convection=convection,
+        brinkman=Brinkman(alpha_max, q=1.0),
+    )
+
+
+def test_poiseuille_second_order_divergence_free_and_dissipation() -> None:
+    errors, diss = [], []
+    for n in (8, 16, 32):
+        mod = _channel(n)
+        rho = jnp.zeros(mod.grid.shape)
+        state, info = mod.solve(rho)
+        assert bool(info.converged)
+        xf = mod.grid.face_centers_np(0)
+        exact = 4.0 * xf[..., 1] * (1.0 - xf[..., 1])
+        # v_y ≠ 0 é erro de discretização O(h²): entrada/saída impõem a parábola EXATA, enquanto
+        # o perfil discreto interior (fantasma de parede linear) difere em O(h²).
+        errors.append(
+            max(
+                float(jnp.max(jnp.abs(state.velocity[0] - exact))),
+                float(jnp.max(jnp.abs(state.velocity[1]))),
+            )
+        )
+        # a célula de pressão fixada acumula os resíduos de continuidade das demais; o critério do
+        # GMRES é relativo à norma total do resíduo (dominada pelas linhas de momento ~ν/h²)
+        assert float(jnp.max(jnp.abs(mod.divergence(state)))) < 1e-6
+        dpdx = jnp.diff(state.pressure, axis=0) / mod.grid.spacing[0]
+        diss.append(float(mod.dissipated_power(state, rho)))
+    # gradiente de pressão na malha mais fina: dp/dx = ν u'' = −8ν U/H² (erro O(h²))
+    np.testing.assert_allclose(jnp.mean(dpdx[2:-2]), -8.0 * NU, rtol=5e-3)
+    rates = np.log2(np.array(errors[:-1]) / np.array(errors[1:]))
+    # v_y (gerado na entrada/saída) ainda é pré-assintótico na malha mais grossa
+    assert rates[-1] > 1.8 and np.all(rates > 1.5), f"taxas {rates}"
+    exact_diss = 16.0 * NU * 2.0 / 3.0  # Φ = 16νLU²/(3H)
+    assert abs(diss[-1] - exact_diss) / exact_diss < 1e-2
+
+
+def test_couette_exact_and_navier_stokes_equals_stokes() -> None:
+    """Couette u = y (parede superior móvel): o MAC reproduz perfis lineares exatamente
+    (o fantasma de parede é exato) e o termo convectivo é identicamente nulo ⇒ NS = Stokes."""
+
+    def couette(x: np.ndarray) -> np.ndarray:
+        return np.stack([x[..., 1], np.zeros(x.shape[:-1])], axis=-1)
+
+    grid = Grid((12, 6), (0.0, 0.0), (2.0, 1.0))
+    rho = jnp.zeros(grid.shape)
+    sols = []
+    for convection in (False, True):
+        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=couette, convection=convection)
+        state, info = mod.solve(rho)
+        assert bool(info.converged)
+        np.testing.assert_allclose(state.velocity[0], grid.face_centers_np(0)[..., 1], atol=1e-9)
+        np.testing.assert_allclose(state.velocity[1], 0.0, atol=1e-9)
+        np.testing.assert_allclose(state.pressure, 0.0, atol=1e-8)
+        sols.append(state)
+    np.testing.assert_allclose(sols[1].velocity[0], sols[0].velocity[0], atol=1e-9)
+
+
+def _kovasznay(re: float):  # type: ignore[no-untyped-def]
+    lam = re / 2.0 - math.sqrt(re**2 / 4.0 + 4.0 * math.pi**2)
+
+    def vel(x: np.ndarray) -> np.ndarray:
+        u = 1.0 - np.exp(lam * x[..., 0]) * np.cos(2 * np.pi * x[..., 1])
+        v = lam / (2 * np.pi) * np.exp(lam * x[..., 0]) * np.sin(2 * np.pi * x[..., 1])
+        return np.stack([u, v], axis=-1)
+
+    return vel
+
+
+def test_kovasznay_navier_stokes_second_order() -> None:
+    """Solução exata de Navier–Stokes (Kovasznay, Re = 20): valida o termo convectivo."""
+    re = 20.0
+    vel = _kovasznay(re)
+    errors = []
+    # malhas pequenas: o pré-condicionador de blocos diagonais exige reinício ~ nº de incógnitas
+    # com convecção (limitação documentada); as taxas usam 3 níveis até 2360 incógnitas
+    for n in (8, 12, 16):
+        grid = Grid((3 * n // 2, 2 * n), (-0.5, -0.5), (1.0, 1.5))
+        mod = BrinkmanFlow(
+            grid,
+            viscosity=1.0 / re,
+            boundary_velocity=vel,
+            convection=True,
+            balance_flux=True,
+            krylov=KrylovConfig("gmres", maxiter=20000, restart=1000),
+        )
+        state, info = mod.solve(jnp.zeros(grid.shape))
+        assert bool(info.converged)
+        err = 0.0
+        for a in range(2):
+            exact = vel(grid.face_centers_np(a))[..., a]
+            err = max(err, float(jnp.max(jnp.abs(state.velocity[a] - exact))))
+        errors.append(err)
+    hs = np.array([1.0 / 8, 1.0 / 12, 1.0 / 16])
+    rates = np.log(np.array(errors[:-1]) / np.array(errors[1:])) / np.log(hs[:-1] / hs[1:])
+    assert np.all(rates > 1.6), f"taxas {rates}, erros {errors}"
+
+
+def test_stokes_brinkman_operator_is_symmetric() -> None:
+    mod = _channel(6)
+    rho = jax.random.uniform(jax.random.PRNGKey(0), mod.grid.shape)
+    u0 = mod.initial_state()
+
+    def jvp(v: FlowState) -> FlowState:
+        return jax.jvp(lambda u: mod.residual(u, rho, {}), (u0,), (v,))[1]
+
+    def rand(key: int) -> FlowState:
+        keys = jax.random.split(jax.random.PRNGKey(key), 3)
+        vel = tuple(jax.random.normal(keys[a], v.shape) for a, v in enumerate(u0.velocity))
+        return FlowState(vel, jax.random.normal(keys[2], u0.pressure.shape))
+
+    def dot(a: FlowState, b: FlowState) -> jax.Array:
+        return sum(
+            jnp.sum(x * y)
+            for x, y in zip(jax.tree_util.tree_leaves(a), jax.tree_util.tree_leaves(b), strict=True)
+        )  # type: ignore[return-value]
+
+    x, y = rand(1), rand(2)
+    np.testing.assert_allclose(dot(x, jvp(y)), dot(y, jvp(x)), rtol=1e-10)
+
+
+def test_brinkman_obstacle_blocks_flow_and_conserves_mass() -> None:
+    # Darcy ν/(α L²) ≈ 6e-5 dentro do bloco (L = 0.4)
+    mod = _channel(16, alpha_max=1e4)
+    grid = mod.grid
+    xc = grid.cell_centers_np()
+    block = (np.abs(xc[..., 0] - 1.0) < 0.2) & (np.abs(xc[..., 1] - 0.5) < 0.2)
+    rho = jnp.asarray(block, float)
+    state, info = mod.solve(rho)
+    assert bool(info.converged)
+    speed = jnp.linalg.norm(mod.cell_velocity(state), axis=-1)
+    assert float(jnp.max(speed[block])) < 0.05 * float(jnp.max(speed[~block]))
+    # vazão em cada coluna de faces x igual à de entrada (divergência nula)
+    flux = jnp.sum(state.velocity[0], axis=1) * grid.spacing[1]
+    np.testing.assert_allclose(flux, flux[0], rtol=1e-7)  # precisão do solver (rtol 1e-10 global)
+    drag = mod.brinkman_force(state, rho)
+    assert float(drag[0]) > 0 and abs(float(drag[1])) < 1e-6 * float(
+        drag[0]
+    )  # simetria ⇒ sem sustentação
+
+
+def test_invalid_inputs() -> None:
+    grid = Grid((4, 4), (0.0, 0.0), (1.0, 1.0))
+    with pytest.raises(ValueError, match="fluxo"):
+        BrinkmanFlow(
+            grid,
+            viscosity=1.0,
+            boundary_velocity=lambda x: (
+                np.stack([np.ones(x.shape[:-1]), np.zeros(x.shape[:-1])], -1) * (x[..., :1] < 0.5)
+            ),
+        )
+    with pytest.raises(ValueError, match="viscosity"):
+        BrinkmanFlow(grid, viscosity=0.0, boundary_velocity=lambda x: np.zeros(x.shape))
+    with pytest.raises(ValueError, match="forma"):
+        BrinkmanFlow(grid, viscosity=1.0, boundary_velocity=lambda x: np.zeros(x.shape[:-1]))
+    mod = BrinkmanFlow(grid, viscosity=1.0, boundary_velocity=lambda x: np.zeros(x.shape))
+    state, info = mod.solve(jnp.zeros(grid.shape))  # fluido em repouso
+    assert bool(info.converged)
+    assert float(jnp.max(jnp.abs(state.velocity[0]))) == 0.0
+
+
+def test_3d_lid_driven_cavity_solves_and_is_divergence_free() -> None:
+    grid = Grid.uniform(3, 6, 0.0, 1.0)
+
+    def lid(x: np.ndarray) -> np.ndarray:
+        out = np.zeros(x.shape)
+        out[..., 0] = np.isclose(x[..., 2], 1.0).astype(float)
+        return out
+
+    mod = BrinkmanFlow(grid, viscosity=1.0, boundary_velocity=lid)
+    state, info = mod.solve(jnp.zeros(grid.shape))
+    assert bool(info.converged)
+    assert float(jnp.max(jnp.abs(mod.divergence(state)))) < 1e-6
+    assert float(mod.dissipated_power(state, jnp.zeros(grid.shape))) > 0

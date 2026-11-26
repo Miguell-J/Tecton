@@ -1,0 +1,186 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[portuguese, bidi=basic, provide=*]{babel}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Sans}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{amsmath, amssymb, bm, booktabs}
+\usepackage{hyperref}
+
+\title{\textbf{Especificação Matemática: Motor de Otimização Geométrica Multifísica}\\
+\large Geometria Implícita Neural com Fluxo por Curvatura Média, Módulos de EDPs Diferenciáveis pelo Método Adjunto e Lagrangiano Aumentado}
+\author{Especificação Técnica -- Arquitetura Geral ($d \in \{2, 3\}$)}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este documento formaliza o modelo matemático de um motor computacional genérico para otimização de forma e topologia em engenharia, aplicável a qualquer fenômeno físico regido por equações diferenciais parciais (EDPs) isoladas ou acopladas. A geometria é representada de forma contínua por uma Função de Distância Assinada Neural (Neural SDF), cuja suavidade e fabricabilidade são controladas por regularização Eikonal e por difusão geométrica via curvatura média. Os campos físicos são resolvidos por módulos numéricos diferenciáveis através do método adjunto (diferenciação implícita), e múltiplas restrições de engenharia são impostas pelo método do Lagrangiano Aumentado.
+\end{abstract}
+
+\section{Formulação Abstrata do Problema}
+
+Seja $\Omega \subset \mathbb{R}^d$ ($d \in \{2, 3\}$) um domínio computacional fixo contendo uma região material (sólido ou fase ativa) $\Omega_s \subset \Omega$ e uma região complementar $\Omega_v = \Omega \setminus \Omega_s$.
+
+O objetivo do motor é encontrar os parâmetros $\theta \in \mathbb{R}^P$ de uma representação geométrica implícita $\phi_\theta: \Omega \to \mathbb{R}$ que minimizem um funcional composto por métricas de desempenho físico e regularização geométrica:
+\begin{equation}
+    \min_{\theta} \; \mathcal{J}(\theta) = \sum_{a=1}^{N_{\mathrm{obj}}} w_a\, J_a\!\left(\mathbf{U}(\rho_\theta),\, \rho_\theta\right) + \mathcal{R}_{\mathrm{geom}}(\phi_\theta),
+    \label{eq:global_opt}
+\end{equation}
+sujeito a um sistema de $M$ módulos físicos governados por EDPs acopladas e a um conjunto arbitrário de restrições de engenharia:
+\begin{align}
+    \mathcal{R}_m\!\left(\mathbf{u}_m;\, \rho_\theta,\, \mathbf{U}_{-m}\right) &= 0, && m = 1, \dots, M, \label{eq:pde_const} \\
+    g_i\!\left(\mathbf{U}(\rho_\theta),\, \rho_\theta\right) &\le 0, && i = 1, \dots, N_{\mathrm{ineq}}, \label{eq:ineq_const} \\
+    h_j\!\left(\mathbf{U}(\rho_\theta),\, \rho_\theta\right) &= 0, && j = 1, \dots, N_{\mathrm{eq}}, \label{eq:eq_const}
+\end{align}
+onde $\mathbf{U} = (\mathbf{u}_1, \dots, \mathbf{u}_M)$ reúne os campos de estado de todas as físicas ativas, $\mathbf{U}_{-m}$ denota os campos das demais físicas acopladas ao módulo $m$, e $\rho_\theta: \Omega \to [0, 1]$ é o campo de fase contínuo derivado de $\phi_\theta$.
+
+\section{Núcleo Geométrico: Neural SDF e Difusão por Curvatura Média}
+
+\subsection{Representação Implícita e Projeção de Fase}
+
+A fronteira da geometria é definida pelo conjunto de nível zero $\Gamma_\theta = \{\mathbf{x} \in \Omega : \phi_\theta(\mathbf{x}) = 0\}$, adotando-se a convenção:
+\[
+    \phi_\theta(\mathbf{x}) < 0 \;\text{ em }\; \Omega_s \text{ (fase sólida/ativa)}, \qquad
+    \phi_\theta(\mathbf{x}) > 0 \;\text{ em }\; \Omega_v \text{ (fase complementar)}.
+\]
+A função $\phi_\theta(\mathbf{x})$ é parametrizada por uma rede neural diferenciável (MLP com codificação posicional por \emph{Fourier Features} ou ativações periódicas SIREN), permitindo mudanças topológicas automáticas (criação ou fusão de cavidades e ramificações) sem remalhamento.
+
+Para acoplar a geometria contínua aos módulos físicos de domínio fixo, define-se o campo de densidade suave $\rho_\theta \in [0, 1]$ pela função de Heaviside regularizada de largura de transição $\varepsilon > 0$:
+\begin{equation}
+    \rho_\theta(\mathbf{x}) = H_\varepsilon(-\phi_\theta(\mathbf{x})) = \frac{1}{1 + \exp\!\left(\phi_\theta(\mathbf{x}) / \varepsilon\right)},
+    \label{eq:heaviside}
+\end{equation}
+com função delta de interface associada
+\begin{equation}
+    \delta_\varepsilon(\phi_\theta) = \frac{d H_\varepsilon}{d s}\bigg|_{s=-\phi_\theta} = \frac{1}{\varepsilon}\,\rho_\theta(1 - \rho_\theta).
+\end{equation}
+Durante a otimização, aplica-se um esquema de continuação $\varepsilon_0 > \varepsilon_1 > \dots > \varepsilon_{\min} \sim h$ (sendo $h$ o espaçamento da grade de discretização) para conduzir a solução de uma fase difusa inicial até uma fronteira geométrica nítida.
+
+\subsection{Equivalência entre Difusão Intrínseca e Curvatura Média}
+
+Para uma superfície explícita $\mathbf{X}(t) \subset \mathbb{R}^d$, a equação de difusão geométrica intrínseca governada pelo operador de Laplace--Beltrami $\Delta_g$ satisfaz a identidade diferencial clássica:
+\begin{equation}
+    \frac{\partial \mathbf{X}}{\partial t} = \Delta_g \mathbf{X} = -(d - 1)\, H\, \mathbf{n},
+\end{equation}
+onde $\mathbf{n}$ é a normal unitária exterior e $H$ é a curvatura média ($H = \kappa$ em $d=2$; $H = \frac{1}{2}(\kappa_1 + \kappa_2)$ em $d=3$).
+
+Na representação implícita $\phi_\theta$, a normal unitária e a curvatura média são avaliadas de forma exata em qualquer ponto $\mathbf{x} \in \Omega$ por diferenciação automática de segunda ordem:
+\begin{equation}
+    \mathbf{n}(\mathbf{x}) = \frac{\nabla \phi_\theta(\mathbf{x})}{\|\nabla \phi_\theta(\mathbf{x})\|_\delta}, \qquad
+    H(\mathbf{x}) = \frac{1}{d - 1}\,\nabla \cdot \left(\frac{\nabla \phi_\theta(\mathbf{x})}{\|\nabla \phi_\theta(\mathbf{x})\|_\delta}\right),
+    \label{eq:mean_curvature}
+\end{equation}
+com $\|\mathbf{v}\|_\delta = \sqrt{\|\mathbf{v}\|_2^2 + \delta^2}$ ($\delta \approx 10^{-6}$) para evitar singularidades numéricas.
+
+Quando acoplada às sensibilidades físicas $\mathcal{G}_{\mathrm{fis}}$, a evolução de $\phi$ assume a forma de uma equação de Hamilton--Jacobi regularizada por curvatura:
+\begin{equation}
+    \frac{\partial \phi}{\partial t} + \left(-\mathcal{G}_{\mathrm{fis}} - \beta_{\mathrm{curv}}\,(d-1)\,H + \lambda\right)\|\nabla \phi\| = 0.
+\end{equation}
+Na formulação variacional usada no treinamento da rede neural $\phi_\theta$, essa dinâmica corresponde à regularização geométrica composta:
+\begin{equation}
+    \mathcal{R}_{\mathrm{geom}}(\phi_\theta) =
+    \beta_{\mathrm{eik}} \int_\Omega \left(\|\nabla \phi_\theta\|_2 - 1\right)^2 d\mathbf{x}
+    + \beta_{\mathrm{area}} \int_\Omega \delta_\varepsilon(\phi_\theta)\,\|\nabla \phi_\theta\|_2\, d\mathbf{x}
+    + \beta_{\mathrm{curv}} \int_\Omega \delta_\varepsilon(\phi_\theta)\, H(\mathbf{x})^2\, d\mathbf{x},
+    \label{eq:geom_reg}
+\end{equation}
+onde:
+\begin{itemize}
+    \item o termo \textbf{Eikonal} ($\beta_{\mathrm{eik}}$) preserva a propriedade de distância assinada $\|\nabla \phi_\theta\|_2 \approx 1$, garantindo controle estável da espessura $\varepsilon$ e da curvatura $H$;
+    \item o termo de \textbf{perímetro/área} ($\beta_{\mathrm{area}}$) gera exatamente o fluxo por curvatura média (tensão superficial geométrica), eliminando oscilações de alta frequência e artefatos de tabuleiro;
+    \item o termo de \textbf{energia de Willmore / curvatura quadrática} ($\beta_{\mathrm{curv}}$) penaliza cantos agudos e permite impor limites mínimos de raio de curvatura para manufatura ($|H| \le \kappa_{\max}$).
+\end{itemize}
+
+\section{Contrato Universal de Módulos Físicos}
+
+Para manter o motor completamente agnóstico ao domínio de engenharia, cada fenômeno físico $m$ é encapsulado como um operador modular definido por quatro componentes:
+
+\begin{enumerate}
+    \item \textbf{Leis de Interpolação Material $\mathcal{M}_m(\rho)$:} mapeiam a fase $\rho \in [0, 1]$ para os parâmetros constitutivos da EDP (condutividade, rigidez, permeabilidade, permissividade, impedância, etc.), usando interpolações diferenciáveis padrão:
+    \begin{align}
+        \text{SIMP:} \quad & \chi(\rho) = \chi_{\min} + \rho^p\,(\chi_{\max} - \chi_{\min}), \quad p \ge 1, \\
+        \text{RAMP:} \quad & \chi(\rho) = \chi_{\min} + \frac{\rho}{1 + q(1 - \rho)}(\chi_{\max} - \chi_{\min}), \quad q \ge 0, \\
+        \text{Brinkman / Penalização:} \quad & \alpha(\rho) = \alpha_{\max}\,\frac{q_{\alpha}\,\rho}{1 + q_{\alpha}(1 - \rho)}.
+    \end{align}
+    \item \textbf{Operador Residual Discreto $\mathcal{R}_m(\mathbf{u}_m; \rho, \mathbf{U}_{-m}) = \mathbf{0}$:} discretização da EDP em grade estruturada $d$-dimensional (diferenças finitas, volumes finitos ou elementos finitos bilineares/trilineares).
+    \item \textbf{Termos de Acoplamento $\mathcal{C}_{m \leftarrow k}(\mathbf{u}_k, \rho)$:} convertem campos de saída de outro módulo $k$ em fontes, forças de corpo ou coeficientes dependentes de estado no módulo $m$.
+    \item \textbf{Funcionais de Métrica e Restrição:} funções diferenciáveis $J_a(\mathbf{u}_m, \rho)$ e $g_i(\mathbf{u}_m, \rho)$ avaliadas sobre o estado convergido.
+\end{enumerate}
+
+A Tabela~\ref{tab:physics_examples} ilustra como domínios distintos de engenharia instanciam exatamente o mesmo contrato matemático sem alterar o núcleo geométrico ou o otimizador.
+
+\begin{table}[h!]
+\centering
+\caption{Exemplos de instanciação do contrato universal de módulos físicos $\mathcal{R}_m(\mathbf{u}_m; \rho) = 0$.}
+\label{tab:physics_examples}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Domínio} & \textbf{Estado} $\mathbf{u}_m$ & \textbf{EDP em Domínio Fixo} & \textbf{Objetivos / Restrições Típicas} \\
+\midrule
+Difusão / Térmico & Temperatura $T$ & $-\nabla \cdot (k(\rho)\nabla T) = q(\rho)$ & Dissipação térmica, $T_{\max} \le T_{\mathrm{lim}}$ \\
+Mecânica Sólida & Deslocamento $\mathbf{d}$ & $-\nabla \cdot (\mathbb{C}(\rho):\boldsymbol{\varepsilon}(\mathbf{d})) = \mathbf{f}$ & Complacência, tensão de von Mises \\
+Fluidos (Brinkman) & $(\mathbf{v}, p_{\mathrm{f}})$ & $(\mathbf{v}\cdot\nabla)\mathbf{v} - \nu\nabla^2\mathbf{v} + \nabla p_{\mathrm{f}} + \alpha(\rho)\mathbf{v} = \mathbf{0}$ & Potência dissipada, arrasto, sustentação \\
+Ondas / Acústica & Campo complexo $u$ & $-\nabla \cdot (a(\rho)\nabla u) - k_0^2 b(\rho) u = s$ & Transmissão/absorção em banda \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Acoplamento Multifísico}
+
+Quando dois ou mais módulos estão ativos simultaneamente, o sistema acoplado $\mathcal{R}(\mathbf{U}; \rho) = \mathbf{0}$ é resolvido por iteração particionada (Gauss--Seidel de ponto fixo com relaxamento $\omega_{\mathrm{fsi}} \in (0, 1]$) no caso de acoplamento bidirecional, ou em cascata direta no caso unidirecional (por exemplo: campo de temperatura $T$ induzindo dilatação térmica $\alpha_T(T - T_0)\mathbf{I}$ na elasticidade; força de Brinkman $\mathbf{f}_{\mathrm{fluido}} = \alpha(\rho)\mathbf{v}$ atuando como carga volumétrica na elasticidade; dissipação elétrica ou viscosa atuando como fonte térmica $q$).
+
+\section{Diferenciação Implícita pelo Método Adjunto}
+
+Retropropagar gradientes através de todas as iterações internas de um \emph{solver} de EDP consome memória proporcional ao número de iterações $O(N_{\mathrm{iter}})$, tornando problemas multifísicos e 3D inviáveis em GPUs de memória limitada. Adota-se, portanto, a diferenciação implícita via método adjunto.
+
+Dado um funcional escalar $\mathcal{L}(\mathbf{U}(\rho), \rho)$ (o Lagrangiano Aumentado da Seção~\ref{sec:al}) e o estado convergido $\mathbf{U}^*$ que satisfaz $\mathcal{R}(\mathbf{U}^*; \rho) = \mathbf{0}$, diferencia-se o resíduo em relação a $\rho$:
+\begin{equation}
+    \frac{\partial \mathcal{R}}{\partial \mathbf{U}}\,\frac{d\mathbf{U}}{d\rho} + \frac{\partial \mathcal{R}}{\partial \rho} = \mathbf{0}.
+\end{equation}
+Introduzindo o vetor adjunto $\boldsymbol{\Psi} = (\boldsymbol{\psi}_1, \dots, \boldsymbol{\psi}_M)$ que resolve um único sistema linear (transposto):
+\begin{equation}
+    \left(\frac{\partial \mathcal{R}}{\partial \mathbf{U}}\bigg|_{\mathbf{U}^*}\right)^{\!T} \boldsymbol{\Psi} = -\left(\frac{\partial \mathcal{L}}{\partial \mathbf{U}}\bigg|_{\mathbf{U}^*}\right)^{\!T},
+    \label{eq:adjoint_sys}
+\end{equation}
+a sensibilidade total exata em relação ao campo de fase $\rho$ é obtida com custo de memória $O(1)$ em relação às iterações do \emph{solver}:
+\begin{equation}
+    \frac{d\mathcal{L}}{d\rho} = \frac{\partial \mathcal{L}}{\partial \rho} + \boldsymbol{\Psi}^T \frac{\partial \mathcal{R}}{\partial \rho}.
+    \label{eq:adjoint_grad}
+\end{equation}
+O gradiente em relação aos pesos $\theta$ da rede neural $\phi_\theta$ segue imediatamente pela regra da cadeia reversa (VJP):
+\begin{equation}
+    \nabla_\theta \mathcal{L} = \left(\frac{\partial \rho_\theta}{\partial \theta}\right)^{\!T} \frac{d\mathcal{L}}{d\rho} + \nabla_\theta \mathcal{R}_{\mathrm{geom}}(\phi_\theta).
+\end{equation}
+Para sistemas lineares ou não lineares de grande porte (especialmente em 3D), o produto vetor-Jacobiano em~\eqref{eq:adjoint_sys} é avaliado no modo \emph{matrix-free} por diferenciação automática reversa, resolvido com métodos de Krylov (Gradientes Conjugados para operadores simétricos positivos definidos; GMRES ou BiCGSTAB para operadores não simétricos).
+
+\section{Otimização sob Múltiplas Restrições: Lagrangiano Aumentado}
+\label{sec:al}
+
+Para evitar que a rede neural viole restrições físicas (como limite de massa, volume mínimo, tensão admissível ou temperatura máxima) ou que pesos fixos arbitrários desbalanceiem o treinamento, utiliza-se o método do Lagrangiano Aumentado.
+
+Definindo os multiplicadores de Lagrange $\boldsymbol{\lambda} \in \mathbb{R}^{N_{\mathrm{eq}}}$ (para igualdades $h_j = 0$) e $\boldsymbol{\mu} \in \mathbb{R}_{\ge 0}^{N_{\mathrm{ineq}}}$ (para desigualdades $g_i \le 0$), com parâmetro de penalidade $\tau > 0$, o funcional aumentado no passo externo $k$ é:
+\begin{equation}
+    \mathcal{L}_A^{(k)}(\theta) = \mathcal{J}(\theta)
+    + \sum_{j=1}^{N_{\mathrm{eq}}} \left(\lambda_j^{(k)}\, h_j + \frac{\tau_k}{2}\, h_j^2\right)
+    + \frac{1}{2\tau_k} \sum_{i=1}^{N_{\mathrm{ineq}}} \left(\max\!\left(0,\, \mu_i^{(k)} + \tau_k\, g_i\right)^2 - \left(\mu_i^{(k)}\right)^2\right).
+    \label{eq:aug_lag}
+\end{equation}
+
+O algoritmo de otimização alterna dois laços:
+\begin{enumerate}
+    \item \textbf{Laço Interno:} minimiza aproximadamente $\mathcal{L}_A^{(k)}(\theta)$ por $N_{\mathrm{in}}$ passos de otimizador de primeira ordem (Adam / AdamW com decaimento de taxa de aprendizado), usando os gradientes adjuntos~\eqref{eq:adjoint_grad}.
+    \item \textbf{Laço Externo:} atualiza os multiplicadores e, se a violação máxima das restrições $v_k = \max(\|\mathbf{h}\|_\infty,\, \|\max(\mathbf{0}, \mathbf{g})\|_\infty)$ não reduzir por um fator $\eta_v \in (0, 1)$, aumenta a penalidade $\tau$:
+    \begin{align}
+        \lambda_j^{(k+1)} &= \lambda_j^{(k)} + \tau_k\, h_j(\theta^{(k+1)}), \\
+        \mu_i^{(k+1)} &= \max\!\left(0,\, \mu_i^{(k)} + \tau_k\, g_i(\theta^{(k+1)})\right), \\
+        \tau_{k+1} &= \begin{cases} \min(\gamma_\tau \tau_k,\, \tau_{\max}), & v_k > \eta_v v_{k-1}, \\ \tau_k, & \text{caso contrário}. \end{cases}
+    \end{align}
+\end{enumerate}
+Simultaneamente no laço externo, aplica-se a continuação suave dos parâmetros de nitidez da interface ($\varepsilon_k \downarrow \varepsilon_{\min}$) e do expoente de penalização material ($p_k \uparrow p_{\max}$), assegurando convergência para geometrias fisicamente bem definidas, suaves e fabricáveis.
+
+\end{document}

@@ -1,0 +1,353 @@
+"""Gradiente adjunto vs. diferenças finitas centrais em ``float64`` (guardrail §4.2).
+
+Para cada ``PhysicsModule`` (e, nas fases seguintes, cada acoplamento do ``coupler.py``):
+compara-se :math:`dJ/d\\rho` obtido pelo método adjunto (``custom_vjp``) com diferenças finitas
+centrais em **≥ 10 células aleatórias**, exigindo erro relativo :math:`< 10^{-4}` (módulo
+isolado) e :math:`< 10^{-3}` (acoplado).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from physics.coupler import Coupling, MultiPhysics
+from physics.materials import SIMP, Brinkman, Linear
+from physics.modules.diffusion import Diffusion
+from physics.modules.elasticity import LinearElasticity, nodal_point_load
+from physics.modules.fluid_brinkman import BrinkmanFlow
+from utils import fem
+from utils.grid import Grid
+
+assert jax.config.jax_enable_x64, "os testes de gradiente exigem float64 (conftest)"
+
+RTOL_MODULE = 1e-4
+RTOL_COUPLED = 1e-3
+N_CELLS = 12
+
+
+def check_gradient_fd(
+    objective: Callable[[jax.Array], jax.Array],
+    rho: jax.Array,
+    *,
+    key: int,
+    rtol: float,
+    n_cells: int = N_CELLS,
+    step: float = 1e-6,
+) -> tuple[float, np.ndarray]:
+    """Compara ``jax.grad(objective)`` com DF centrais em ``n_cells`` células aleatórias.
+
+    O erro relativo de cada célula é :math:`|g_{adj} - g_{fd}| / \\max(|g_{fd}|, 10^{-3}\\|g\\|_\\infty)`
+    (o piso evita divisão por sensibilidades praticamente nulas).
+    """
+    grad = jax.jit(jax.grad(objective))(rho)
+    assert grad.shape == rho.shape and bool(jnp.all(jnp.isfinite(grad)))
+    f = jax.jit(objective)
+    flat = np.random.default_rng(key).choice(rho.size, size=n_cells, replace=False)
+    scale = float(jnp.max(jnp.abs(grad)))
+    errs = []
+    for i in flat:
+        idx = np.unravel_index(i, rho.shape)
+        e = jnp.zeros_like(rho).at[idx].set(step)
+        fd = (float(f(rho + e)) - float(f(rho - e))) / (2 * step)
+        ad = float(grad[idx])
+        errs.append(abs(ad - fd) / max(abs(fd), 1e-3 * scale))
+    worst = float(np.max(errs))
+    assert worst < rtol, f"erro relativo máximo {worst:.3e} >= {rtol:.0e}"
+    return worst, np.asarray(errs)
+
+
+def _rho(grid: Grid, key: int) -> jax.Array:
+    return 0.15 + 0.7 * jax.random.uniform(jax.random.PRNGKey(key), grid.shape)
+
+
+# --------------------------------------------------------------------------- #
+# Fase 1 — Difusão
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("ndim,n", [(2, 12), (3, 5)])
+def test_diffusion_compliance_gradient(ndim: int, n: int) -> None:
+    grid = Grid.uniform(ndim, n, 0.0, 1.0)
+    mod = Diffusion(
+        grid,
+        dirichlet=lambda x: (x[..., 0] < 1e-12) & (x[..., 1] < 0.5),
+        source=Linear(0.5, 1.0),
+        conductivity=SIMP(1e-3, 1.0, 3.0),
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        temp, _ = mod.solve(rho)
+        return mod.compliance(temp, rho)
+
+    check_gradient_fd(objective, _rho(grid, ndim), key=ndim, rtol=RTOL_MODULE)
+
+
+def test_diffusion_non_self_adjoint_objective_gradient() -> None:
+    """Objetivo não auto-adjunto (p-norma da temperatura + média) com Dirichlet não homogêneo."""
+    grid = Grid.uniform(2, 14, 0.0, 1.0)
+    mod = Diffusion(
+        grid,
+        dirichlet=lambda x: x[..., 0] < 1e-12,
+        dirichlet_value=0.3,
+        source=1.0,
+        conductivity=SIMP(1e-2, 1.0, 3.0),
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        temp, _ = mod.solve(rho, penalty=2.5)
+        return mod.max_value(temp, 8.0) + 0.5 * mod.mean_value(temp)
+
+    check_gradient_fd(objective, _rho(grid, 7), key=7, rtol=RTOL_MODULE)
+
+
+def test_diffusion_advection_gradient_nonsymmetric_adjoint() -> None:
+    """Operador não simétrico (advecção): adjunto via BiCGSTAB no sistema transposto (vjp)."""
+    grid = Grid.uniform(2, 12, 0.0, 1.0)
+    mod = Diffusion(
+        grid, dirichlet=lambda x: x[..., 0] < 1e-12, source=1.0, conductivity=SIMP(1e-2, 1.0)
+    )
+    xc = grid.cell_centers()
+    w = jnp.stack([2.0 + jnp.sin(3 * xc[..., 1]), 0.5 * jnp.cos(2 * xc[..., 0])], axis=-1)
+
+    def objective(rho: jax.Array) -> jax.Array:
+        temp, _ = mod.solve(rho, {"advection_velocity": w})
+        return jnp.sum(temp**2) * grid.cell_volume
+
+    check_gradient_fd(objective, _rho(grid, 11), key=11, rtol=RTOL_MODULE)
+
+
+def test_diffusion_gradient_wrt_coupled_source_field() -> None:
+    """A derivada flui também para o campo acoplado (entrada de outro módulo)."""
+    grid = Grid.uniform(2, 10, 0.0, 1.0)
+    mod = Diffusion(grid, dirichlet=grid.boundary_node_mask(), conductivity=SIMP(1e-2, 1.0))
+    rho = _rho(grid, 3)
+
+    def objective(src: jax.Array) -> jax.Array:
+        temp, _ = mod.solve(rho, {"source": src})
+        return mod.max_value(temp, 6.0)
+
+    src0 = 1.0 + jax.random.uniform(jax.random.PRNGKey(4), grid.shape)
+    check_gradient_fd(objective, src0, key=5, rtol=RTOL_MODULE)
+
+
+# --------------------------------------------------------------------------- #
+# Fase 2 — Elasticidade linear
+# --------------------------------------------------------------------------- #
+def _cantilever(ndim: int, n: tuple[int, ...]) -> LinearElasticity:
+    upper = (2.0, 1.0, 1.0)[:ndim]
+    grid = Grid(n, (0.0,) * ndim, upper)
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, ndim)
+    )
+    tip = nodal_point_load(grid, (2.0, 0.0, 0.5)[:ndim], (0.0, -1.0, 0.0)[:ndim])
+    return LinearElasticity(
+        grid, dirichlet=clamp, loads=tip, youngs=SIMP(1e-3, 1.0, 3.0), poisson=0.3
+    )
+
+
+@pytest.mark.parametrize("ndim,n", [(2, (12, 6)), (3, (6, 3, 3))])
+def test_elasticity_compliance_gradient(ndim: int, n: tuple[int, ...]) -> None:
+    mod = _cantilever(ndim, n)
+
+    def objective(rho: jax.Array) -> jax.Array:
+        disp, _ = mod.solve(rho)
+        return mod.compliance(disp, rho)
+
+    check_gradient_fd(objective, _rho(mod.grid, 20 + ndim), key=20 + ndim, rtol=RTOL_MODULE)
+
+
+def test_elasticity_stress_pnorm_and_design_dependent_thermal_load() -> None:
+    """Objetivo de tensão (p-norma de von Mises) com carga térmica dependente do projeto."""
+    grid = Grid((10, 5), (0.0, 0.0), (2.0, 1.0))
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 2)
+    )
+    mod = LinearElasticity(
+        grid,
+        dirichlet=clamp,
+        loads=nodal_point_load(grid, (2.0, 0.0), (0.0, -0.5)),
+        youngs=SIMP(1e-3, 1.0),
+        thermal_expansion=1e-2,
+        reference_temperature=0.0,
+    )
+    temp = 1.0 + grid.nodes()[..., 0] ** 2
+
+    def objective(rho: jax.Array) -> jax.Array:
+        disp, _ = mod.solve(rho, {"temperature": temp}, penalty=3.0)
+        return mod.stress_pnorm(
+            disp, rho, exponent=6.0, coupled={"temperature": temp}
+        ) + mod.compliance(disp, rho, {"temperature": temp}, penalty=3.0)
+
+    check_gradient_fd(objective, _rho(grid, 31), key=31, rtol=RTOL_MODULE)
+
+
+def test_elasticity_gradient_wrt_coupled_temperature() -> None:
+    grid = Grid((8, 4), (0.0, 0.0), (2.0, 1.0))
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 2)
+    )
+    mod = LinearElasticity(grid, dirichlet=clamp, youngs=SIMP(1e-2, 1.0), thermal_expansion=5e-2)
+    rho = _rho(grid, 33)
+
+    def objective(temp: jax.Array) -> jax.Array:
+        disp, _ = mod.solve(rho, {"temperature": temp})
+        return jnp.sum(disp**2)
+
+    temp0 = jax.random.uniform(jax.random.PRNGKey(34), grid.node_shape)
+    check_gradient_fd(objective, temp0, key=35, rtol=RTOL_MODULE)
+
+
+# --------------------------------------------------------------------------- #
+# Fase 3 — Fluido (Brinkman) e acoplamentos (coupler.py)
+# --------------------------------------------------------------------------- #
+def _uniform_flow_module(nx: int, ny: int, convection: bool) -> BrinkmanFlow:
+    grid = Grid((nx, ny), (0.0, 0.0), (2.0, 1.0))
+
+    def bc(x: np.ndarray) -> np.ndarray:
+        out = np.zeros(x.shape)
+        out[..., 0] = 1.0
+        return out
+
+    return BrinkmanFlow(
+        grid,
+        viscosity=0.2,
+        boundary_velocity=bc,
+        convection=convection,
+        brinkman=Brinkman(200.0, q=1.0),
+    )
+
+
+@pytest.mark.parametrize("convection", [False, True], ids=["stokes", "navier-stokes"])
+def test_fluid_dissipation_and_drag_gradient(convection: bool) -> None:
+    mod = _uniform_flow_module(10, 6, convection)
+
+    def objective(rho: jax.Array) -> jax.Array:
+        state, _ = mod.solve(rho)
+        return mod.dissipated_power(state, rho) + 0.3 * mod.brinkman_force(state, rho)[0]
+
+    check_gradient_fd(objective, _rho(mod.grid, 41), key=41, rtol=RTOL_MODULE)
+
+
+def _thermo_mechanical(n: tuple[int, int] = (8, 4)) -> tuple[Diffusion, LinearElasticity]:
+    grid = Grid(n, (0.0, 0.0), (2.0, 1.0))
+    thermal = Diffusion(
+        grid, dirichlet=lambda x: x[..., 0] < 1e-12, source=1.0, conductivity=SIMP(1e-2, 1.0, 3.0)
+    )
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 2)
+    )
+    mech = LinearElasticity(
+        grid,
+        dirichlet=clamp,
+        loads=nodal_point_load(grid, (2.0, 0.0), (0.0, -0.3)),
+        youngs=SIMP(1e-2, 1.0, 3.0),
+        thermal_expansion=0.05,
+    )
+    return thermal, mech
+
+
+def test_coupled_cascade_thermal_to_mechanical_gradient() -> None:
+    thermal, mech = _thermo_mechanical()
+    system = MultiPhysics(
+        {"thermal": thermal, "mech": mech},
+        [Coupling("thermal", "mech", "temperature", lambda t, rho: t)],
+    )
+    assert system.mode == "cascade"
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        temp = states["thermal"]
+        return mech.compliance(
+            states["mech"], rho, {"temperature": temp}
+        ) + 0.1 * thermal.compliance(temp, rho)
+
+    check_gradient_fd(objective, _rho(mech.grid, 51), key=51, rtol=RTOL_COUPLED)
+
+
+def test_coupled_cascade_fluid_to_structure_gradient() -> None:
+    fluid = _uniform_flow_module(8, 4, False)
+    grid = fluid.grid
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 1], 0.0)[..., None], (*grid.node_shape, 2)
+    )
+    mech = LinearElasticity(grid, dirichlet=clamp, youngs=SIMP(1e-2, 1.0, 3.0))
+    system = MultiPhysics(
+        {"fluid": fluid, "mech": mech},
+        [Coupling("fluid", "mech", "body_force", lambda s, rho: fluid.body_force_on_solid(s, rho))],
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        f = fluid.body_force_on_solid(states["fluid"], rho)
+        return mech.compliance(states["mech"], rho, {"body_force": f})
+
+    check_gradient_fd(objective, _rho(grid, 53), key=53, rtol=RTOL_COUPLED)
+
+
+def test_coupled_bidirectional_fixed_point_gradient() -> None:
+    """Termo-mecânico bidirecional: T → dilatação térmica; energia de deformação → fonte de calor.
+
+    γ pequeno: com γ = 0.5 a realimentação (energia → calor → dilatação → energia) deixa de ser
+    contrativa e o ponto fixo diverge ("thermal runaway"); o motor sinaliza com NaN.
+    """
+    thermal, mech = _thermo_mechanical()
+    gamma = 0.05
+    system = MultiPhysics(
+        {"thermal": thermal, "mech": mech},
+        [
+            Coupling("thermal", "mech", "temperature", lambda t, rho: t),
+            Coupling(
+                "mech",
+                "thermal",
+                "source",
+                lambda d, rho: gamma * mech.strain_energy_density(d, rho),
+            ),
+        ],
+        relaxation=0.8,
+    )
+    assert system.mode == "fixed_point"
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        return jnp.sum(states["mech"] ** 2) + thermal.mean_value(states["thermal"])
+
+    check_gradient_fd(objective, _rho(mech.grid, 57), key=57, rtol=RTOL_COUPLED)
+
+
+def test_coupled_bidirectional_fluid_thermal_gradient() -> None:
+    """Convecção natural: velocidade → advecção do calor; temperatura → empuxo (Boussinesq)."""
+    fluid = _uniform_flow_module(8, 4, False)
+    grid = fluid.grid
+    thermal = Diffusion(
+        grid, dirichlet=lambda x: x[..., 1] < 1e-12, source=1.0, conductivity=SIMP(1e-1, 1.0, 1.0)
+    )
+    beta = 0.5
+
+    def buoyancy(t: jax.Array, rho: jax.Array) -> jax.Array:
+        tc = fem.cell_average(t, 2)
+        return jnp.stack([jnp.zeros_like(tc), beta * tc], axis=-1)
+
+    system = MultiPhysics(
+        {"fluid": fluid, "thermal": thermal},
+        [
+            Coupling(
+                "fluid", "thermal", "advection_velocity", lambda s, rho: fluid.cell_velocity(s)
+            ),
+            Coupling("thermal", "fluid", "body_force", buoyancy),
+        ],
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        return thermal.mean_value(states["thermal"]) + 0.1 * fluid.dissipated_power(
+            states["fluid"], rho
+        )
+
+    check_gradient_fd(objective, _rho(grid, 59), key=59, rtol=RTOL_COUPLED)
+
+
+def test_rtol_constants_follow_guardrail() -> None:
+    assert RTOL_MODULE == 1e-4 and RTOL_COUPLED == 1e-3 and N_CELLS >= 10

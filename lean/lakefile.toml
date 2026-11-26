@@ -1,0 +1,14 @@
+name = "SpecVerification"
+version = "0.1.0"
+defaultTargets = ["SpecVerification"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "master"
+
+[[lean_lib]]
+name = "SpecVerification"
