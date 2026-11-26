@@ -39,9 +39,10 @@ def test_linear_profile_is_exact_patch_test(ndim: int) -> None:
     np.testing.assert_allclose(temp, grid.nodes()[..., 0], atol=1e-11)
 
 
-def test_two_material_series_layers_exact() -> None:
+@pytest.mark.parametrize("ndim,n", [(2, 8), pytest.param(3, 48, marks=pytest.mark.slow)])
+def test_two_material_series_layers_exact(ndim: int, n: int) -> None:
     """Camadas em série (k₁ | k₂): solução linear por partes com fluxo contínuo, exata nos nós."""
-    grid = _unit_grid(2, 8)
+    grid = _unit_grid(ndim, n)
     k1, k2 = 1.0, 0.1
     rho = jnp.where(grid.cell_centers()[..., 0] < 0.5, 1.0, 0.0)
     mod = Diffusion(
@@ -50,7 +51,8 @@ def test_two_material_series_layers_exact() -> None:
         dirichlet_value=lambda x: (x[..., 0] > 0.5).astype(float),
         conductivity=SIMP(k2, k1, p=1.0),
     )
-    temp, _ = mod.solve(rho)
+    temp, info = mod.solve(rho)
+    assert bool(info.converged)
     flux = 1.0 / (0.5 / k1 + 0.5 / k2)
     x = grid.nodes()[..., 0]
     exact = jnp.where(x <= 0.5, flux * x / k1, flux * 0.5 / k1 + flux * (x - 0.5) / k2)

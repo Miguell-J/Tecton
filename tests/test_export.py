@@ -154,3 +154,25 @@ def test_neural_sdf_export_is_watertight() -> None:
     d = mesh_diagnostics(mesh)  # type: ignore[arg-type]
     _assert_closed_mesh(d)
     assert d["components"] == 1 and d["euler_characteristic"] == 2
+
+
+def test_annulus_signed_area_on_rectangular_grid() -> None:
+    grid = Grid((96, 64), (-1.5, -1.0), (1.5, 1.0))
+    radius = np.linalg.norm(grid.nodes_np() - [0.13, -0.09], axis=-1)
+    inner, outer = 0.31, 0.71
+    field = np.maximum(inner - radius, radius - outer)
+    stats = contour_diagnostics(extract_contour_2d(field, grid))
+    assert stats["closed"] and stats["oriented"]
+    assert stats["components"] == 2
+    assert stats["area"] == pytest.approx(math.pi * (outer**2 - inner**2), rel=0.005)
+
+
+def test_hollow_sphere_signed_volume_on_rectangular_grid() -> None:
+    grid = Grid((48, 40, 36), (-1.2, -1.0, -0.9), (1.2, 1.0, 0.9))
+    radius = np.linalg.norm(grid.nodes_np() - [0.07, -0.11, 0.03], axis=-1)
+    inner, outer = 0.31, 0.71
+    field = np.maximum(inner - radius, radius - outer)
+    stats = mesh_diagnostics(extract_isosurface(field, grid))
+    _assert_closed_mesh(stats)
+    assert stats["components"] == 2 and stats["euler_characteristic"] == 4
+    assert stats["volume"] == pytest.approx(4 * math.pi / 3 * (outer**3 - inner**3), rel=0.01)

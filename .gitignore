@@ -10,3 +10,4 @@ checkpoints/
 *.obj
 !tests/data/*.stl
 .claude/
+lean/.lake/
