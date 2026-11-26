@@ -237,9 +237,13 @@ def cg(
         alpha = _safe_div(rz, pap)
         x = tree_axpy(alpha, p, x)
         r = tree_axpy(-alpha, ap, r)
+        # Verifique a primeira indicação de convergência com o resíduo verdadeiro.
+        # Se houver erro de arredondamento na recorrência, reinicie a direção com M r.
+        candidate = tree_norm(r) <= tol
+        r = jax.lax.cond(candidate, lambda: tree_sub(b, op(x)), lambda: r)
         z = m(r)
         rz_new = tree_dot(r, z)
-        p = tree_axpy(_safe_div(rz_new, rz), p, z)
+        p = tree_axpy(jnp.where(candidate, 0.0, _safe_div(rz_new, rz)), p, z)
         return x, r, p, rz_new, k + 1, broke
 
     x, _, _, _, k, _ = jax.lax.while_loop(cond, body, state0)
