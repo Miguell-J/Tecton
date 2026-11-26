@@ -1,0 +1,28 @@
+{
+  "grid": [
+    80,
+    80
+  ],
+  "outer": 40,
+  "inner": 50,
+  "elapsed_s": 825.3734360720009,
+  "compliance_initial_design": 24.409923184203194,
+  "compliance_final": 2.1664913502445846,
+  "t_max_final": 4.399709916446238,
+  "volume_fraction": 0.3006700575351715,
+  "volume_target": 0.3,
+  "volume_violation": 0.0022335251172385107,
+  "grayness": 0.2951335906982422,
+  "checkerboard_index": 0.00010487202535943327,
+  "solid_components": 21,
+  "sink_attached": true,
+  "final_constraint_violation": 0.0022335012909024954,
+  "acceptance": {
+    "violação de volume < 1%": true,
+    "condutor conexo (1 componente)": false,
+    "ligado ao sumidouro": true,
+    "suave, sem tabuleiro (índice < 0.05)": true,
+    "complacência térmica reduzida": true
+  },
+  "accepted": false
+}

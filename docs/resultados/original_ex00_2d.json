@@ -1,0 +1,41 @@
+{
+  "multiplier_effective": -1.4500961303710938,
+  "young_laplace_ratio_expected": 1.0,
+  "young_laplace_ratio_corrected": 0.9581286202820062,
+  "centroid_shift": 0.0013309697387740016,
+  "young_laplace_ratio": 0.9581286202820062,
+  "ndim": 2,
+  "grid": [
+    96,
+    96
+  ],
+  "eps": 0.03125,
+  "initial": {
+    "perimeter": 3.360332727432251,
+    "measure": 0.7219330072402954,
+    "isoperimetric_quotient_eps": 0.8034191867775137,
+    "radial_cv": 0.24614165723323822,
+    "mean_radius": 0.49237579107284546,
+    "curvature_mean": 1.931343674659729,
+    "curvature_cv": 1.575336217880249,
+    "eikonal_band_max_dev": 0.1950165033340454,
+    "eikonal_domain_fraction": 0.8540581464767456,
+    "grad_norm_domain_min": 0.12261849641799927
+  },
+  "final": {
+    "perimeter": 2.9959306716918945,
+    "measure": 0.724345326423645,
+    "isoperimetric_quotient_eps": 1.0141262118081975,
+    "radial_cv": 0.006945767439901829,
+    "mean_radius": 0.476845383644104,
+    "curvature_mean": 2.096409320831299,
+    "curvature_cv": 0.05321308597922325,
+    "eikonal_band_max_dev": 0.02205592393875122,
+    "eikonal_domain_fraction": 0.9880642294883728,
+    "grad_norm_domain_min": 0.23232446610927582
+  },
+  "equivalent_radius": 0.47937293766646877,
+  "measure_rel_error": 0.003341472351528968,
+  "curvature_radius_consistency": 0.00033689313312379454,
+  "elapsed_s": 152.6907919990008
+}

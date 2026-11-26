@@ -1,0 +1,29 @@
+{
+  "grid": [
+    96,
+    48
+  ],
+  "outer": 40,
+  "inner": 40,
+  "elapsed_s": 2910.8993388220006,
+  "navier_stokes": false,
+  "viscosity": 1.0,
+  "dissipation_initial_shape": 67.30151698017556,
+  "dissipation_final": 28.883280714865272,
+  "drag_final": 28.883280884020216,
+  "lift_final": 0.5049744706025794,
+  "area_fraction": 0.06133545935153961,
+  "area_target": 0.06122465431690216,
+  "area_relative_error": 0.0018098107024651089,
+  "aspect_ratio": 2.8181818181818183,
+  "solid_components": 1,
+  "grayness": 0.04589983448386192,
+  "final_constraint_violation": 0.0018098510336130857,
+  "acceptance": {
+    "área fixa (erro < 1%)": true,
+    "potência dissipada reduzida": true,
+    "corpo alongado (razão de aspecto > 1.2)": true,
+    "obstáculo único (1 componente)": true
+  },
+  "accepted": true
+}

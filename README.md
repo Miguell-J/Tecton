@@ -19,8 +19,7 @@ formal em Lean 4 — [`lean/SpecVerification.lean`](lean/SpecVerification.lean),
 | 3 | Stokes/Navier–Stokes–Brinkman (MAC), acoplador multifísico, ex03, ex04 | concluída |
 | 4 | Marching Squares/Cubes → STL/OBJ fechado, escala 3D, ex05, notebook Colab | concluída |
 
-Os exemplos foram validados de ponta a ponta em miniatura (`--smoke`, também na suíte de
-testes); as configurações completas são para máquinas com mais memória / GPU (ver abaixo).
+Os testes incluem os exemplos em miniatura. A rodada completa em CPU verificou o fluxo por curvatura em 2D e 3D e os quatro critérios de aceite do obstáculo de Stokes. A documentação reúne as restrições finais, os casos interrompidos e as medições de cobertura. [Resultados dos exemplos completos](docs/VALIDACAO_LOCAL.md)
 
 ## Instalação
 
@@ -102,9 +101,7 @@ de graus de liberdade e **independente do número de iterações** do solver (te
   (robusto); **Navier–Stokes** usa GMRES com reinício grande e é **experimental em malhas
   finas** com o pré-condicionador padrão. O ex03 aceita `--multigrid` para aplicar um ciclo V no bloco de velocidade. [Validação e próximos passos](docs/MULTIGRID.md)
 * O termo advectivo da difusão é Galerkin padrão (adequado para Péclet de célula moderado).
-* As configurações completas dos exemplos não foram executadas na máquina de desenvolvimento
-  (CPU, 7 GB de RAM); foram validadas em miniatura e os critérios de aceite são impressos ao
-  final de cada execução.
+* A configuração completa do exemplo térmico com o CG corrigido satisfez o limite de volume e reduziu a complacência, mas gerou 21 componentes sólidos. [Critérios de aceite por caso](docs/VALIDACAO_LOCAL.md)
 
 ## Política de precisão
 
@@ -115,6 +112,8 @@ MBB 60×20) e o motor, por segurança, **envenena com NaN** estados não converg
 `Trainer` aborta com mensagem informativa em vez de usar um estado errado. `PhysicsModule.solve`
 computa no tipo promovido entre ρ e as constantes do módulo (`dtype=` no construtor); os
 exemplos ativam `jax_enable_x64`.
+
+O CG recalcula o resíduo verdadeiro quando a recorrência indica convergência e reinicia a direção se ainda houver erro acima da tolerância. [Diagnóstico e validação por diferenças finitas](docs/RESIDUO_CG.md)
 
 ## Testes e qualidade
 
