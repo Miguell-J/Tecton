@@ -1,0 +1,29 @@
+{
+  "case": "fsi",
+  "grid": [
+    120,
+    40
+  ],
+  "outer": 40,
+  "inner": 40,
+  "elapsed_s": 5717.73113625,
+  "objective_initial_design": 0.3947135277741429,
+  "objective_final": 0.01022723782517807,
+  "volume_fraction": 0.10154325515031815,
+  "volume_target": 0.10177970677614212,
+  "volume_constraint": "equality",
+  "volume_violation": 0.002323170633061755,
+  "both_physics_converged": true,
+  "solid_components": 1,
+  "checkerboard_index": 4.323404427207645e-05,
+  "final_constraint_violation": 0.002323278458788991,
+  "c_mech": 63.161965605270396,
+  "drag": 13.010401604004104,
+  "acceptance": {
+    "restrição de material (< 1%)": true,
+    "dois módulos convergidos": true,
+    "objetivo acoplado reduzido": true,
+    "estrutura conexa (1 componente)": true
+  },
+  "accepted": true
+}

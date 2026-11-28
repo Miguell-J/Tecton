@@ -13,7 +13,7 @@ Rodada local iniciada em 26 de novembro de 2026 em CPU Intel i5-1235U, com Pytho
 | ex03 | Violação de 0.181%. Todos os critérios satisfeitos. | [Métricas](resultados/original_ex03.json) · [Figura](resultados/original_ex03.png) |
 | ex03_ns | Sem resultado final registrado nesta revisão. | — |
 | ex04_thermo | Treinamento interrompido em k=4, i=4 por valor não finito. | [Diagnóstico do CG](RESIDUO_CG.md) |
-| ex04_fsi | Sem resultado final registrado nesta revisão. | — |
+| ex04_fsi | Violação de 0.232%. Todos os critérios satisfeitos. | [Métricas](resultados/original_ex04_fsi.json) · [Figura](resultados/original_ex04_fsi.png) |
 | ex05 | Sem resultado final registrado nesta revisão. | — |
 
 ## Reexecuções com o CG corrigido
