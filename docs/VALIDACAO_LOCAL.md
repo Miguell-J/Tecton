@@ -42,6 +42,8 @@ A suíte original passou em 232 de 232 testes. A ampliação com o anel em 2D, a
 
 A rodada com o multigrid opcional passou em 238/238 testes. A cobertura de linhas foi de 94.7% e a de ramos foi de 83.9%.
 
+A rodada com o CG corrigido passou em 233/233 testes. A cobertura de linhas foi de 94.6% e a de ramos foi de 83.4%.
+
 Para reproduzir com o ambiente de desenvolvimento instalado, execute:
 
 ```bash
