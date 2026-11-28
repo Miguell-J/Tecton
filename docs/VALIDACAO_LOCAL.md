@@ -36,6 +36,12 @@ Configuração completa e mesma semente nas duas execuções, ambas com CG corri
 
 Passou em todos os critérios. [Métricas](resultados/conexo_ex01.json) · [Figura](resultados/conexo_ex01.png)
 
+## ex01 com restrição espectral
+
+No caso completo, para um limite de 0.10, o λ₂ relativo foi de 0.39009 no campo suave e 0 no sólido final. A contagem foi de 11 componente(s), com violação de volume de 0.468% e complacência final de 2.15.
+
+Critérios reprovados — condutor conexo (1 componente), conectividade algébrica do sólido acima do mínimo. [Métricas](resultados/espectral_ex01.json) · [Figura](resultados/espectral_ex01.png) · [Grade VTK](resultados/espectral_ex01_fields.vti)
+
 ## Testes e cobertura
 
 A suíte original passou em 232 de 232 testes. A ampliação com o anel em 2D, a casca esférica em 3D e a difusão em 48³ passou em 235 de 235. A cobertura nessa rodada foi de 3.197/3.379 linhas (94,6%) e 508/610 ramos (83,3%) em `src/` e `examples/`. Os testes de memória do adjunto usam estimativas do compilador XLA. O teste adicional de difusão resolveu a EDP na grade 48³ e comparou os valores nodais com a solução analítica de duas camadas.
