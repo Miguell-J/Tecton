@@ -83,6 +83,8 @@ avaliada pela violação v_k e pelos critérios finais.
 
 ### Conectividade e PyVista
 
+Para controlar a robustez de uma ligação, use `--lambda2-min 0.10` nos exemplos ex01 a ex05. O limite é uma fração do segundo autovalor da caixa cheia. O resumo registra a medida no sólido binarizado e o valor suavizado durante a otimização. [Método espectral e teste das pontes](docs/CONECTIVIDADE_ESPECTRAL.md)
+
 Os exemplos ex01 a ex05 aceitam `--connected` para incluir uma restrição de persistência H₀ no treinamento. O aceite final usa a contagem das componentes sólidas por faces. Instale `pip install -e ".[dev,pyvista]"` e acrescente `--pyvista` para exportar densidade, etiquetas das componentes e campos físicos em VTK. [Formulação, limitações e visualização interativa](docs/CONECTIVIDADE_PYVISTA.md)
 
 ## Exportação CAD e escala 3D

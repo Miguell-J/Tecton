@@ -14,6 +14,7 @@ dependencies = [
     "equinox>=0.11.4",
     "optax>=0.2.2",
     "numpy>=1.26",
+    "scipy>=1.11",
 ]
 
 [project.urls]
@@ -21,7 +22,7 @@ Repository = "https://github.com/Miguell-J/Tecton"
 
 [project.optional-dependencies]
 viz = ["matplotlib>=3.8"]
-pyvista = ["pyvista>=0.45", "scipy>=1.11"]
+pyvista = ["pyvista>=0.45"]
 gpu = ["jax[cuda12]>=0.4.30"]
 dev = [
     "pytest>=8.0",
@@ -81,5 +82,5 @@ no_implicit_optional = true
 strict_equality = true
 
 [[tool.mypy.overrides]]
-module = ["optax.*", "equinox.*", "matplotlib.*", "mpl_toolkits.*", "scipy.ndimage", "pyvista"]
+module = ["optax.*", "equinox.*", "matplotlib.*", "mpl_toolkits.*", "scipy.*", "pyvista"]
 ignore_missing_imports = true

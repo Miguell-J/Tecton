@@ -43,6 +43,7 @@ from common import (
     report_acceptance,
     save_json,
     sdf_on_cells,
+    spectral_acceptance,
 )
 from geom.projection import DesignMask
 from geom.sdf import sphere_sdf
@@ -102,6 +103,7 @@ def aspect_ratio(solid: np.ndarray, grid: Grid) -> float:
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
     connected = getattr(args, "connected", False)
+    target_gap = getattr(args, "lambda2_min", None)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -147,6 +149,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         grid,
         physics,
         connected=connected,
+        lambda2_min=target_gap,
         volume_fraction=area_fraction,
         objective_scale=phi0,
         volume_constraint="equality",
@@ -198,7 +201,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "grayness": grayness(rho),
         "final_constraint_violation": result.history["violation"][-1],
     }
-    summary["connectivity_constraint"] = connected
+    summary["connectivity_constraint"] = connected or target_gap is not None
     checks = {
         "área fixa (erro < 1%)": (
             summary["area_relative_error"] < 0.01,
@@ -214,6 +217,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             str(summary["solid_components"]),
         ),
     }
+    spectral_acceptance(summary, checks, rho_eff, grid, target_gap, result.history)
     summary["acceptance"] = {k: bool(v[0]) for k, v in checks.items()}
     summary["accepted"] = report_acceptance("ex03 obstáculo", checks)
 

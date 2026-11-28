@@ -9,6 +9,7 @@ exemplos: :math:`\\rho_\\theta = H_\\varepsilon(-\\phi_\\theta)` nos centros das
 from __future__ import annotations
 
 import json
+import math
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -38,6 +39,7 @@ from geom.connectivity import connectivity_metrics  # noqa: E402
 from geom.differential import geometric_regularization  # noqa: E402
 from geom.projection import heaviside  # noqa: E402
 from geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf  # noqa: E402
+from geom.spectral import relaxed_gap, solid_gap  # noqa: E402
 from optim.continuation import ContinuationParams  # noqa: E402
 from optim.trainer import Evaluation  # noqa: E402
 from utils.grid import Grid  # noqa: E402
@@ -71,8 +73,12 @@ def holes_sdf(
 
 def add_common_arguments(parser: Any, defaults: dict[str, Any]) -> None:
     """Argumentos de linha de comando comuns (ajuste sem editar código)."""
-    parser.add_argument(
+    constraint = parser.add_mutually_exclusive_group()
+    constraint.add_argument(
         "--connected", action="store_true", help="impõe uma componente sólida por persistência H₀"
+    )
+    constraint.add_argument(
+        "--lambda2-min", type=float, help="mínimo de λ₂ relativo à grade cheia (ex.: 0.10)"
     )
     parser.add_argument(
         "--pyvista", action="store_true", help="exporta campos em VTK para PyVista ou ParaView"
@@ -140,6 +146,7 @@ def make_problem(
     objective_scale: float,
     volume_constraint: str = "inequality",
     connected: bool = False,
+    lambda2_min: float | None = None,
     extra_constraints: Callable[[jax.Array, dict[str, jax.Array]], tuple[jax.Array, jax.Array]]
     | None = None,
     density_map: Callable[[jax.Array], jax.Array] | None = None,
@@ -152,6 +159,11 @@ def make_problem(
     """
     if volume_constraint not in ("inequality", "equality"):
         raise ValueError("volume_constraint deve ser 'inequality' ou 'equality'")
+
+    if lambda2_min is not None and (
+        not math.isfinite(lambda2_min) or lambda2_min <= 0 or connected
+    ):
+        raise ValueError("escolha só a restrição espectral e forneça um limite positivo e finito")
 
     def problem(model: NeuralSDF, cont: ContinuationParams, key: jax.Array) -> Evaluation:
         rho = density(model, grid, cont.eps)
@@ -175,6 +187,12 @@ def make_problem(
             violation, beta0 = connectivity_metrics(effective)
             g = jnp.concatenate((g, jnp.atleast_1d(violation)))
             metrics = {**metrics, "connectivity": violation, "beta0": beta0}
+        if lambda2_min is not None:
+            gap = relaxed_gap(effective, grid.spacing)
+            # Garante duas células materiais mesmo quando a aproximação favorece o vazio.
+            peaks, _ = jax.lax.top_k(effective.ravel(), 2)
+            g = jnp.concatenate((g, jnp.stack((1 - gap / lambda2_min, 0.52 - peaks[1]))))
+            metrics = {**metrics, "lambda2_relative": gap}
         if extra_constraints is not None:
             eh, eg = extra_constraints(rho, metrics)
             h, g = jnp.concatenate([h, eh]), jnp.concatenate([g, eg])
@@ -320,6 +338,29 @@ def plot_result(
     fig.savefig(path, dpi=130)
     plt.close(fig)
     return path
+
+
+def spectral_acceptance(
+    summary: dict[str, Any],
+    checks: dict[str, tuple[bool, str]],
+    density: np.ndarray,
+    grid: Grid,
+    target: float | None,
+    history: dict[str, Any],
+) -> None:
+    """Confere a solução binarizada e registra a relaxação usada no treino."""
+    if target is None:
+        return
+    exact = solid_gap(density, grid.spacing)
+    summary.update(
+        lambda2_min=target,
+        lambda2_solid_relative=exact,
+        lambda2_relaxed_relative=history["metrics"][-1]["lambda2_relative"],
+    )
+    checks["conectividade algébrica do sólido acima do mínimo"] = (
+        exact >= target,
+        f"λ₂ relativo = {exact:.5g}, mínimo = {target:.5g}",
+    )
 
 
 def report_acceptance(name: str, checks: dict[str, tuple[bool, str]]) -> bool:

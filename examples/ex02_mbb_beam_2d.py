@@ -45,6 +45,7 @@ from common import (
     report_acceptance,
     save_json,
     sdf_on_cells,
+    spectral_acceptance,
 )
 from optim.augmented_lagrangian import ALConfig
 from optim.continuation import ContinuationSchedule
@@ -80,6 +81,7 @@ def build_module(grid: Grid) -> LinearElasticity:
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
     connected = getattr(args, "connected", False)
+    target_gap = getattr(args, "lambda2_min", None)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -117,6 +119,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         grid,
         physics,
         connected=connected,
+        lambda2_min=target_gap,
         volume_fraction=vf,
         objective_scale=c0,
         geometry=GeometryWeights(args.beta_eik, args.beta_area, args.beta_curv),
@@ -161,7 +164,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "solid_components": connected_components(rho_np > 0.5),
         "final_constraint_violation": result.history["violation"][-1],
     }
-    summary["connectivity_constraint"] = connected
+    summary["connectivity_constraint"] = connected or target_gap is not None
     checks = {
         "violação de massa < 1%": (
             summary["mass_violation"] < 0.01,
@@ -177,6 +180,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         ),
         "complacência reduzida": (c_final < c_init_same_p, f"{c_init_same_p:.4g} → {c_final:.4g}"),
     }
+    spectral_acceptance(summary, checks, rho_np, grid, target_gap, result.history)
     summary["acceptance"] = {k: bool(v[0]) for k, v in checks.items()}
     summary["accepted"] = report_acceptance("ex02 MBB", checks)
 

@@ -2,6 +2,8 @@
 
 O aceite usa $\beta_0$, o número de componentes do conjunto $\rho>0{,}5$, com células adjacentes quando compartilham uma face. Um anel tem $\beta_0=1$ e $\beta_1=1$. A presença do furo é compatível com um único componente de material.
 
+Também é possível exigir uma conectividade algébrica mínima e medir a robustez de um gargalo por λ₂. [Restrição espectral](CONECTIVIDADE_ESPECTRAL.md)
+
 ## Restrição no treinamento
 
 Os exemplos ex01 a ex05 aceitam `--connected`. A opção acrescenta uma desigualdade ao Lagrangiano Aumentado, sobre a densidade efetiva após as máscaras fixas. O histórico registra `connectivity` e a contagem discreta `beta0`. O resumo final registra `solid_components`. A contagem refere-se às células de projeto. Componentes de uma isossuperfície amostrada em outra resolução podem diferir.
