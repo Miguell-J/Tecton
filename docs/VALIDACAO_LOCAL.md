@@ -1,6 +1,6 @@
 # Verificação dos exemplos completos e das restrições
 
-Rodada local de 26 de novembro de 2026 em CPU Intel i5-1235U, com Python 3.14.3, JAX e jaxlib 0.12.1. Foram usados os parâmetros completos de cada exemplo, incluindo a semente padrão. As métricas de aceite vêm dos arquivos de resultado gerados pelos scripts.
+Rodada local iniciada em 26 de novembro de 2026 em CPU Intel i5-1235U, com Python 3.14.3, JAX e jaxlib 0.12.1. Foram usados os parâmetros completos de cada exemplo, incluindo a semente padrão. As métricas de aceite vêm dos arquivos de resultado gerados pelos scripts.
 
 ## Versão original e testes de geometria
 
