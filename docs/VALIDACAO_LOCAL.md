@@ -44,6 +44,8 @@ A rodada com o multigrid opcional passou em 238/238 testes. A cobertura de linha
 
 A rodada com o CG corrigido passou em 233/233 testes. A cobertura de linhas foi de 94.6% e a de ramos foi de 83.4%.
 
+A rodada de integração do CG e multigrid passou em 242/242 testes. A cobertura de linhas foi de 94.8% e a de ramos foi de 84.0%.
+
 Para reproduzir com o ambiente de desenvolvimento instalado, execute:
 
 ```bash
