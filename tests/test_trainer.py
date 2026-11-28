@@ -118,3 +118,33 @@ def test_config_validation_and_scalar_objective() -> None:
 
     with pytest.raises(ValueError, match="escalar"):
         Trainer(vector_obj, _Vec(jnp.zeros(2)), TrainerConfig(verbose=False))
+
+
+def test_resume_completed_outer_after_interrupted_save(tmp_path: Path, monkeypatch) -> None:
+    import argparse
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    from common import run_with_checkpoints
+
+    cfg = TrainerConfig(outer_iterations=4, inner_steps=5, verbose=False)
+    model = _Vec(jnp.zeros(2))
+    args = argparse.Namespace(resume_dir=tmp_path, seed=0)
+    ref = Trainer(_quadratic, model, cfg).run()
+    interrupted = Trainer(_quadratic, model, cfg)
+    original_save = interrupted.save_checkpoint
+
+    def interrupt(directory, outer):
+        original_save(directory, outer)
+        if outer == 2:
+            raise OSError("interrupção simulada")
+
+    monkeypatch.setattr(interrupted, "save_checkpoint", interrupt)
+    with pytest.raises(OSError, match="interrupção simulada"):
+        run_with_checkpoints(interrupted, args, {}, "quadratic")
+    assert len(list(tmp_path.glob("*/cycle-*"))) == 1
+    fresh = Trainer(_quadratic, model, cfg)
+    result = run_with_checkpoints(fresh, args, {}, "quadratic")
+    assert fresh.start_outer == 1
+    np.testing.assert_array_equal(result.model.x, ref.model.x)
+    assert result.history["objective"] == ref.history["objective"]
+    assert result.history["outer"] == [0, 1, 2, 3]

@@ -41,6 +41,7 @@ from common import (
     make_problem,
     plot_result,
     report_acceptance,
+    run_with_checkpoints,
     save_json,
     sdf_on_cells,
     spectral_acceptance,
@@ -168,7 +169,9 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         seed=args.seed,
     )
     t0 = time.perf_counter()
-    result = Trainer(problem, model, cfg).run()
+    result = run_with_checkpoints(
+        Trainer(problem, model, cfg), args, preset, "ex03_fluid_obstacle_2d"
+    )
     elapsed = time.perf_counter() - t0
 
     eps_f, q_f = schedule.values(outer - 1)
@@ -251,6 +254,7 @@ def main() -> None:
     parser.add_argument("--multigrid", action="store_true", help="ciclo V no bloco de velocidade")
     parser.add_argument("--viscosity", type=float, default=1.0)
     parser.add_argument("--navier-stokes", action="store_true", help="inclui o termo convectivo")
+    parser.add_argument("--resume-dir", type=Path, help="persistir e retomar ciclos completos")
     args = parser.parse_args()
     if args.navier_stokes and args.viscosity == 1.0:
         args.viscosity = 0.05  # Re = U·L/ν = 20 por padrão

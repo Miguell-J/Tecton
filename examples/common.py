@@ -8,12 +8,14 @@ exemplos: :math:`\\rho_\\theta = H_\\varepsilon(-\\phi_\\theta)` nos centros das
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import jax
@@ -41,7 +43,7 @@ from geom.projection import heaviside  # noqa: E402
 from geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf  # noqa: E402
 from geom.spectral import relaxed_gap, solid_gap  # noqa: E402
 from optim.continuation import ContinuationParams  # noqa: E402
-from optim.trainer import Evaluation  # noqa: E402
+from optim.trainer import Evaluation, Trainer, TrainResult  # noqa: E402
 from utils.grid import Grid  # noqa: E402
 
 PhysicsObjective = Callable[[jax.Array, jax.Array], tuple[jax.Array, dict[str, jax.Array]]]
@@ -52,6 +54,31 @@ class GeometryWeights:
     beta_eik: float = 0.1
     beta_area: float = 0.0
     beta_curv: float = 0.0
+
+
+def run_with_checkpoints(
+    trainer: Trainer, args: Any, preset: dict[str, Any], case: str
+) -> TrainResult:
+    """Persiste ciclos completos em diretórios separados. O Colab pode perder a VM entre ciclos."""
+    directory = getattr(args, "resume_dir", None)
+    if directory is None:
+        return trainer.run()
+    settings = {k: v for k, v in vars(args).items() if k not in {"out", "resume_dir", "pyvista"}}
+    signature = json.dumps([case, preset, settings], sort_keys=True, default=str)
+    root = Path(directory) / hashlib.sha256(signature.encode()).hexdigest()[:16]
+    root.mkdir(parents=True, exist_ok=True)
+    saved = sorted(root.glob("cycle-[0-9]*"))
+    if saved:
+        outer = trainer.load_checkpoint(saved[-1])
+        print(f"Retomando {case} após {outer} ciclos completos.", flush=True)
+
+    def persist(outer: int) -> None:
+        with TemporaryDirectory(dir=root, prefix=".writing-") as tmp:
+            stage = Path(tmp) / "state"
+            trainer.save_checkpoint(stage, outer)
+            stage.rename(root / f"cycle-{outer:08d}")
+
+    return trainer.run(after_outer=persist)
 
 
 def holes_sdf(

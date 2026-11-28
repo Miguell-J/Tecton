@@ -47,7 +47,9 @@ python examples/ex05_3d_showcase.py                        # viga em balanço 3D
 # acrescente --quick (reduzida) ou --smoke (miniatura, valida o pipeline em segundos)
 ```
 
-Notebook pronto para o Google Colab: [`notebooks/colab_runner.ipynb`](notebooks/colab_runner.ipynb)
+Para executar o ex05 3D, os testes pesados e o ex03 Navier–Stokes em GPU, use [Abrir a rodada de GPU no Colab](https://colab.research.google.com/github/Miguell-J/Tecton/blob/main/notebooks/colab_gpu_pesados.ipynb). Escolha GPU, execute todas as células e autorize o Drive. Os checkpoints, logs e o ZIP ficam em `Meu Drive/Tecton-Colab`.
+
+Notebook geral para o Google Colab: [`notebooks/colab_runner.ipynb`](notebooks/colab_runner.ipynb)
 (instala, verifica a GPU, roda testes e todos os exemplos, mostra as figuras e baixa o STL).
 
 Cada execução grava em `outputs/ex0N/`:

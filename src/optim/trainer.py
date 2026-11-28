@@ -217,11 +217,12 @@ class Trainer:
         return step
 
     # ------------------------------------------------------------------ execução
-    def run(self) -> TrainResult:
+    def run(self, *, after_outer: Callable[[int], None] | None = None) -> TrainResult:
         cfg = self.config
         converged = False
         calm = 0
         prev_obj = math.inf
+        elapsed_before = self.history["elapsed_s"][-1] if self.history["elapsed_s"] else 0.0
         t0 = time.perf_counter()
         for k in range(self.start_outer, cfg.outer_iterations):
             cont = self._continuation(k)
@@ -248,7 +249,9 @@ class Trainer:
                 augmented_lagrangian(ev.objective, ev.equality, ev.inequality, self.al_state)
             )
             self.al_state, v = update_al_state(self.al_state, ev.equality, ev.inequality, cfg.al)
-            self._record(k, ev, lag, float(v), cont, inner_losses, time.perf_counter() - t0)
+            self._record(
+                k, ev, lag, float(v), cont, inner_losses, elapsed_before + time.perf_counter() - t0
+            )
             if cfg.verbose:
                 self._log(k)
 
@@ -261,6 +264,8 @@ class Trainer:
             prev_obj = obj
             if cfg.checkpoint_dir and cfg.checkpoint_every and (k + 1) % cfg.checkpoint_every == 0:
                 self.save_checkpoint(cfg.checkpoint_dir, k + 1)
+            if after_outer is not None:
+                after_outer(k + 1)
             if cfg.patience and calm >= cfg.patience:
                 converged = True
                 break
@@ -268,7 +273,10 @@ class Trainer:
             last_v = self.history["violation"][-1] if self.history["violation"] else math.inf
             converged = last_v <= cfg.violation_tol
         if cfg.checkpoint_dir:
-            self.save_checkpoint(cfg.checkpoint_dir, len(self.history["outer"]) + self.start_outer)
+            self.save_checkpoint(
+                cfg.checkpoint_dir,
+                self.history["outer"][-1] + 1 if self.history["outer"] else self.start_outer,
+            )
         return TrainResult(self.model, self.al_state, self.history, converged)
 
     def _abort(self, k: int, i: int, loss: float, gnorm: float, ev: Evaluation) -> None:

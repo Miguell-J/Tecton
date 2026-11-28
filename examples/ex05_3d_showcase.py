@@ -37,6 +37,7 @@ from common import (
     init_model,
     make_problem,
     report_acceptance,
+    run_with_checkpoints,
     save_json,
     spectral_acceptance,
 )
@@ -172,7 +173,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         seed=args.seed,
     )
     t0 = time.perf_counter()
-    result = Trainer(problem, model, cfg).run()
+    result = run_with_checkpoints(Trainer(problem, model, cfg), args, preset, "ex05_3d_showcase")
     elapsed = time.perf_counter() - t0
 
     eps_f, p_f = schedule.values(outer - 1)
@@ -269,6 +270,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     add_common_arguments(parser, {"volume_fraction": 0.25, "out": "outputs/ex05", "lr": 2e-3})
+    parser.add_argument("--resume-dir", type=Path, help="persistir e retomar ciclos completos")
     args = parser.parse_args()
     preset = PRESETS["smoke" if args.smoke else "quick" if args.quick else "full"]
     run(args, preset)
