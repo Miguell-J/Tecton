@@ -79,6 +79,7 @@ def build_module(grid: Grid) -> LinearElasticity:
 
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
+    connected = getattr(args, "connected", False)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -115,6 +116,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     problem = make_problem(
         grid,
         physics,
+        connected=connected,
         volume_fraction=vf,
         objective_scale=c0,
         geometry=GeometryWeights(args.beta_eik, args.beta_area, args.beta_curv),
@@ -159,6 +161,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "solid_components": connected_components(rho_np > 0.5),
         "final_constraint_violation": result.history["violation"][-1],
     }
+    summary["connectivity_constraint"] = connected
     checks = {
         "violação de massa < 1%": (
             summary["mass_violation"] < 0.01,
@@ -189,6 +192,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         result.history,
         vf,
         f"Viga MBB — grade {grid.shape}, V* = {vf}",
+        pyvista_field="von_mises" if getattr(args, "pyvista", False) else None,
     )
     save_json(out / "ex02_summary.json", summary)
     save_json(out / "ex02_history.json", result.history)

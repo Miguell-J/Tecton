@@ -146,6 +146,7 @@ def build_fsi(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, De
 
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
+    connected = getattr(args, "connected", False)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -192,6 +193,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     problem = make_problem(
         grid,
         physics,
+        connected=connected,
         volume_fraction=vf,
         objective_scale=1.0,
         volume_constraint=constraint,
@@ -239,6 +241,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "final_constraint_violation": result.history["violation"][-1],
         **{k: float(v) for k, v in final_parts.items() if k != "converged"},
     }
+    summary["connectivity_constraint"] = connected
     checks = {
         "restrição de material (< 1%)": (violation < 0.01, f"{100 * violation:.3f}%"),
         "dois módulos convergidos": (
@@ -269,6 +272,9 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         result.history,
         vf,
         f"Multifísica ({args.case}) — grade {grid.shape}",
+        pyvista_field=("displacement_norm" if args.case == "thermo" else "speed")
+        if getattr(args, "pyvista", False)
+        else None,
     )
     save_json(out / f"ex04_{args.case}_summary.json", summary)
     save_json(out / f"ex04_{args.case}_history.json", result.history)

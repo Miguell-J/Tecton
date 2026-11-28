@@ -78,6 +78,7 @@ def build_module(grid: Grid) -> Diffusion:
 
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
+    connected = getattr(args, "connected", False)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -117,6 +118,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     problem = make_problem(
         grid,
         physics,
+        connected=connected,
         volume_fraction=vf,
         objective_scale=c0,
         geometry=GeometryWeights(args.beta_eik, args.beta_area, args.beta_curv),
@@ -167,6 +169,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "sink_attached": bool(np.mean(solid[sink_cells]) > 0.5) if sink_cells.any() else False,
         "final_constraint_violation": result.history["violation"][-1],
     }
+    summary["connectivity_constraint"] = connected
     checks = {
         "violação de volume < 1%": (
             summary["volume_violation"] < 0.01,
@@ -200,6 +203,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         result.history,
         vf,
         f"Árvore condutora — grade {grid.shape}, V* = {vf}",
+        pyvista_field="temperature" if getattr(args, "pyvista", False) else None,
     )
     save_json(out / "ex01_summary.json", summary)
     save_json(out / "ex01_history.json", result.history)

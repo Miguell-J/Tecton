@@ -34,6 +34,7 @@ if str(ROOT / "src") not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):  # console Windows (cp1252)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+from geom.connectivity import connectivity_metrics  # noqa: E402
 from geom.differential import geometric_regularization  # noqa: E402
 from geom.projection import heaviside  # noqa: E402
 from geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf  # noqa: E402
@@ -70,6 +71,12 @@ def holes_sdf(
 
 def add_common_arguments(parser: Any, defaults: dict[str, Any]) -> None:
     """Argumentos de linha de comando comuns (ajuste sem editar código)."""
+    parser.add_argument(
+        "--connected", action="store_true", help="impõe uma componente sólida por persistência H₀"
+    )
+    parser.add_argument(
+        "--pyvista", action="store_true", help="exporta campos em VTK para PyVista ou ParaView"
+    )
     parser.add_argument("--quick", action="store_true", help="configuração reduzida (CPU)")
     parser.add_argument("--smoke", action="store_true", help="miniatura p/ validar o pipeline")
     parser.add_argument("--resolution", type=int, default=None)
@@ -132,6 +139,7 @@ def make_problem(
     geometry: GeometryWeights,
     objective_scale: float,
     volume_constraint: str = "inequality",
+    connected: bool = False,
     extra_constraints: Callable[[jax.Array, dict[str, jax.Array]], tuple[jax.Array, jax.Array]]
     | None = None,
     density_map: Callable[[jax.Array], jax.Array] | None = None,
@@ -158,10 +166,15 @@ def make_problem(
             beta_area=geometry.beta_area,
             beta_curv=geometry.beta_curv,
         )
-        vol = jnp.mean(density_map(rho) if density_map is not None else rho)
+        effective = density_map(rho) if density_map is not None else rho
+        vol = jnp.mean(effective)
         vcon = jnp.atleast_1d(vol / volume_fraction - 1.0)
         h = vcon if volume_constraint == "equality" else jnp.zeros(0, rho.dtype)
         g = vcon if volume_constraint == "inequality" else jnp.zeros(0, rho.dtype)
+        if connected:
+            violation, beta0 = connectivity_metrics(effective)
+            g = jnp.concatenate((g, jnp.atleast_1d(violation)))
+            metrics = {**metrics, "connectivity": violation, "beta0": beta0}
         if extra_constraints is not None:
             eh, eg = extra_constraints(rho, metrics)
             h, g = jnp.concatenate([h, eh]), jnp.concatenate([g, eg])
@@ -234,6 +247,7 @@ def plot_result(
     history: dict[str, Any],
     volume_fraction: float,
     title: str,
+    pyvista_field: str | None = None,
 ) -> Path:
     """Figura de 4 painéis: geometria convergida (ρ + contorno φ=0), campo físico, curva de
     perda (laço interno, por passo) e curvas de restrição (violação v_k e volume vs. alvo)."""
@@ -244,6 +258,11 @@ def plot_result(
 
     from utils.viz import plot_field_2d
 
+    if pyvista_field is not None:
+        from utils.pyvista_export import export_planar
+
+        volume_path = path.with_name(path.stem.removesuffix("_result") + "_fields.vti")
+        export_planar(volume_path, grid, rho, sdf, field, pyvista_field)
     fig, axes = plt.subplots(2, 2, figsize=(13, 8.5))
     plot_field_2d(
         rho,

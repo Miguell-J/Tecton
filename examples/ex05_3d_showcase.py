@@ -115,6 +115,7 @@ def plot_3d_result(
 
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
+    connected = getattr(args, "connected", False)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -151,6 +152,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     problem = make_problem(
         grid,
         physics,
+        connected=connected,
         volume_fraction=vf,
         objective_scale=c0,
         geometry=GeometryWeights(args.beta_eik, args.beta_area, args.beta_curv),
@@ -182,6 +184,17 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     out: Path = args.out
     fine = Grid(tuple(2 * n for n in grid.shape), grid.lower, grid.upper)  # extração 2× mais fina
     mesh = extract_isosurface(sample_on_nodes(result.model, fine, jnp.float32), fine)
+    if getattr(args, "pyvista", False):
+        from utils.pyvista_export import export_design
+
+        export_design(
+            out,
+            grid,
+            np.asarray(rho),
+            np.asarray(disp),
+            np.asarray(module.von_mises(disp, rho)),
+            mesh,
+        )
     stl_path = write_stl(mesh, out / "ex05_design.stl")
     write_obj(mesh, out / "ex05_design.obj")
     diag = mesh_diagnostics(mesh)
@@ -200,6 +213,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "mesh": diag,
         "final_constraint_violation": result.history["violation"][-1],
     }
+    summary["connectivity_constraint"] = connected
     checks = {
         "violação de volume < 1%": (
             summary["volume_violation"] < 0.01,
@@ -215,6 +229,11 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             f"{diag['degenerate_faces']} de {diag['faces']}",
         ),
     }
+    if connected:
+        checks["sólido conexo (1 componente)"] = (
+            summary["solid_components"] == 1,
+            str(summary["solid_components"]),
+        )
     summary["acceptance"] = {k: bool(v[0]) for k, v in checks.items()}
     summary["accepted"] = report_acceptance("ex05 3D", checks)
     mesh_info = {

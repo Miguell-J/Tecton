@@ -101,6 +101,7 @@ def aspect_ratio(solid: np.ndarray, grid: Grid) -> float:
 
 
 def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) -> dict[str, Any]:
+    connected = getattr(args, "connected", False)
     res = args.resolution or preset["resolution"]
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
@@ -145,6 +146,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     problem = make_problem(
         grid,
         physics,
+        connected=connected,
         volume_fraction=area_fraction,
         objective_scale=phi0,
         volume_constraint="equality",
@@ -196,6 +198,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "grayness": grayness(rho),
         "final_constraint_violation": result.history["violation"][-1],
     }
+    summary["connectivity_constraint"] = connected
     checks = {
         "área fixa (erro < 1%)": (
             summary["area_relative_error"] < 0.01,
@@ -227,6 +230,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         area_fraction,
         f"Obstáculo de arrasto mínimo — grade {grid.shape}, "
         f"{'Navier–Stokes' if args.navier_stokes else 'Stokes'}, ν = {args.viscosity}",
+        pyvista_field="speed" if getattr(args, "pyvista", False) else None,
     )
     save_json(out / "ex03_summary.json", summary)
     save_json(out / "ex03_history.json", result.history)
