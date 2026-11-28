@@ -1,0 +1,44 @@
+{
+  "grid": [
+    8,
+    4,
+    4
+  ],
+  "outer": 3,
+  "inner": 3,
+  "elapsed_s": 41.35327444500217,
+  "compliance_initial_design": 130.65281190381472,
+  "compliance_final": 137.1903932911266,
+  "volume_fraction": 0.49211910367012024,
+  "volume_target": 0.25,
+  "volume_violation": 0.968476414680481,
+  "solid_components": 17,
+  "stl": "ex05_design.stl",
+  "mesh": {
+    "faces": 5464,
+    "vertices": 2864,
+    "edges": 8196,
+    "watertight": true,
+    "manifold": true,
+    "oriented": true,
+    "degenerate_faces": 0,
+    "min_face_area": 2.2657507991682275e-09,
+    "euler_characteristic": 132,
+    "components": 67,
+    "area": 14.42566254981398,
+    "volume": 0.3673967208778257
+  },
+  "final_constraint_violation": 0.9684760570526123,
+  "connectivity_constraint": true,
+  "lambda2_min": 0.1,
+  "lambda2_solid_relative": 0.0,
+  "lambda2_relaxed_relative": 0.9455175399780273,
+  "acceptance": {
+    "violação de volume < 1%": false,
+    "complacência reduzida": false,
+    "STL fechado (watertight, orientado)": true,
+    "STL sem faces degeneradas": true,
+    "conectividade algébrica do sólido acima do mínimo": false
+  },
+  "accepted": false
+}

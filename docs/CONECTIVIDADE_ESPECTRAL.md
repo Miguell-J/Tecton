@@ -37,3 +37,5 @@ Dois blocos de material ocupam as cinco primeiras e as cinco últimas posições
 O teste também compara o gradiente direcional com diferenças finitas em uma ponte de densidade 0,35. O aumento da densidade de cada célula da seção elevou o autovalor.
 
 Na miniatura do ex01, após três ciclos externos, o valor suavizado chegou a 0,695. O limiar de densidade revelou dez componentes, com λ₂ sólido igual a zero. O teste final reprovou o projeto para o alvo de 0,10. [Métricas da miniatura](resultados/espectral_ex01_smoke.json)
+
+A miniatura 3D do ex05 terminou com 17 componentes na grade. O λ₂ relativo suavizado foi 0.9455, e o sólido binarizado teve λ₂ igual a 0. A exportação PyVista e a extração da superfície terminaram. [Métricas da miniatura 3D](resultados/espectral_ex05_smoke.json)
