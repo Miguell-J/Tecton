@@ -22,7 +22,7 @@ Rodada local iniciada em 26 de novembro de 2026 em CPU Intel i5-1235U, com Pytho
 |---|---|---|
 | ex01 | Violação de 0.223%. Critérios reprovados — condutor conexo (1 componente). | [Métricas](resultados/cg_ex01.json) · [Figura](resultados/cg_ex01.png) |
 | ex02 | Violação de 0.000%. Todos os critérios satisfeitos. | [Métricas](resultados/cg_ex02.json) · [Figura](resultados/cg_ex02.png) |
-| ex04 | Sem resultado final registrado nesta revisão. | — |
+| ex04 | Violação de 0.217%. Critérios reprovados — estrutura conexa (1 componente). | [Métricas](resultados/cg_ex04.json) · [Figura](resultados/cg_ex04.png) |
 
 ## ex01 com restrição de conectividade
 

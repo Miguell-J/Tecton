@@ -1,0 +1,30 @@
+{
+  "case": "thermo",
+  "grid": [
+    80,
+    40
+  ],
+  "outer": 40,
+  "inner": 40,
+  "elapsed_s": 1488.2623034200005,
+  "objective_initial_design": 6.792967370294478,
+  "objective_final": 2.287314316824567,
+  "volume_fraction": 0.400869220495224,
+  "volume_target": 0.4,
+  "volume_constraint": "inequality",
+  "volume_violation": 0.0021730512380599976,
+  "both_physics_converged": true,
+  "solid_components": 10,
+  "checkerboard_index": 0.0003571613109827117,
+  "final_constraint_violation": 0.0021732747554779053,
+  "c_mech": 97.09166684290025,
+  "c_thermal": 10.343330578484982,
+  "t_max": 13.427895550686777,
+  "acceptance": {
+    "restrição de material (< 1%)": true,
+    "dois módulos convergidos": true,
+    "objetivo acoplado reduzido": true,
+    "estrutura conexa (1 componente)": false
+  },
+  "accepted": false
+}
