@@ -52,6 +52,8 @@ A rodada com o CG corrigido passou em 233/233 testes. A cobertura de linhas foi 
 
 A rodada de integração do CG e multigrid passou em 242/242 testes. A cobertura de linhas foi de 94.8% e a de ramos foi de 84.0%.
 
+A rodada de integração com persistência, conectividade espectral e PyVista passou em 256/256 testes. A cobertura de linhas foi de 94.4% e a de ramos foi de 83.2%.
+
 Para reproduzir com o ambiente de desenvolvimento instalado, execute:
 
 ```bash
