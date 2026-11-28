@@ -24,6 +24,18 @@ Rodada local iniciada em 26 de novembro de 2026 em CPU Intel i5-1235U, com Pytho
 | ex02 | Sem resultado final registrado nesta revisão. | — |
 | ex04 | Sem resultado final registrado nesta revisão. | — |
 
+## ex01 com restrição de conectividade
+
+Configuração completa e mesma semente nas duas execuções, ambas com CG corrigido.
+
+| Medida | Sem restrição topológica | Com restrição topológica |
+|---|---:|---:|
+| Componentes sólidas | 21 | 1 |
+| Violação de volume | 0.223% | 0.000% |
+| Complacência térmica final | 2.166 | 2.369 |
+
+Passou em todos os critérios. [Métricas](resultados/conexo_ex01.json) · [Figura](resultados/conexo_ex01.png)
+
 ## Testes e cobertura
 
 A suíte original passou em 232 de 232 testes. A ampliação com o anel em 2D, a casca esférica em 3D e a difusão em 48³ passou em 235 de 235. A cobertura nessa rodada foi de 3.197/3.379 linhas (94,6%) e 508/610 ramos (83,3%) em `src/` e `examples/`. Os testes de memória do adjunto usam estimativas do compilador XLA. O teste adicional de difusão resolveu a EDP na grade 48³ e comparou os valores nodais com a solução analítica de duas camadas.
