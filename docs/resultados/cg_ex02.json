@@ -1,0 +1,26 @@
+{
+  "grid": [
+    120,
+    40
+  ],
+  "outer": 40,
+  "inner": 50,
+  "elapsed_s": 3943.3810186189985,
+  "compliance_initial_design": 1209.8235053953324,
+  "compliance_final": 216.0621380132669,
+  "volume_fraction": 0.49859824776649475,
+  "volume_target": 0.5,
+  "mass_violation": 0.0,
+  "mass_relative_error": 0.002803504467010498,
+  "grayness": 0.26376914978027344,
+  "checkerboard_index": 0.00014702109578803305,
+  "solid_components": 1,
+  "final_constraint_violation": 0.0,
+  "acceptance": {
+    "violação de massa < 1%": true,
+    "sem tabuleiro (índice < 0.05)": true,
+    "treliça conexa (1 componente)": true,
+    "complacência reduzida": true
+  },
+  "accepted": true
+}
