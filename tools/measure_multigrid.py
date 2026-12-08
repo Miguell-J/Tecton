@@ -41,6 +41,7 @@ from tecton.physics.adjoint import krylov_solve  # noqa: E402
 from tecton.utils.grid import Grid  # noqa: E402
 
 KEYS = ("jacobi", "B1", "B2", "C1", "C2")
+WHERE = ("study", "refined", "sharp")
 NAMES = {
     "jacobi": "Diagonal (today)",
     "B1": "B, rediscretised, 1+1 sweeps",
@@ -164,6 +165,14 @@ def main() -> int:
             np.asarray(e2), np.asarray(fine_module.stiffness_ref),
             ~np.asarray(fine_module.dirichlet_mask), np.asarray(fine_module.loads), rtol=rtol,
         )
+        _, e3 = fine_stiffness_of(trainer.model, cont.eps / 2, pen)
+        entry["sharp"] = mg.measure(
+            np.asarray(e3),
+            np.asarray(fine_module.stiffness_ref),
+            ~np.asarray(fine_module.dirichlet_mask),
+            np.asarray(fine_module.loads),
+            rtol=rtol,
+        )
         records.append(entry)
         row = "  ".join(f"{k} {entry['study'][k]['iterations']}/{entry['refined'][k]['iterations']}" for k in KEYS)
         print(f"outer {label:2d}  engine {its}  study/refined  {row}", flush=True)
@@ -228,8 +237,8 @@ def main() -> int:
     first, second = records[0]["study"], records[0]["refined"]
     engine = [r["engine_jacobi"] for r in records]
     mine = [r["study"]["jacobi"]["iterations"] for r in records]
-    worst_true = max(r[w][k]["true_residual"] for r in records for w in ("study", "refined") for k in KEYS)
-    lam = {k: max(max(r[w][k]["lambda_max"]) for r in records for w in ("study", "refined")) for k in KEYS[1:]}
+    worst_true = max(r[w][k]["true_residual"] for r in records for w in WHERE for k in KEYS)
+    lam = {k: max(max(r[w][k]["lambda_max"]) for r in records for w in WHERE) for k in KEYS[1:]}
     report = [
         f"# Multigrid measurement, MBB study, preset `{args.preset}`",
         "",
@@ -255,6 +264,14 @@ def main() -> int:
         "",
         *table("refined"),
         "",
+        "## The finer grid again, with the interface width halved",
+        "",
+        "The interface width is halved together with the cell size, so it stays the same number of",
+        "cells wide as in the study. This is the closer stand-in for a study run at the finer",
+        "resolution; the shapes are still those found at the coarser one.",
+        "",
+        *table("sharp"),
+        "",
         "## Checks",
         "",
         f"- The prototype's matrix and the engine's matrix-free operator agree to {worst_gap:.1e} "
@@ -274,6 +291,10 @@ def main() -> int:
         "## Iterations along the optimisation, refined grid",
         "",
         *along("refined"),
+        "",
+        "## Iterations along the optimisation, refined grid with the interface width halved",
+        "",
+        *along("sharp"),
         "",
     ]
     args.out.mkdir(parents=True, exist_ok=True)
