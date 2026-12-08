@@ -16,10 +16,10 @@ physics:
       exponent: [1.0, 3.0]         # start and end of the continuation
       floor: 1.0e-4                # stiffness of the void, relative to the solid
     supports:
-      - {on: {x: 0.0}, fix: [x]}             # symmetry plane
-      - {on: {point: [3.0, 0.0]}, fix: [y]}  # roller
+      - {at: {x: 0.0}, fix: [x]}             # symmetry plane
+      - {at: {point: [3.0, 0.0]}, fix: [y]}  # roller
     loads:
-      - {on: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}   # newtons per metre of thickness
+      - {at: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}   # newtons per metre of thickness
 objective:
   minimise: compliance
 constraints:

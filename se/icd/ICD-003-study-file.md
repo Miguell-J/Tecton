@@ -68,8 +68,8 @@ error whose message names the key by its path, for example `domain.cells`.
 | `physics.elasticity.material.exponent` | no | Start and end of the exponent continuation | `[1.0, 3.0]` |
 | `physics.elasticity.material.exponent_step` | no | Increase of the exponent per outer iteration | `0.25` |
 | `physics.elasticity.material.floor` | no | Stiffness of the void relative to the solid | `1.0e-4` |
-| `physics.elasticity.supports[]` | yes | `on` and `fix`, see below | |
-| `physics.elasticity.loads[]` | yes | `on: {point: [...]}` and `force: [...]` | |
+| `physics.elasticity.supports[]` | yes | `at` and `fix`, see below | |
+| `physics.elasticity.loads[]` | yes | `at: {point: [...]}` and `force: [...]` | |
 | `objective.minimise` | yes | `compliance` | |
 | `constraints[]` | yes | `volume_fraction: {max: v}` is required; `connected: persistence` or `connected: spectral` with `lambda2_min` is optional | |
 | `optimisation.outer`, `.inner` | yes | Outer iterations and steps per outer iteration | |
@@ -80,8 +80,11 @@ error whose message names the key by its path, for example `domain.cells`.
 | `optimisation.initial` | no | `holes` per axis and `radius` of the perforated initial design | two per shortest side, `0.35` |
 | `seed` | no | Random seed | `0` |
 
-A region is named by coordinates. `on: {x: 0.0}` selects the nodes of the plane `x = 0`;
-`on: {point: [3.0, 0.0]}` selects the node nearest to the point. `fix` lists the displacement
+Keys are text. YAML reads `on`, `off`, `yes` and `no` as booleans, so they are not used as keys;
+a file that uses one is rejected with that explanation.
+
+A region is named by coordinates. `at: {x: 0.0}` selects the nodes of the plane `x = 0`;
+`at: {point: [3.0, 0.0]}` selects the node nearest to the point. `fix` lists the displacement
 components set to zero.
 
 Command line:

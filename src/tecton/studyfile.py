@@ -49,6 +49,12 @@ class _Node:
     def __init__(self, data: Any, where: str) -> None:
         if not isinstance(data, dict):
             raise StudyFileError(f"{where}: expected a mapping, got {type(data).__name__}")
+        for key in data:
+            if not isinstance(key, str):
+                raise StudyFileError(
+                    f"{where or 'top level'}: the key {key!r} is not text; YAML reads on, off, yes "
+                    "and no as true or false, so they cannot be used as keys"
+                )
         self.data: dict[str, Any] = dict(data)
         self.where = where
         self.used: set[str] = set()
@@ -215,7 +221,7 @@ def parse_study(data: Any) -> StudySpec:
         fix = node.raw("fix")
         if not isinstance(fix, list) or not fix or any(c not in list(_AXES)[:nd] for c in fix):
             raise StudyFileError(f"{node.path('fix')}: expected a list from {list(_AXES)[:nd]}, got {fix!r}")
-        on = node.child("on")
+        on = node.child("at")
         if "point" in on.data:
             supports.append(Support(tuple(_AXES[c] for c in fix), point=on.vector("point", nd)))
         else:
@@ -230,7 +236,7 @@ def parse_study(data: Any) -> StudySpec:
 
     loads = []
     for node in el.items("loads"):
-        on = node.child("on")
+        on = node.child("at")
         loads.append(Load(on.vector("point", nd), node.vector("force", nd)))
         on.done()
         node.done()
@@ -507,7 +513,7 @@ def run_study(
     rho_np = np.asarray(rho)
     von_mises = np.asarray(module.von_mises(disp, rho))
     violation = max(0.0, volume / spec.volume_fraction - 1.0)
-    checkerboard = study.checkerboard_index(rho_np)
+    checkerboard = study.checkerboard_index(rho)
     components = study.connected_components(rho_np > 0.5)
     checks = {
         "volume violation below 1%": (violation < 0.01, f"{100 * violation:.3f}%"),

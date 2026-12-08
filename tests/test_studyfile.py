@@ -35,10 +35,10 @@ physics:
     model: plane_stress
     material: {youngs: 68.9e9, poisson: 0.3}
     supports:
-      - {on: {x: 0.0}, fix: [x]}
-      - {on: {point: [3.0, 0.0]}, fix: [y]}
+      - {at: {x: 0.0}, fix: [x]}
+      - {at: {point: [3.0, 0.0]}, fix: [y]}
     loads:
-      - {on: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}
+      - {at: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}
 objective: {minimise: compliance}
 constraints:
   - volume_fraction: {max: 0.5}
@@ -80,6 +80,13 @@ def test_invalid_file_is_rejected_naming_the_key(mutate: Any, key: str) -> None:
         parse_study(data)
 
 
+def test_a_key_that_yaml_reads_as_a_boolean_is_explained() -> None:
+    """``on:`` vira ``True`` no YAML 1.1; o leitor diz isso em vez de falar em chave ausente."""
+    data = yaml.safe_load(MINIATURE.replace("{at: {x: 0.0}", "{on: {x: 0.0}"))
+    with pytest.raises(StudyFileError, match="not text"):
+        parse_study(data)
+
+
 def test_reference_scales_follow_the_decision_record() -> None:
     scales = reference_scales(parse_study(_data()))
     assert scales.length == 1.0 and scales.stiffness == 68.9e9 and scales.force == 1000.0
@@ -95,8 +102,8 @@ def test_dimensionless_problem_ignores_the_physical_scale() -> None:
     scaled["domain"]["size"] = [3000.0, 1000.0]
     el = scaled["physics"]["elasticity"]
     el["material"]["youngs"] = 210.0e9
-    el["supports"][1]["on"]["point"] = [3000.0, 0.0]
-    el["loads"][0] = {"on": {"point": [0.0, 1000.0]}, "force": [0.0, -5.0e6]}
+    el["supports"][1]["at"]["point"] = [3000.0, 0.0]
+    el["loads"][0] = {"at": {"point": [0.0, 1000.0]}, "force": [0.0, -5.0e6]}
     grid_a, module_a, _ = build(parse_study(base))
     grid_b, module_b, scales_b = build(parse_study(scaled))
     assert grid_a == grid_b

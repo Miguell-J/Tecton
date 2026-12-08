@@ -55,6 +55,11 @@ the scales and the results in SI into the result files.
 available, runs the study and writes the artefacts of ICD-002. `tecton check study.yaml` only
 validates.
 
+**Implementation note, after G2.** The region key is `at`, not `on` as in the sketch above. YAML
+reads `on` as the boolean true, so a key spelled `on` never reaches the reader as text. The
+reader now rejects any key that is not text and says why. The meaning approved at G2 (regions
+named by coordinates) is unchanged.
+
 ### Points for the owner at G2
 
 1. **How a region is named.** The sketch uses `on: {x: 0.0}` for a face and `on: {point: [...]}`
