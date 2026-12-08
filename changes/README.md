@@ -32,3 +32,4 @@ as history.
 | [0003](0003-study-interface/proposal.md) | Study interface, study file and command line | M0 | accepted (format version 1: linear elasticity) |
 | [0004](0004-release-v0.3.0/proposal.md) | Release v0.3.0 | M0 | accepted |
 | [0005](0005-multigrid-measurement/proposal.md) | Measurement of multigrid preconditioners | M0 | accepted |
+| [0006](0006-elastic-multigrid-option/proposal.md) | Multigrid preconditioner for elasticity, as an option | M0 as delivered | in progress |

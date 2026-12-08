@@ -29,6 +29,7 @@ from tecton.geom.projection import DesignMask
 from tecton.physics.adjoint import KrylovConfig, SolverConfig
 from tecton.physics.base import Coupled, PhysicsModule, p_norm, require_dirichlet
 from tecton.physics.materials import SIMP, MaterialLaw
+from tecton.physics.modules.elastic_multigrid import ElasticMultigrid, MultigridOptions
 from tecton.utils import fem
 from tecton.utils.grid import Grid, default_float_dtype
 
@@ -80,6 +81,7 @@ class LinearElasticity(PhysicsModule):
     reference_temperature: float = eqx.field(static=True)
     corner_weight: float = eqx.field(static=True)
     krylov: KrylovConfig = eqx.field(static=True)
+    multigrid: ElasticMultigrid | None  # ciclo V opcional (DR-0004); None ⇒ Jacobi
 
     def __init__(
         self,
@@ -96,6 +98,7 @@ class LinearElasticity(PhysicsModule):
         reference_temperature: float = 0.0,
         design_mask: DesignMask | None = None,
         krylov: KrylovConfig | None = None,
+        multigrid: bool | MultigridOptions = False,
         dtype: Any = None,
     ):
         self.grid = grid
@@ -128,6 +131,16 @@ class LinearElasticity(PhysicsModule):
         self.reference_temperature = float(reference_temperature)
         self.corner_weight = fem.corner_weight(grid.spacing)
         self.krylov = krylov if krylov is not None else KrylovConfig(method="cg", maxiter=5000)
+        self.multigrid = (
+            ElasticMultigrid(
+                grid.shape,
+                mask,
+                fem.elastic_stiffness_matrix(grid.spacing, poisson, self.model),
+                multigrid if isinstance(multigrid, MultigridOptions) else None,
+            )
+            if multigrid
+            else None
+        )
         if design_mask is not None and design_mask.solid.shape != grid.shape:
             raise ValueError("design_mask deve ter a forma das células da grade")
 
@@ -197,6 +210,14 @@ class LinearElasticity(PhysicsModule):
         diag = self._assemble(de)
         diag = jnp.where(self.dirichlet_mask, 1.0, diag)
         return jnp.where(diag > 0, 1.0 / jnp.where(diag > 0, diag, 1.0), 1.0)
+
+    def preconditioner(
+        self, rho: jax.Array, coupled: Coupled, penalty: jax.Array | None, state: Any
+    ) -> Any:
+        """Jacobi por padrão; com ``multigrid`` ativo, o ciclo V montado para ``rho``."""
+        if self.multigrid is None:
+            return super().preconditioner(rho, coupled, penalty, state)
+        return self.multigrid.build(self.material(rho, penalty).astype(state.dtype))
 
     # ---------------------------------------------------------------- funcionais
     def compliance(

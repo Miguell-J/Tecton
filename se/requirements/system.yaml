@@ -504,3 +504,40 @@
   evidence:
     - tests/test_studyfile.py::test_command_line_checks_a_file
   status: linked
+
+- id: TEC-PRE-001
+  text: >-
+    A physics module shall use the diagonal preconditioner unless another one is requested when
+    the module is built.
+  rationale: A preconditioner changes the arithmetic of every result (class M1); it is never switched on silently.
+  source: "se/SEMP.md, section 5.5; changes/0006-elastic-multigrid-option/proposal.md"
+  method: test
+  evidence:
+    - tests/test_elastic_multigrid.py::test_default_keeps_the_diagonal_preconditioner
+  status: linked
+
+- id: TEC-PRE-002
+  text: >-
+    The multigrid cycle of the elasticity module shall be a symmetric positive definite operator
+    for every density, and its smoother damping shall keep the damped largest eigenvalue below 2.
+  rationale: Conjugate gradients stops, and the study with it, on a preconditioner that is not positive definite.
+  source: "se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex, section 4.2"
+  method: test
+  evidence:
+    - tests/test_elastic_multigrid.py::test_cycle_is_symmetric_and_positive
+    - tests/test_elastic_multigrid.py::test_reference_element_bounds_the_smoother
+  status: linked
+
+- id: TEC-PRE-003
+  text: >-
+    A solve with the multigrid cycle shall return the same state and the same adjoint gradient as
+    a solve with the diagonal preconditioner, within the solver tolerance, and the cycle shall
+    agree with the reference prototype.
+  rationale: A preconditioner may change how fast the solver arrives, not where it arrives.
+  source: "se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex, section 8"
+  method: test
+  evidence:
+    - tests/test_elastic_multigrid.py::test_solve_and_gradient_agree_with_the_diagonal_preconditioner
+    - tests/test_elastic_multigrid.py::test_cycle_equals_the_reference_prototype
+    - tests/test_elastic_multigrid.py::test_grids_and_supports_that_cannot_be_coarsened_are_rejected
+  status: linked

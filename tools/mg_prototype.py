@@ -102,11 +102,19 @@ class Level:
 
 
 def build_hierarchy(
-    stiffness: np.ndarray, ke: np.ndarray, free: np.ndarray, variant: str
+    stiffness: np.ndarray,
+    ke: np.ndarray,
+    free: np.ndarray,
+    variant: str,
+    *,
+    omega: float | None = None,
+    coarse_sweeps: int = 0,
 ) -> list[Level]:
     """Levels from fine to coarse. ``free`` marks the degrees of freedom that are not prescribed.
 
-    A coarse degree of freedom is prescribed when the fine one at the same node is.
+    A coarse degree of freedom is prescribed when the fine one at the same node is. With
+    ``omega`` the damping is that fixed number on every level instead of an eigenvalue estimate.
+    With ``coarse_sweeps`` > 0 the coarsest level is smoothed that many times, not solved exactly.
     """
     if variant not in ("B", "C"):
         raise ValueError(f"unknown variant {variant!r}")
@@ -129,12 +137,28 @@ def build_hierarchy(
         levels[-1].p = p
         levels.append(Level(a, coarse_shape))
         free, mask = coarse_free, coarse_mask
-    for level in levels[:-1]:
+    for level in levels if coarse_sweeps else levels[:-1]:
         diagonal = level.a.diagonal()
-        level.lambda_max = _lambda_max(level.a, diagonal)
         level.dinv = 1.0 / diagonal
-        level.omega = SMOOTHING_TARGET / (EIGEN_MARGIN * level.lambda_max)
-    levels[-1].solve = spla.splu(levels[-1].a.tocsc()).solve
+        if omega is None:
+            level.lambda_max = _lambda_max(level.a, diagonal)
+            level.omega = SMOOTHING_TARGET / (EIGEN_MARGIN * level.lambda_max)
+        else:
+            level.omega = omega
+    last = levels[-1]
+    if coarse_sweeps:
+
+        def smooth_only(r: np.ndarray) -> np.ndarray:
+            assert last.dinv is not None
+            step = last.omega * last.dinv
+            x = step * r
+            for _ in range(coarse_sweeps - 1):
+                x = x + step * (r - last.a @ x)
+            return x
+
+        last.solve = smooth_only
+    else:
+        last.solve = spla.splu(last.a.tocsc()).solve
     return levels
 
 

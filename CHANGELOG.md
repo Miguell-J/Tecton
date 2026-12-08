@@ -5,6 +5,16 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 
 (`se/SEMP.md`, section 5.5): M0 changes no computed number, M1 changes the arithmetic, M2 changes
 the problem being solved.
 
+## [Unreleased]
+
+### Added
+
+- Optional geometric multigrid preconditioner for linear elasticity:
+  `LinearElasticity(..., multigrid=True)`. Off by default; no existing result changes. (Change 0006,
+  decision record DR-0004, not yet decided.)
+- `tools/mg_prototype.py` and `tools/measure_multigrid.py`: reference prototype and measurement of
+  multigrid preconditioners. (Change 0005.)
+
 ## [0.3.0] - 2026-12-08
 
 Closes block 1, engineering infrastructure. Every change is class M0.

@@ -23,6 +23,11 @@ Standing constraints:
   `se/decisions/math/`, in LaTeX, approved by the project owner. The record opens with a
   plain-language explanation; the owner is a mathematician and still wants each choice explained
   as to a person, not assumed.
+- **Who runs what.** The project owner runs studies on a GPU himself, so far on Google Colab
+  (`notebooks/colab_runner.ipynb`, `notebooks/rodar_gpu.py`), and builds the LaTeX PDFs on another
+  machine. The implementer's job is to leave the code, the tests and the tools ready: do not wait
+  for a GPU run or a PDF build, and do not treat one as a blocker. Record instead what remains to
+  be run, under "To be run by the owner" below. Tests still run in GitHub Actions on every push.
 - **Machine.** The development machine has little memory and disk. Do not install JAX or run
   the test suite or a study on it. Tests run in GitHub Actions; a measurement runs as a manually
   started workflow; full studies run on a GPU service.
@@ -56,24 +61,32 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Owner decision on DR-0004.** Alternative A, B or C, and the three points of its section 6
-   (coarsest level and the wording of TEC-ADJ-004; fixed or estimated damping; fallback). Record
-   it in section 7 and in `decisions/README.md`. The record's PDF has not been built since it was
-   written: the owner builds PDFs on another machine; if LaTeX reports an error, fix the record.
-2. **Implementation of the chosen preconditioner** for elasticity, change of class M1, matrix-free
-   in JAX, next to `tecton/physics/modules/mac_multigrid.py`. `tools/mg_prototype.py` is the
-   reference: the new code must give the same iteration counts on the same systems. Verification
-   as in DR-0004, section 8. Record the technical performance measure "Krylov iterations per solve"
-   before and after, measure time per solve, and tag a new baseline.
-3. **The same measurement for diffusion and for a 3D elasticity case** (M0), by extending the
-   prototype: it is 2D-tested only, although written for any dimension.
+1. **Close change 0006** (optional multigrid for elasticity). It was written on a machine that
+   cannot run JAX: read the CI run of its commit first and fix what fails. Then tick its tasks and
+   set it to accepted.
+2. **Finish the open tasks of change 0006**: a key in the study file that switches the option on
+   (ICD-003, optional key); `tools/measure_solver_time.py`, a script that times the diagonal
+   against the multigrid preconditioner in 2D and 3D on whatever device JAX finds, for the owner
+   to run on a GPU; the same cycle for diffusion.
+3. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. With
+   change 0006 the damping (point 2) has a proven bound, see the design of that change. Making
+   the option the default is the M1 step and needs this decision and a new baseline.
 4. The other items of block 2: failure policy (candidate DR-C03), tolerance (candidate DR-C04),
-   memory estimate before a study starts (M0).
-5. Block 2 exit needs a GPU: a 3D study at 48 cubed and the validation cases TEC-VAL-004 and
-   TEC-VAL-007. The development machine cannot run them; agree with the owner where they run.
+   memory estimate before a study starts (M0). Each mathematical item gets its record first.
 
-Done on 2026-12-08: block 1 closed and released as `v0.3.0`; DR-0004 written and measured
-(change 0005).
+## To be run by the owner
+
+Nothing here blocks the implementer.
+
+| What | Why | How |
+| :--- | :--- | :--- |
+| Build the PDFs of DR-0004 (and of DR-0002, DR-0003 as amended) | Never built since they were last edited | `latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`, or the workflow `Decision records` |
+| Time the multigrid option on a GPU | DR-0004 could not measure time | `tools/measure_solver_time.py`, once written (next action 2) |
+| A 3D study at 48 cubed on a 16 GB GPU | Exit criterion of block 2 | `examples/ex05_3d_showcase.py` on Colab |
+| Validation cases TEC-VAL-004 (Navier-Stokes) and TEC-VAL-007 (3D) | Never run in full | `examples/ex03_fluid_obstacle_2d.py --navier-stokes`, `examples/ex05_3d_showcase.py` |
+
+Done on 2026-12-08: block 1 closed and released as `v0.3.0`; DR-0004 written and measured (change
+0005); optional multigrid for elasticity written (change 0006, not yet accepted).
 
 ## Blocks
 
@@ -125,7 +138,7 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 
 **Entry.** Block 1 closed. The warm-start measurement may be made earlier; it changes no result.
 
-**Exit.** The technical performance measure "Krylov iterations per solve at fixed resolution"
+**Exit.** (The GPU items are run by the owner; see "To be run by the owner".) The technical performance measure "Krylov iterations per solve at fixed resolution"
 (SEMP 7.4) is recorded before and after; a 3D study at 48 cubed completes on the target GPU; a
 new baseline is tagged, because M1 changes move the last digits; TEC-VAL-004 and TEC-VAL-007 have
 a recorded result.
