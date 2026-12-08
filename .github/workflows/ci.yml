@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1" # weekly, to catch drift in unpinned dependencies
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.13"
+  PYTHONUTF8: "1"
+
+jobs:
+  static:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check src tests examples
+      - run: python -m mypy
+
+  test:
+    name: Tests (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [fast, slow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: python -m pip install -e ".[dev,pyvista]" coverage
+      - name: Record environment
+        run: python -m pip freeze | tee environment.txt
+      - name: Run tests
+        run: |
+          python -m coverage run --branch --source=src,examples -m pytest \
+            -m "${{ matrix.suite == 'slow' && 'slow' || 'not slow' }}" \
+            --junitxml=junit-${{ matrix.suite }}.xml
+      - name: Coverage report
+        if: always()
+        run: python -m coverage report | tee coverage-${{ matrix.suite }}.txt
+      - name: Flatten test outcomes
+        if: always()
+        run: python tools/baseline.py dump junit-${{ matrix.suite }}.xml > outcomes-${{ matrix.suite }}.txt
+      - name: Compare with the baseline
+        if: hashFiles(format('se/baseline/tests-{0}.txt', matrix.suite)) != ''
+        run: >
+          python tools/baseline.py check
+          se/baseline/tests-${{ matrix.suite }}.txt outcomes-${{ matrix.suite }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-evidence-${{ matrix.suite }}
+          path: |
+            junit-${{ matrix.suite }}.xml
+            outcomes-${{ matrix.suite }}.txt
+            coverage-${{ matrix.suite }}.txt
+            environment.txt
