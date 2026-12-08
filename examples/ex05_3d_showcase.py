@@ -41,13 +41,19 @@ from common import (
     save_json,
     spectral_acceptance,
 )
-from geom.export import extract_isosurface, mesh_diagnostics, sample_on_nodes, write_obj, write_stl
-from optim.augmented_lagrangian import ALConfig
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Trainer, TrainerConfig
-from physics.materials import SIMP
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from utils.grid import Grid
+from tecton.geom.export import (
+    extract_isosurface,
+    mesh_diagnostics,
+    sample_on_nodes,
+    write_obj,
+    write_stl,
+)
+from tecton.optim.augmented_lagrangian import ALConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Trainer, TrainerConfig
+from tecton.physics.materials import SIMP
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.utils.grid import Grid
 
 PRESETS: dict[str, dict[str, Any]] = {
     "full": dict(resolution=24, outer=30, inner=40, width=64, num_frequencies=48, fit_steps=600),
@@ -189,7 +195,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     fine = Grid(tuple(2 * n for n in grid.shape), grid.lower, grid.upper)  # extração 2× mais fina
     mesh = extract_isosurface(sample_on_nodes(result.model, fine, jnp.float32), fine)
     if getattr(args, "pyvista", False):
-        from utils.pyvista_export import export_design
+        from tecton.utils.pyvista_export import export_design
 
         export_design(
             out,

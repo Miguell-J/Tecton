@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.adjoint import (
+from tecton.physics.adjoint import (
     KrylovConfig,
     SolverConfig,
     implicit_solve,

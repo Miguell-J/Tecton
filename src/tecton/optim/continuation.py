@@ -2,7 +2,7 @@
 
 Ref: SPEC_MATH §2.1 ("esquema de continuação ε₀ > ε₁ > … > ε_min ∼ h") e §5 ("continuação
 suave … ε_k ↓ ε_min … p_k ↑ p_max"). O parâmetro de penalidade τ do Lagrangiano Aumentado é
-atualizado pela própria regra da Eq. (aug_lag) (``optim.augmented_lagrangian``).
+atualizado pela própria regra da Eq. (aug_lag) (``tecton.optim.augmented_lagrangian``).
 
 Os valores são entregues ao problema como **arrays** (rastreados pelo XLA), de modo que a
 continuação não provoca recompilações (guardrail §3.1).

@@ -25,7 +25,7 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from utils.grid import default_float_dtype, validate_ndim
+from tecton.utils.grid import default_float_dtype, validate_ndim
 
 ScalarField = Callable[[jax.Array], jax.Array]
 Activation = Literal["silu", "softplus", "tanh", "gelu", "sine"]
@@ -334,7 +334,7 @@ def fit_sdf(
     + \\beta \\langle(\\|\\nabla\\phi_\\theta\\|_\\delta - 1)^2\\rangle`, com pesos
     ``w = 1`` (ou concentrados na banda ``|φ*| < band``). Retorna ``(modelo, perda_final)``.
     """
-    from geom.differential import safe_norm  # import local evita ciclo de import
+    from tecton.geom.differential import safe_norm  # import local evita ciclo de import
 
     points = jnp.asarray(points).reshape(-1, model.ndim)
     tgt = evaluate(target, points)

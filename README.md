@@ -1,4 +1,4 @@
-# neural-geom-opt — Motor de Otimização Geométrica Multifísica
+# Tecton — Motor de Otimização Geométrica Multifísica
 
 Neural SDF (Fourier Features / SIREN) + curvatura média exata por AD + solvers de EDP
 *matrix-free* diferenciáveis pelo método adjunto (`jax.custom_vjp`) + Lagrangiano Aumentado,
@@ -91,7 +91,7 @@ Os exemplos ex01 a ex05 aceitam `--connected` para incluir uma restrição de pe
 
 ## Exportação CAD e escala 3D
 
-`geom/export.py` extrai φ = 0 por Marching Squares (2D → OBJ/SVG) e Marching Cubes (3D →
+`tecton/geom/export.py` extrai φ = 0 por Marching Squares (2D → OBJ/SVG) e Marching Cubes (3D →
 STL/OBJ) com **tabelas geradas algoritmicamente** e regra de separação nas faces ambíguas
 consistente entre vizinhos; laços com mais de 3 vértices são triangulados a partir de um vértice
 central. Verificado nos testes: malhas sempre **fechadas, orientadas (normais exteriores) e sem

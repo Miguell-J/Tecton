@@ -1,6 +1,6 @@
 """Núcleo geométrico: Neural SDF, projeção de fase, operadores diferenciais e exportação."""
 
-from geom.differential import (
+from tecton.geom.differential import (
     DEFAULT_DELTA,
     EikonalDiagnostics,
     GeometricFields,
@@ -20,7 +20,7 @@ from geom.differential import (
     safe_norm,
     willmore_energy,
 )
-from geom.projection import (
+from tecton.geom.projection import (
     DesignMask,
     apply_design_mask,
     density,
@@ -30,7 +30,7 @@ from geom.projection import (
     phase_measure,
     recommended_min_eps,
 )
-from geom.sdf import (
+from tecton.geom.sdf import (
     FourierFeatures,
     NeuralSDF,
     box_sdf,

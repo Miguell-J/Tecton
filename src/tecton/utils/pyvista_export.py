@@ -8,8 +8,8 @@ from typing import Any
 
 import numpy as np
 
-from geom.export import TriangleMesh
-from utils.grid import Grid
+from tecton.geom.export import TriangleMesh
+from tecton.utils.grid import Grid
 
 
 def _pyvista() -> ModuleType:

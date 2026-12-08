@@ -8,6 +8,26 @@ Antes de escrever ou alterar código, consulte sempre as fontes de verdade:
 
 ---
 
+## 0. Organização de Engenharia (leia primeiro)
+
+O repositório tem três camadas. Toda mudança passa por elas.
+
+| Camada | Pasta | Para quê |
+| :--- | :--- | :--- |
+| Sistema | `se/` | O que o Tecton deve cumprir e como se prova: plano (`SEMP.md`), requisitos (`requirements/`), interfaces (`icd/`), riscos, decisões, portões. |
+| Specs | `specs/` | Comportamento de cada capacidade, cenário a cenário. |
+| Mudanças | `changes/` | Uma pasta por mudança: `proposal.md`, `design.md`, `tasks.md`. |
+
+Regras que valem para qualquer sessão:
+
+1. **Nenhuma decisão matemática sem o consentimento do responsável pelo projeto.** Classifique toda mudança (`se/SEMP.md` §5.5): **M0** não altera nenhum número; **M1** mesma matemática, aritmética diferente; **M2** muda o problema resolvido. M1 e M2 exigem um registro de decisão aprovado em `se/decisions/math/`, em LaTeX, que comece explicando a escolha em linguagem direta. Quem implementa prepara a escolha; não escolhe.
+2. **Toda mudança abre uma pasta em `changes/`** (`changes/README.md`). Comportamento novo vem com requisito, cenário e teste, nessa ordem.
+3. **Os testes rodam no GitHub Actions, não nesta máquina** (pouca memória e disco). Uma mudança M0 é aceita com CI verde e sem regressão contra `se/baseline/` (`tools/baseline.py`); a matriz de verificação (`tools/rvm.py`) não pode ter lacunas.
+4. **Documentos de sistema em inglês.** `docs/SPEC_MATH.tex` não é editado; desvios vão para `docs/ERRATA.md`.
+5. **O pacote de importação é `tecton`** (`from tecton.physics.adjoint import ...`).
+
+---
+
 ## 1. Protocolo de Trabalho e Controle de Escopo
 
 1. **Uma fase por vez:** implemente exclusivamente a fase solicitada pelo usuário. Não antecipe módulos físicos ou scripts de fases futuras.
@@ -20,9 +40,9 @@ Antes de escrever ou alterar código, consulte sempre as fontes de verdade:
 ## 2. Guardrails de Arquitetura (Agnóstico ao Domínio e à Dimensão)
 
 ### 2.1 Zero Acoplamento a Domínios Específicos no Núcleo
-- Os pacotes `src/geom/`, `src/optim/`, `src/utils/` e `src/physics/{base,materials,adjoint,coupler}.py` devem ser **100% agnósticos ao domínio de engenharia**.
+- Os pacotes `src/tecton/geom/`, `src/tecton/optim/`, `src/tecton/utils/` e `src/tecton/physics/{base,materials,adjoint,coupler}.py` devem ser **100% agnósticos ao domínio de engenharia**.
 - **Proibido** usar nomenclatura específica de aplicação (como `wing`, `airfoil`, `beam`, `heatsink`) dentro do núcleo. Nomes de aplicação existem exclusivamente em `examples/` e `notebooks/`.
-- Qualquer novo fenômeno físico deve ser adicionável criando apenas um novo arquivo em `src/physics/modules/` que implementa o protocolo `PhysicsModule`, sem editar `src/geom/` ou `src/optim/`.
+- Qualquer novo fenômeno físico deve ser adicionável criando apenas um novo arquivo em `src/tecton/physics/modules/` que implementa o protocolo `PhysicsModule`, sem editar `src/tecton/geom/` ou `src/tecton/optim/`.
 
 ### 2.2 Código Agnóstico à Dimensão ($d \in \{2, 3\}$)
 - Não duplique classes como `NeuralSDF2D` / `NeuralSDF3D` ou `Grid2D` / `Grid3D`.
@@ -40,7 +60,7 @@ Antes de escrever ou alterar código, consulte sempre as fontes de verdade:
 
 ### 3.2 Memória $O(1)$ via Método Adjunto (`custom_vjp`)
 - **PROIBIDO** retropropagar gradientes desenrolando iterações de solvers de EDP (`cg`, `gmres`, `bicgstab`, ponto fixo) através do autodiff padrão.
-- Todo solver em `src/physics/modules/` deve ser encapsulado pelo diferenciador implícito em `src/physics/adjoint.py` usando `jax.lax.custom_vjp`.
+- Todo solver em `src/tecton/physics/modules/` deve ser encapsulado pelo diferenciador implícito em `src/tecton/physics/adjoint.py` usando `jax.lax.custom_vjp`.
 - Operadores lineares devem ser **matrix-free** (funções `matvec(v)` operando diretamente nos arrays da grade). **Nunca** montar matrizes esparsas ou densas de tamanho $N \times N$ na memória, pois isso inviabiliza o escalamento para 3D na GPU T4 (16 GB) do Colab.
 
 ### 3.3 Estabilidade Numérica
@@ -94,5 +114,5 @@ Não avance para a próxima fase até que todos os itens da fase atual estejam c
 
 ### Fase 4 — Generalização 3D, Escalamento Colab e Exportação CAD
 - [ ] Solvers *matrix-free* com pré-condicionador diagonal rodam em grades 3D ($32^3$ a $64^3$) dentro de 16 GB de VRAM (Colab T4).
-- [ ] `src/geom/export.py` extrai isossuperfície $\phi_\theta = 0$ via Marching Cubes para `.stl`/`.obj` fechado.
+- [ ] `src/tecton/geom/export.py` extrai isossuperfície $\phi_\theta = 0$ via Marching Cubes para `.stl`/`.obj` fechado.
 - [ ] `examples/ex05_3d_showcase.py` e `notebooks/colab_runner.ipynb` executam de ponta a ponta sem intervenção manual.

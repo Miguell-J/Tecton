@@ -46,14 +46,14 @@ from common import (
     sdf_on_cells,
     spectral_acceptance,
 )
-from geom.projection import DesignMask
-from geom.sdf import sphere_sdf
-from optim.augmented_lagrangian import ALConfig
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Trainer, TrainerConfig
-from physics.materials import Brinkman
-from physics.modules.fluid_brinkman import BrinkmanFlow
-from utils.grid import Grid
+from tecton.geom.projection import DesignMask
+from tecton.geom.sdf import sphere_sdf
+from tecton.optim.augmented_lagrangian import ALConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Trainer, TrainerConfig
+from tecton.physics.materials import Brinkman
+from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.utils.grid import Grid
 
 PRESETS: dict[str, dict[str, Any]] = {
     "full": dict(resolution=48, outer=40, inner=40, width=64, num_frequencies=32, fit_steps=800),

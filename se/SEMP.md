@@ -29,11 +29,11 @@ Lagrangian enforces engineering constraints. It runs in two and three dimensions
 
 | Element | Location | Responsibility |
 | :--- | :--- | :--- |
-| Geometry core | `src/geom/` | Neural SDF, phase projection, curvature, connectivity, export |
-| Physics contract and adjoint | `src/physics/{base,materials,adjoint,coupler}.py` | Module contract, material laws, implicit differentiation, coupling |
-| Physics modules | `src/physics/modules/` | Diffusion, linear elasticity, Stokes and Navier-Stokes with Brinkman penalisation |
-| Optimiser | `src/optim/` | Augmented Lagrangian, continuation, training loop, checkpoints |
-| Utilities | `src/utils/` | Grid, finite element kernels, plotting, VTK export |
+| Geometry core | `src/tecton/geom/` | Neural SDF, phase projection, curvature, connectivity, export |
+| Physics contract and adjoint | `src/tecton/physics/{base,materials,adjoint,coupler}.py` | Module contract, material laws, implicit differentiation, coupling |
+| Physics modules | `src/tecton/physics/modules/` | Diffusion, linear elasticity, Stokes and Navier-Stokes with Brinkman penalisation |
+| Optimiser | `src/tecton/optim/` | Augmented Lagrangian, continuation, training loop, checkpoints |
+| Utilities | `src/tecton/utils/` | Grid, finite element kernels, plotting, VTK export |
 | Studies | `examples/`, `notebooks/` | Application problems and acceptance checks |
 | Formal proofs | `lean/` | Machine-checked consistency of the specification |
 

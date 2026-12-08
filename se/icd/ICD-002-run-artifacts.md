@@ -13,7 +13,7 @@ and exported geometry.
 
 ### 1.2 Precedence
 
-The code in `src/optim/trainer.py` and `examples/` is the realisation of this document.
+The code in `src/tecton/optim/trainer.py` and `examples/` is the realisation of this document.
 
 ### 1.3 Responsibility and change authority
 

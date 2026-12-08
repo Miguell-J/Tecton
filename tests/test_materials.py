@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.materials import RAMP, SIMP, Brinkman, Constant, Linear, harmonic_mean
+from tecton.physics.materials import RAMP, SIMP, Brinkman, Constant, Linear, harmonic_mean
 
 RHO = jnp.linspace(0.0, 1.0, 101)
 

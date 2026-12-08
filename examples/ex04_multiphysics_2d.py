@@ -2,7 +2,7 @@
 
 Fase 3 (docs/PLAN.md): "ex04 demonstra convergência simultânea de dois módulos físicos acoplados
 (ex.: termo-mecânico e fluido-estrutura) respeitando todas as restrições do Lagrangiano
-Aumentado". O acoplamento é feito pelo orquestrador genérico ``physics.coupler.MultiPhysics``
+Aumentado". O acoplamento é feito pelo orquestrador genérico ``tecton.physics.coupler.MultiPhysics``
 (cascata com adjunto encadeado); os mapas de acoplamento são definidos aqui, fora do núcleo.
 
 Casos
@@ -47,17 +47,17 @@ from common import (
     sdf_on_cells,
     spectral_acceptance,
 )
-from geom.projection import DesignMask
-from geom.sdf import box_sdf
-from optim.augmented_lagrangian import ALConfig
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Trainer, TrainerConfig
-from physics.coupler import Coupling, MultiPhysics
-from physics.materials import SIMP, Brinkman, Constant
-from physics.modules.diffusion import Diffusion
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from physics.modules.fluid_brinkman import BrinkmanFlow
-from utils.grid import Grid
+from tecton.geom.projection import DesignMask
+from tecton.geom.sdf import box_sdf
+from tecton.optim.augmented_lagrangian import ALConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Trainer, TrainerConfig
+from tecton.physics.coupler import Coupling, MultiPhysics
+from tecton.physics.materials import SIMP, Brinkman, Constant
+from tecton.physics.modules.diffusion import Diffusion
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.utils.grid import Grid
 
 PRESETS: dict[str, dict[str, Any]] = {
     "full": dict(resolution=40, outer=40, inner=40, width=64, num_frequencies=48, fit_steps=800),

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.ndimage import label
 
-from geom.connectivity import connectivity_metrics, connectivity_violation
+from tecton.geom.connectivity import connectivity_metrics, connectivity_violation
 
 
 @pytest.mark.parametrize("shape", [(8, 9), (5, 4, 6)])

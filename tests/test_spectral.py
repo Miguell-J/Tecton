@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.spectral import reference_gap, relaxed_gap, solid_gap
+from tecton.geom.spectral import reference_gap, relaxed_gap, solid_gap
 
 
 @pytest.mark.parametrize("shape,h", [((9, 4), (0.2, 1.3)), ((7, 4, 3), (0.5, 0.2, 1.1))])

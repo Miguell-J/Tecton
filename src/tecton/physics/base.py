@@ -10,9 +10,9 @@ Ref: SPEC_MATH §3. Cada fenômeno :math:`m` é um operador modular com quatro c
 4. **Funcionais** :math:`J_a(\\mathbf u_m,\\rho)`, :math:`g_i(\\mathbf u_m,\\rho)` → métodos do
    módulo concreto avaliados sobre o estado convergido.
 
-O solve é sempre feito por :func:`physics.adjoint.implicit_solve` (método adjunto, memória
+O solve é sempre feito por :func:`tecton.physics.adjoint.implicit_solve` (método adjunto, memória
 O(1) nas iterações; guardrail §3.2). Um novo fenômeno exige **apenas** um novo arquivo em
-``src/physics/modules/`` que implemente este protocolo (guardrail §2.1).
+``src/tecton/physics/modules/`` que implemente este protocolo (guardrail §2.1).
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from geom.projection import DesignMask, apply_design_mask
-from physics.adjoint import PyTree, SolveInfo, SolverConfig, implicit_solve
-from utils.grid import Grid
+from tecton.geom.projection import DesignMask, apply_design_mask
+from tecton.physics.adjoint import PyTree, SolveInfo, SolverConfig, implicit_solve
+from tecton.utils.grid import Grid
 
 Coupled = Mapping[str, jax.Array]
 

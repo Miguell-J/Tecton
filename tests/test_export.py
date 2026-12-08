@@ -11,7 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.export import (
+from tecton.geom.export import (
     contour_diagnostics,
     extract_contour_2d,
     extract_isosurface,
@@ -24,8 +24,8 @@ from geom.export import (
     write_stl,
     write_svg,
 )
-from geom.sdf import NeuralSDF, fit_sdf, sphere_sdf
-from utils.grid import Grid
+from tecton.geom.sdf import NeuralSDF, fit_sdf, sphere_sdf
+from tecton.utils.grid import Grid
 
 SHIFT = np.array([0.45, 0.0, 0.0])
 

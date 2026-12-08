@@ -1,6 +1,6 @@
 """Contrato físico, leis de material, diferenciação adjunta e plugins de EDPs."""
 
-from physics.adjoint import (
+from tecton.physics.adjoint import (
     KrylovConfig,
     KrylovInfo,
     SolveInfo,
@@ -9,8 +9,16 @@ from physics.adjoint import (
     krylov_solve,
     newton_krylov,
 )
-from physics.base import PhysicsModule, ks_max, p_norm
-from physics.materials import RAMP, SIMP, Brinkman, Constant, Linear, MaterialLaw, harmonic_mean
+from tecton.physics.base import PhysicsModule, ks_max, p_norm
+from tecton.physics.materials import (
+    RAMP,
+    SIMP,
+    Brinkman,
+    Constant,
+    Linear,
+    MaterialLaw,
+    harmonic_mean,
+)
 
 __all__ = [
     "RAMP",

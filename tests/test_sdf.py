@@ -8,8 +8,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.differential import eikonal_diagnostics, geometric_fields, gradient, hessian
-from geom.sdf import (
+from tecton.geom.differential import eikonal_diagnostics, geometric_fields, gradient, hessian
+from tecton.geom.sdf import (
     FourierFeatures,
     NeuralSDF,
     box_sdf,
@@ -20,7 +20,7 @@ from geom.sdf import (
     sphere_sdf,
     union,
 )
-from utils.grid import Grid
+from tecton.utils.grid import Grid
 
 
 @pytest.mark.parametrize("ndim", [2, 3])

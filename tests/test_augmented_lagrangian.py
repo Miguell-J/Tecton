@@ -13,7 +13,7 @@ import jax.scipy.optimize
 import numpy as np
 import pytest
 
-from optim.augmented_lagrangian import (
+from tecton.optim.augmented_lagrangian import (
     ALConfig,
     ALState,
     augmented_lagrangian,
@@ -21,8 +21,8 @@ from optim.augmented_lagrangian import (
     init_al_state,
     update_al_state,
 )
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Evaluation, Trainer, TrainerConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Evaluation, Trainer, TrainerConfig
 
 
 def _state(lam: list[float], mu: list[float], tau: float, v_prev: float = np.inf) -> ALState:

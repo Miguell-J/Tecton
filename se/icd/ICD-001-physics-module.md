@@ -9,12 +9,12 @@ the interface as implemented at `v0.1.0-baseline`; it does not change it.
 
 This document defines what a physical phenomenon must provide to be solved, differentiated
 and coupled by Tecton. It is the interface between the physics modules
-(`src/physics/modules/`) and the rest of the engine.
+(`src/tecton/physics/modules/`) and the rest of the engine.
 
 ### 1.2 Precedence
 
 `docs/SPEC_MATH.tex` section 3 takes precedence over this document. The code in
-`src/physics/base.py` is the realisation of both.
+`src/tecton/physics/base.py` is the realisation of both.
 
 ### 1.3 Responsibility and change authority
 
@@ -23,8 +23,8 @@ approved decision record (SEMP section 5.5).
 
 ## 2.0 Documents
 
-Applicable: `docs/SPEC_MATH.tex` sections 3 and 4. Reference: `src/physics/base.py`,
-`src/physics/adjoint.py`, `src/physics/coupler.py`.
+Applicable: `docs/SPEC_MATH.tex` sections 3 and 4. Reference: `src/tecton/physics/base.py`,
+`src/tecton/physics/adjoint.py`, `src/tecton/physics/coupler.py`.
 
 ## 3.0 Interfaces
 

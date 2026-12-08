@@ -13,7 +13,7 @@ o significado físico dos campos (guardrail §2.1): os mapas são fornecidos pel
   automaticamente (encadeamento reverso, memória O(1) por solver).
 * **Ponto fixo** (acoplamento bidirecional): Gauss–Seidel particionado com relaxação
   :math:`\\omega \\in (0,1]` no solve direto; a sensibilidade usa o **resíduo monolítico** em
-  :func:`physics.adjoint.implicit_solve`, cujo sistema adjunto acoplado
+  :func:`tecton.physics.adjoint.implicit_solve`, cujo sistema adjunto acoplado
   :math:`(\\partial\\mathcal R/\\partial\\mathbf U)^T\\boldsymbol\\Psi = -(\\partial\\mathcal L/\\partial\\mathbf U)^T`
   é resolvido iterativamente (GMRES pré-condicionado por blocos de Jacobi), incluindo os
   blocos cruzados :math:`\\partial\\mathcal R_m/\\partial\\mathbf u_k` (Eq. (adjoint_sys)).
@@ -30,7 +30,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from physics.adjoint import (
+from tecton.physics.adjoint import (
     KrylovConfig,
     PyTree,
     SolveInfo,
@@ -40,7 +40,7 @@ from physics.adjoint import (
     tree_norm,
     tree_sub,
 )
-from physics.base import PhysicsModule
+from tecton.physics.base import PhysicsModule
 
 
 def _apply_blocks(blocks: dict[str, PyTree], residual: dict[str, PyTree]) -> dict[str, PyTree]:

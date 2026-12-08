@@ -9,10 +9,10 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.adjoint import KrylovConfig
-from physics.materials import Brinkman
-from physics.modules.fluid_brinkman import BrinkmanFlow, FlowState
-from utils.grid import Grid
+from tecton.physics.adjoint import KrylovConfig
+from tecton.physics.materials import Brinkman
+from tecton.physics.modules.fluid_brinkman import BrinkmanFlow, FlowState
+from tecton.utils.grid import Grid
 
 NU = 0.1
 

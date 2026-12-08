@@ -95,8 +95,8 @@
   source: "docs/SPEC_MATH.tex, section 3; se/icd/ICD-001-physics-module.md"
   method: inspection
   evidence:
-    - src/physics/base.py
-    - src/physics/modules/
+    - src/tecton/physics/base.py
+    - src/tecton/physics/modules/
   status: linked
 
 - id: TEC-PHY-002
@@ -107,7 +107,7 @@
   source: "CLAUDE.md, section 2.1"
   method: inspection
   evidence:
-    - src/physics/modules/
+    - src/tecton/physics/modules/
   status: linked
 
 - id: TEC-PHY-003
@@ -242,12 +242,12 @@
   source: "CLAUDE.md, section 3.2"
   method: inspection
   evidence:
-    - src/physics/adjoint.py
-    - src/physics/modules/
+    - src/tecton/physics/adjoint.py
+    - src/tecton/physics/modules/
   status: deviation
   note: >-
     The PDE solve path complies. The optional spectral connectivity constraint
-    (src/geom/spectral.py) assembles a sparse Laplacian and factorises it on the CPU at every
+    (src/tecton/geom/spectral.py) assembles a sparse Laplacian and factorises it on the CPU at every
     evaluation. Removing the deviation changes how the eigenvalue is computed and is a
     mathematical decision (see se/decisions/README.md, candidate DR-C05).
 
@@ -407,10 +407,10 @@
   source: "CLAUDE.md, section 2.1"
   method: inspection
   evidence:
-    - src/geom/
-    - src/optim/
-    - src/utils/
-    - src/physics/base.py
+    - src/tecton/geom/
+    - src/tecton/optim/
+    - src/tecton/utils/
+    - src/tecton/physics/base.py
   status: open
   note: Not yet checked by a tool. A lint rule is planned with the traceability stage.
 
@@ -422,4 +422,28 @@
   method: test
   evidence:
     - pyproject.toml
+  status: linked
+
+- id: TEC-PKG-001
+  text: >-
+    Tecton shall install exactly one top-level import package, named tecton, containing the
+    subpackages geom, optim, physics and utils.
+  rationale: Generic top-level names collide with other packages in the same environment.
+  source: "se/decisions/DR-0001-engineering-organisation.md, item 4; risk R-10"
+  method: test
+  evidence:
+    - tests/test_packaging.py::test_subpackages_import_under_tecton
+    - tests/test_packaging.py::test_no_generic_top_level_package
+  status: linked
+
+- id: TEC-PKG-002
+  text: >-
+    A change of packaging shall not change any computed result.
+  rationale: Packaging is a class M0 change.
+  source: "se/SEMP.md, section 5.5"
+  method: test
+  evidence:
+    - se/baseline/tests-fast.txt
+    - se/baseline/tests-slow.txt
+    - tools/baseline.py
   status: linked

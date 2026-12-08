@@ -37,12 +37,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from geom.projection import DesignMask
-from physics.adjoint import KrylovConfig, SolverConfig
-from physics.base import Coupled, PhysicsModule
-from physics.materials import Brinkman, MaterialLaw
-from physics.modules.mac_multigrid import VelocityCycle
-from utils.grid import Grid, default_float_dtype
+from tecton.geom.projection import DesignMask
+from tecton.physics.adjoint import KrylovConfig, SolverConfig
+from tecton.physics.base import Coupled, PhysicsModule
+from tecton.physics.materials import Brinkman, MaterialLaw
+from tecton.physics.modules.mac_multigrid import VelocityCycle
+from tecton.utils.grid import Grid, default_float_dtype
 
 VelocityBC = Callable[[np.ndarray], np.ndarray]
 

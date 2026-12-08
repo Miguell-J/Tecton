@@ -1,6 +1,6 @@
 """Otimizador: Lagrangiano Aumentado, continuação e laço de treinamento."""
 
-from optim.augmented_lagrangian import (
+from tecton.optim.augmented_lagrangian import (
     ALConfig,
     ALState,
     augmented_lagrangian,
@@ -8,8 +8,8 @@ from optim.augmented_lagrangian import (
     init_al_state,
     update_al_state,
 )
-from optim.continuation import ContinuationParams, ContinuationSchedule
-from optim.trainer import Evaluation, NonFiniteError, Trainer, TrainerConfig, TrainResult
+from tecton.optim.continuation import ContinuationParams, ContinuationSchedule
+from tecton.optim.trainer import Evaluation, NonFiniteError, Trainer, TrainerConfig, TrainResult
 
 __all__ = [
     "ALConfig",

@@ -48,12 +48,12 @@ from common import (
     sdf_on_cells,
     spectral_acceptance,
 )
-from optim.augmented_lagrangian import ALConfig
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Trainer, TrainerConfig
-from physics.materials import SIMP, Constant
-from physics.modules.diffusion import Diffusion
-from utils.grid import Grid
+from tecton.optim.augmented_lagrangian import ALConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Trainer, TrainerConfig
+from tecton.physics.materials import SIMP, Constant
+from tecton.physics.modules.diffusion import Diffusion
+from tecton.utils.grid import Grid
 
 SINK_HALF_WIDTH = 0.05
 

@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from geom.export import extract_isosurface
-from utils.grid import Grid
-from utils.pyvista_export import export_design
+from tecton.geom.export import extract_isosurface
+from tecton.utils.grid import Grid
+from tecton.utils.pyvista_export import export_design
 
 
 def test_roundtrip_and_render(tmp_path):
@@ -32,7 +32,7 @@ def test_roundtrip_and_render(tmp_path):
 @pytest.mark.parametrize("nodal", [True, False])
 def test_planar_connected_labels_and_field_association(tmp_path, nodal):
     pv = pytest.importorskip("pyvista")
-    from utils.pyvista_export import export_planar
+    from tecton.utils.pyvista_export import export_planar
 
     grid = Grid((3, 4), (-3.0, 2.0), (3.0, 6.0))
     rho = np.zeros(grid.shape)

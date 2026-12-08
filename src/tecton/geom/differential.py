@@ -44,9 +44,9 @@ from typing import NamedTuple, cast
 import jax
 import jax.numpy as jnp
 
-from geom.projection import heaviside, interface_delta
-from geom.sdf import ScalarField
-from utils.grid import validate_ndim
+from tecton.geom.projection import heaviside, interface_delta
+from tecton.geom.sdf import ScalarField
+from tecton.utils.grid import validate_ndim
 
 DEFAULT_DELTA: float = 1e-6
 

@@ -7,11 +7,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.projection import DesignMask
-from physics.materials import SIMP, Constant
-from physics.modules.diffusion import boundary_flux_load
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from utils.grid import Grid
+from tecton.geom.projection import DesignMask
+from tecton.physics.materials import SIMP, Constant
+from tecton.physics.modules.diffusion import boundary_flux_load
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.utils.grid import Grid
 
 E, NU = 2.0, 0.3
 

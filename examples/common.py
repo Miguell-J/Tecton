@@ -37,14 +37,14 @@ if str(ROOT / "src") not in sys.path:
 if hasattr(sys.stdout, "reconfigure"):  # console Windows (cp1252)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from geom.connectivity import connectivity_metrics  # noqa: E402
-from geom.differential import geometric_regularization  # noqa: E402
-from geom.projection import heaviside  # noqa: E402
-from geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf  # noqa: E402
-from geom.spectral import relaxed_gap, solid_gap  # noqa: E402
-from optim.continuation import ContinuationParams  # noqa: E402
-from optim.trainer import Evaluation, Trainer, TrainResult  # noqa: E402
-from utils.grid import Grid  # noqa: E402
+from tecton.geom.connectivity import connectivity_metrics  # noqa: E402
+from tecton.geom.differential import geometric_regularization  # noqa: E402
+from tecton.geom.projection import heaviside  # noqa: E402
+from tecton.geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf  # noqa: E402
+from tecton.geom.spectral import relaxed_gap, solid_gap  # noqa: E402
+from tecton.optim.continuation import ContinuationParams  # noqa: E402
+from tecton.optim.trainer import Evaluation, Trainer, TrainResult  # noqa: E402
+from tecton.utils.grid import Grid  # noqa: E402
 
 PhysicsObjective = Callable[[jax.Array, jax.Array], tuple[jax.Array, dict[str, jax.Array]]]
 
@@ -178,7 +178,7 @@ def make_problem(
     | None = None,
     density_map: Callable[[jax.Array], jax.Array] | None = None,
 ) -> Callable[[NeuralSDF, ContinuationParams, jax.Array], Evaluation]:
-    """Monta ``problem(model, cont, key) -> Evaluation`` para o :class:`optim.trainer.Trainer`.
+    """Monta ``problem(model, cont, key) -> Evaluation`` para o :class:`tecton.optim.trainer.Trainer`.
 
     Restrição de volume normalizada: :math:`g = \\bar\\rho/V^* - 1 \\le 0` (ou :math:`h = 0`),
     medida sobre a densidade **efetiva** ``density_map(ρ)`` (ex.: ``module.effective_density``,
@@ -301,10 +301,10 @@ def plot_result(
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from utils.viz import plot_field_2d
+    from tecton.utils.viz import plot_field_2d
 
     if pyvista_field is not None:
-        from utils.pyvista_export import export_planar
+        from tecton.utils.pyvista_export import export_planar
 
         volume_path = path.with_name(path.stem.removesuffix("_result") + "_fields.vti")
         export_planar(volume_path, grid, rho, sdf, field, pyvista_field)

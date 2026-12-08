@@ -1,0 +1,30 @@
+# Changes
+
+Every change to Tecton that is more than a typo goes through a folder here. The folder is the
+record of what was asked, what was designed, what was done and how it was shown to work.
+
+## Life of a change
+
+| Step | File | Gate (SEMP 5.7) |
+| :--- | :--- | :--- |
+| 1. Say what and why, and declare the class M0, M1 or M2 | `proposal.md` | |
+| 2. Say how; for M1 and M2, link the approved decision record | `design.md` | G2 Design |
+| 3. List the work as checkable tasks | `tasks.md` | |
+| 4. Do the work; tick the tasks | code, tests, specs | |
+| 5. Record the evidence: CI run, baseline comparison, verification matrix | `tasks.md`, section Evidence | G3 Acceptance |
+| 6. Update the affected specs and requirements; set the status to accepted | `proposal.md` | |
+
+Folders are numbered in order of opening: `NNNN-short-name/`. An accepted change stays in place
+as history.
+
+## Rules
+
+- The class decides what a change needs before it merges (SEMP section 5.5). An M0 change needs
+  a green CI with no regression against the baseline. An M1 or M2 change also needs a decision
+  record approved by the project owner.
+- A change that turns out to alter computed numbers is no longer M0. It stops and is reclassified.
+- New behaviour comes with a requirement, a scenario and a test, in that order.
+
+| Change | Title | Class | Status |
+| :--- | :--- | :--- | :--- |
+| [0001](0001-package-tecton/proposal.md) | Single import package `tecton` | M0 | in progress |

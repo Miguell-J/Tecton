@@ -14,11 +14,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.adjoint import KrylovConfig
-from physics.materials import SIMP, Constant
-from physics.modules.diffusion import Diffusion
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from utils.grid import Grid
+from tecton.physics.adjoint import KrylovConfig
+from tecton.physics.materials import SIMP, Constant
+from tecton.physics.modules.diffusion import Diffusion
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.utils.grid import Grid
 
 T4_BYTES = 16 * 1024**3
 

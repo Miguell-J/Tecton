@@ -41,7 +41,7 @@ como o valor máximo da penalização.
 - `one_le_denom`, `alphaCorr_strictMonoOn`, `alphaCorr_mem_Icc`: denominador ≥ 1, lei
   estritamente crescente em `[0, 1]` e limitada a `[0, α_max]`.
 
-**No código:** `physics/materials.py::Brinkman` usa a forma corrigida por padrão
+**No código:** `tecton/physics/materials.py::Brinkman` usa a forma corrigida por padrão
 (`normalized=True`); a forma literal da especificação permanece disponível com
 `normalized=False` para reprodutibilidade.
 
@@ -58,7 +58,7 @@ espaço normado real, em particular `ℝ²`, `ℝ³`).
 `norm_fderiv_sdf_ball` prova que o critério corrigido é satisfazível: a SDF exata da bola,
 `φ(y) = ‖y‖ − R`, tem `‖∇φ‖ = 1` em todo `y ≠ 0`.
 
-**No código:** `geom/differential.py::eikonal_diagnostics` (desvio máximo/médio na banda e
+**No código:** `tecton/geom/differential.py::eikonal_diagnostics` (desvio máximo/médio na banda e
 fração do domínio). Observado no experimento Ex00: mínimo de `‖∇φ_θ‖` em Ω ≈ 0,1 (ponto
 crítico interior previsto pelo teorema) com desvio na banda < 0,05.
 
@@ -67,7 +67,7 @@ crítico interior previsto pelo teorema) com desvio na banda < 0,05.
 | Afirmação da especificação | Teoremas |
 | :--- | :--- |
 | `δ_ε(φ) = dH_ε/ds|_{s=−φ} = ρ(1 − ρ)/ε` (Eq. delta) | `hasDerivAt_heav`, `delta_eq` |
-| Forma estável `ρ(1−ρ) = σ(z)σ(−z)`, `z = φ/ε` (usada em `geom/projection.py`) | `one_sub_inv_one_add_exp`, `rho_mul_one_sub_rho` |
+| Forma estável `ρ(1−ρ) = σ(z)σ(−z)`, `z = φ/ε` (usada em `tecton/geom/projection.py`) | `one_sub_inv_one_add_exp`, `rho_mul_one_sub_rho` |
 | `0 < H_ε < 1`, `δ_ε ≤ 1/(4ε)` | `heav_pos`, `heav_lt_one`, `delta_le` |
 | Sistema adjunto `(∂R/∂U)ᵀΨ = −(∂L/∂U)ᵀ` e `dL/dρ = ∂L/∂ρ + Ψᵀ∂R/∂ρ` (Eqs. adjoint_sys/adjoint_grad) | `mul_dU`, `transpose_mulVec_psi`, `direct_eq_adjoint` |
 | Termo PHR do Lagrangiano Aumentado (Eq. aug_lag): ramos ativo/inativo | `phr_of_nonneg`, `phr_of_nonpos` |

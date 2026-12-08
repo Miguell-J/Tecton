@@ -3,7 +3,7 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "neural-geom-opt"
+name = "tecton-engine"
 version = "0.1.0"
 description = "Motor de Otimização Geométrica Multifísica: Neural SDF, curvatura média, solvers diferenciáveis (método adjunto) e Lagrangiano Aumentado."
 readme = "README.md"
@@ -28,6 +28,7 @@ dev = [
     "pytest>=8.0",
     "mypy>=1.10",
     "ruff>=0.5",
+    "pyyaml>=6.0",
     "matplotlib>=3.8",
 ]
 

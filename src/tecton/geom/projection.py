@@ -29,8 +29,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from geom.sdf import evaluate
-from utils.grid import Grid
+from tecton.geom.sdf import evaluate
+from tecton.utils.grid import Grid
 
 
 def _validate_eps(eps: float | jax.Array) -> None:

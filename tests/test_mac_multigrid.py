@@ -5,9 +5,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.adjoint import tree_dot
-from physics.modules.fluid_brinkman import BrinkmanFlow
-from utils.grid import Grid
+from tecton.physics.adjoint import tree_dot
+from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.utils.grid import Grid
 
 
 @pytest.mark.parametrize("shape", [(16, 8), (8, 4, 8), (7, 5), (1, 4)])

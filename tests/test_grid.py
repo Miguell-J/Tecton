@@ -9,7 +9,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from utils.grid import Grid, default_float_dtype, validate_ndim
+from tecton.utils.grid import Grid, default_float_dtype, validate_ndim
 
 
 @pytest.mark.parametrize("ndim", [2, 3])

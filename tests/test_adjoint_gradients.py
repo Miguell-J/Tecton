@@ -15,13 +15,13 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from physics.coupler import Coupling, MultiPhysics
-from physics.materials import SIMP, Brinkman, Linear
-from physics.modules.diffusion import Diffusion
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from physics.modules.fluid_brinkman import BrinkmanFlow
-from utils import fem
-from utils.grid import Grid
+from tecton.physics.coupler import Coupling, MultiPhysics
+from tecton.physics.materials import SIMP, Brinkman, Linear
+from tecton.physics.modules.diffusion import Diffusion
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.utils import fem
+from tecton.utils.grid import Grid
 
 assert jax.config.jax_enable_x64, "os testes de gradiente exigem float64 (conftest)"
 

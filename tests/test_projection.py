@@ -9,7 +9,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.projection import (
+from tecton.geom.projection import (
     DesignMask,
     apply_design_mask,
     density,
@@ -19,8 +19,8 @@ from geom.projection import (
     phase_measure,
     recommended_min_eps,
 )
-from geom.sdf import sphere_sdf
-from utils.grid import Grid
+from tecton.geom.sdf import sphere_sdf
+from tecton.utils.grid import Grid
 
 
 def test_heaviside_matches_spec_formula_and_convention() -> None:

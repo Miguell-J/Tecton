@@ -39,7 +39,7 @@ stopping rule has to be chosen together with the starting point.
   \item \code{PhysicsModule.solve} accepts a starting state \code{u0}. The example studies do
         not pass one, so every solve starts from \code{initial_state}: zero, with the
         prescribed boundary values.
-  \item In \code{physics/adjoint.py}, \code{newton_krylov} computes $\mathbf{r}_0 =
+  \item In \code{tecton/physics/adjoint.py}, \code{newton_krylov} computes $\mathbf{r}_0 =
         \Res(\state_0)$ and solves $A\,\delta\state = -\mathbf{r}_0$. The Krylov method stops
         when
         \begin{equation}

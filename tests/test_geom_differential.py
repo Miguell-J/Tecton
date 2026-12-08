@@ -18,7 +18,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.differential import (
+from tecton.geom.differential import (
     DEFAULT_DELTA,
     eikonal_diagnostics,
     eikonal_loss,
@@ -35,8 +35,8 @@ from geom.differential import (
     safe_norm,
     willmore_energy,
 )
-from geom.sdf import NeuralSDF, sphere_sdf
-from utils.grid import Grid
+from tecton.geom.sdf import NeuralSDF, sphere_sdf
+from tecton.utils.grid import Grid
 
 RTOL_GUARDRAIL = 1e-5
 

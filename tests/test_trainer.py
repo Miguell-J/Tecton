@@ -11,8 +11,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Evaluation, NonFiniteError, Trainer, TrainerConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Evaluation, NonFiniteError, Trainer, TrainerConfig
 
 
 class _Vec(eqx.Module):

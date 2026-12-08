@@ -32,12 +32,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from geom.projection import DesignMask
-from physics.adjoint import KrylovConfig, PyTree, SolverConfig
-from physics.base import Coupled, PhysicsModule, p_norm, require_dirichlet
-from physics.materials import SIMP, Constant, MaterialLaw
-from utils import fem
-from utils.grid import Grid, default_float_dtype
+from tecton.geom.projection import DesignMask
+from tecton.physics.adjoint import KrylovConfig, PyTree, SolverConfig
+from tecton.physics.base import Coupled, PhysicsModule, p_norm, require_dirichlet
+from tecton.physics.materials import SIMP, Constant, MaterialLaw
+from tecton.utils import fem
+from tecton.utils.grid import Grid, default_float_dtype
 
 NodePredicate = Callable[[np.ndarray], np.ndarray]
 

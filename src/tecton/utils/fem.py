@@ -28,7 +28,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from utils.grid import validate_ndim
+from tecton.utils.grid import validate_ndim
 
 ElasticModel = Literal["plane_stress", "plane_strain", "3d"]
 

@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-from utils.grid import Grid
+from tecton.utils.grid import Grid
 
 
 def _plt() -> Any:

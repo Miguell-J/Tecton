@@ -47,12 +47,12 @@ from common import (
     sdf_on_cells,
     spectral_acceptance,
 )
-from optim.augmented_lagrangian import ALConfig
-from optim.continuation import ContinuationSchedule
-from optim.trainer import Trainer, TrainerConfig
-from physics.materials import SIMP
-from physics.modules.elasticity import LinearElasticity, nodal_point_load
-from utils.grid import Grid
+from tecton.optim.augmented_lagrangian import ALConfig
+from tecton.optim.continuation import ContinuationSchedule
+from tecton.optim.trainer import Trainer, TrainerConfig
+from tecton.physics.materials import SIMP
+from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.utils.grid import Grid
 
 PRESETS: dict[str, dict[str, Any]] = {
     "full": dict(resolution=40, outer=40, inner=50, width=64, num_frequencies=48, fit_steps=800),

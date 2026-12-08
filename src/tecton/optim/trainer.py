@@ -32,14 +32,14 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from optim.augmented_lagrangian import (
+from tecton.optim.augmented_lagrangian import (
     ALConfig,
     ALState,
     augmented_lagrangian,
     init_al_state,
     update_al_state,
 )
-from optim.continuation import ContinuationParams, ContinuationSchedule
+from tecton.optim.continuation import ContinuationParams, ContinuationSchedule
 
 
 class Evaluation(NamedTuple):

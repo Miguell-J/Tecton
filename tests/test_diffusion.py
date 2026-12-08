@@ -9,11 +9,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from geom.projection import DesignMask
-from physics.materials import SIMP, Constant
-from physics.modules.diffusion import Diffusion, boundary_flux_load
-from utils import fem
-from utils.grid import Grid
+from tecton.geom.projection import DesignMask
+from tecton.physics.materials import SIMP, Constant
+from tecton.physics.modules.diffusion import Diffusion, boundary_flux_load
+from tecton.utils import fem
+from tecton.utils.grid import Grid
 
 
 def _unit_grid(ndim: int, n: int) -> Grid:

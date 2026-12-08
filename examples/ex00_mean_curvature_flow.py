@@ -58,15 +58,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 if hasattr(sys.stdout, "reconfigure"):  # console Windows (cp1252) não codifica λ, r̄, ε
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from geom.differential import (
+from tecton.geom.differential import (
     eikonal_diagnostics,
     enclosed_measure,
     geometric_fields,
     geometric_regularization,
 )
-from geom.projection import heaviside, interface_delta
-from geom.sdf import NeuralSDF, box_sdf, evaluate, fit_sdf
-from utils.grid import Grid
+from tecton.geom.projection import heaviside, interface_delta
+from tecton.geom.sdf import NeuralSDF, box_sdf, evaluate, fit_sdf
+from tecton.utils.grid import Grid
 
 
 def interface_points(model: NeuralSDF, points: jax.Array, band: float) -> jax.Array:

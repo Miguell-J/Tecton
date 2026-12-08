@@ -35,8 +35,8 @@ from pathlib import Path
 import jax
 import numpy as np
 
-from geom.sdf import evaluate
-from utils.grid import Grid
+from tecton.geom.sdf import evaluate
+from tecton.utils.grid import Grid
 
 T_EPS = 1e-4
 
