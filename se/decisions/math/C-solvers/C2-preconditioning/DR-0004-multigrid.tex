@@ -1,0 +1,215 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0004}
+\drtitle{A multigrid preconditioner for elasticity and diffusion}
+\drsector{C. Linear and nonlinear solvers}
+\drsubsector{C2. Preconditioning}
+\drclass{M1 (numerical) for alternatives B and C}
+\drstatus{proposed}
+\drdate{2026-12-08}
+\drrequirements{TEC-ADJ-004, TEC-ADJ-005, TEC-NUM-003}
+
+\begin{document}
+\drheader
+
+\drplain
+
+The linear solver improves its answer step by step. With the present preconditioner each step
+is good at removing errors that wiggle from one cell to the next and poor at removing errors
+that are spread smoothly over the whole part. The finer the grid, the more steps the smooth
+errors need: 556 iterations on a grid of $60 \times 20$ cells, 1\,329 on $120 \times 40$.
+
+Multigrid attacks the smooth errors on a coarser grid, where they are no longer smooth, and the
+wiggly ones on the fine grid. When it works, the number of iterations stops growing with the
+resolution. Each iteration costs several times more, so it pays only if the iteration count
+falls by more than that factor.
+
+Tecton has a difficulty that textbook multigrid does not. The material is a mixture of solid and
+almost-void, ten thousand times softer. On a coarse grid a thin bar is smeared into its
+surroundings, and the coarse problem no longer describes how the structure carries the load.
+The alternatives below differ in how the coarse problem is built, and that is where the
+decision lies. It is not known in advance which one is good enough for Tecton's designs, so this
+record proposes to measure before choosing, as was done for the warm start.
+
+\drcontext
+
+\begin{itemize}
+  \item Elasticity and diffusion are solved by conjugate gradients with a diagonal (Jacobi)
+        preconditioner (\code{tecton/physics/modules/elasticity.py}, \code{jacobi_inverse}).
+  \item Measured on the MBB study, seed 0 (DR-0002, section 5.1): 556 iterations per solve on
+        average at $60 \times 20$, 1\,329 at $120 \times 40$. Doubling the resolution multiplied
+        the count by about $2.4$.
+  \item The stiffness of a cell is $E(\rho) = E_{\min} + \rho^{p}(1 - E_{\min})$ with
+        $E_{\min} = 10^{-4}$ and $p$ rising from 1 to 3 during the optimisation.
+  \item A preconditioner is built from the density at each optimisation step and carries no
+        derivative (\code{PhysicsModule.preconditioner}); the adjoint solve uses the same one.
+  \item A geometric multigrid cycle already exists for the velocity block of the flow module
+        (\code{tecton/physics/modules/mac_multigrid.py}). There the diffusion coefficient is
+        constant. It reduced iterations (921 to 294 on a $32 \times 16$ grid) but was slower per
+        solve on the CPU at that size, and its first call took up to ten times longer to compile
+        (\code{docs/MULTIGRID.md}).
+  \item If conjugate gradients meets a direction of non-positive curvature it stops, and the
+        state is replaced by NaN (requirement TEC-ADJ-005). A preconditioner that is not
+        symmetric positive definite can cause exactly that.
+\end{itemize}
+
+\dralternatives
+
+\alternative{A}{Keep the diagonal preconditioner}
+Nothing changes. Iteration counts keep growing in proportion to the resolution.
+
+\alternative{B}{Multigrid with rediscretised coarse problems}
+Each coarse level is the same finite element problem on a grid twice as coarse, with the
+stiffness of a coarse cell taken as an average of the fine cells it covers. This is what the
+flow module does. It needs no more storage than the density on each level and reuses the
+existing matrix-free operator.
+
+\alternative{C}{Multigrid with Galerkin coarse problems}
+Each coarse operator is $A_c = P^{T} A P$, where $P$ interpolates from the coarse to the fine
+grid. The coarse problem is then the fine problem restricted to interpolated functions, whatever
+the material layout. On a structured grid $A_c$ is a stencil of fixed size at every coarse node.
+It has to be either stored, which is memory proportional to the number of unknowns, or applied
+by passing through the fine grid, which makes every coarse operation as expensive as a fine one.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+  \toprule
+  & Results & Cost & What could go wrong \\
+  \midrule
+  A & Identical to baseline & Iterations grow with resolution & Fine 3D studies do not finish (risk R-01) \\
+  B & Differ in the last digits & Low memory; several operator applications per iteration &
+      Loses effect when the design has thin members next to void \\
+  C & Differ in the last digits & More memory or more work per iteration; more code &
+      Storing coarse stencils touches requirement TEC-ADJ-004 \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+A polynomial preconditioner (Chebyshev) is not listed as an alternative: conjugate gradients
+already builds the best polynomial in the operator, so it cannot reduce the number of operator
+applications.
+
+\drmathematics
+
+\subsection*{4.1 Why the iterations grow}
+
+For a second-order elliptic problem on a grid of spacing $h$ over a domain of size $L$, the
+condition number of the diagonally scaled operator grows as $\kappa \sim (L/h)^2$, and the number
+of conjugate gradient iterations as $\sqrt{\kappa} \sim L/h$. Halving $h$ should double the
+count. The measured factor was $2.4$; the excess is plausibly the material contrast, which also
+enters $\kappa$ and differs between the two runs. This has not been separated by a measurement.
+
+\subsection*{4.2 One cycle}
+
+Write the system as $A\state = \mathbf{b}$. One two-grid cycle applied to a residual
+$\mathbf{r}$ is
+\[
+  \mathbf{x} \leftarrow S\,\mathbf{r}, \qquad
+  \mathbf{x} \leftarrow \mathbf{x} + P\,A_c^{-1} P^{T} (\mathbf{r} - A\mathbf{x}), \qquad
+  \mathbf{x} \leftarrow \mathbf{x} + S^{T} (\mathbf{r} - A\mathbf{x}),
+\]
+where $S$ is a smoother, here damped Jacobi $S = \omega D^{-1}$. Replacing $A_c^{-1}$ by the same
+cycle on the coarser level gives the V-cycle. The map $\mathbf{r} \mapsto \mathbf{x}$ is the
+preconditioner $M^{-1}$.
+
+\begin{claim}
+If $A$ and $A_c$ are symmetric positive definite, the restriction is the transpose of the
+interpolation, the second smoothing is the transpose of the first, and the smoother converges
+($\omega\,\lambda_{\max}(D^{-1}A) < 2$), then $M^{-1}$ is symmetric positive definite.
+\end{claim}
+This is the standard condition under which conjugate gradients may use the cycle. For the scalar
+Laplacian $\lambda_{\max}(D^{-1}A) \le 2$, so $\omega = 2/3$ is safe. For the elasticity operator
+with bilinear elements the bound is not the same and has to be established, by an estimate of
+$\lambda_{\max}$ or by a proof for this element; a wrong $\omega$ is the route to the failure
+described in section 2.
+
+\subsection*{4.3 Why the contrast matters}
+
+A coarse correction helps only with the errors that the interpolation $P$ can represent with low
+energy. In a part made of stiff members in soft surroundings, the errors that the smoother
+leaves behind are those in which each stiff member moves almost rigidly. Linear interpolation
+from a coarse grid that does not see the members cannot represent such a field without bending
+the stiff material, which costs energy of the order of the contrast. The coarse correction then
+removes little, and the convergence rate approaches that of the smoother alone.
+
+Alternative B has a second weakness: averaging the stiffness over a coarse cell replaces a thin
+stiff bar by a thick soft one, so the coarse problem is a different structure. Alternative C
+does not have this weakness, since $P^{T} A P$ is exact for interpolated fields; it keeps the
+first one, unless the interpolation itself is adapted to the material.
+
+The topology optimisation literature reports that conjugate gradients preconditioned by a
+geometric multigrid cycle with Galerkin coarse operators remains effective at high contrast
+(Amir, Aage and Lazarov, \emph{Structural and Multidisciplinary Optimization}, 2014). That
+reference is cited from memory and has to be read again before it is relied on.
+
+\subsection*{4.4 Cost of an iteration}
+
+One V-cycle with one smoothing before and one after needs two operator applications on the fine
+level, one for each residual. The coarser levels add a geometric series, a factor $4/3$ in two
+dimensions and $8/7$ in three. Together with the application of $A$ in conjugate gradients, one
+preconditioned iteration costs about four diagonal-preconditioned iterations in two dimensions,
+before counting the transfers between levels. On the $120 \times 40$ grid multigrid would
+therefore have to bring 1\,329 iterations below roughly 330 to break even in operator
+applications. When multigrid works as in the textbook
+case, counts of a few tens are usual, and they do not grow with the resolution, so the gain
+increases with the size of the problem. Whether Tecton's problems are that case is the unknown.
+
+\subsection*{4.5 Grid sizes and the coarsest level}
+
+A grid can be coarsened while every side is even: $120 \times 40$ gives $60 \times 20$,
+$30 \times 10$, $15 \times 5$. On the coarsest level the problem is small. It can be solved
+approximately, by a few smoothing steps, or exactly, by factorising a small dense matrix (here
+192 unknowns). The second is more robust and assembles a matrix, although a tiny one.
+
+\drunknowns
+
+\begin{itemize}
+  \item The iteration counts of B and of C on real designs, early and late in the continuation.
+  \item Whether the damping that keeps the cycle positive definite also keeps it effective.
+  \item Compilation time and time per solve on the target GPU.
+  \item The memory of stored coarse stencils in three dimensions, against the 16~GB budget of
+        requirement TEC-NUM-003.
+\end{itemize}
+
+All of these can be measured without changing any result of a study: a prototype of both cycles
+in \code{tools/}, outside the engine, replaying the densities of the MBB study at two
+resolutions and counting iterations, operator applications and time against the diagonal
+preconditioner. This is the method used for DR-0002 and is class M0.
+
+\drrecommendation
+
+Do not choose between B and C yet. Authorise the measurement, then decide on its numbers.
+
+The expectation, stated as such and not as a result: B will be sufficient early in an
+optimisation, when the density is smooth, and will weaken as members become thin; C will hold
+longer at a higher cost per iteration.
+
+Two points are for the owner independently of the measurement:
+\begin{enumerate}
+  \item whether storing a coarse stencil per node, or factorising a dense matrix on the coarsest
+        level, is compatible with the intent of requirement TEC-ADJ-004 (no assembled matrix with
+        one row per unknown), or whether that requirement should be reworded to state its
+        purpose, which is the memory budget;
+  \item whether a preconditioner that fails to be positive definite on some design may fall back
+        to the diagonal one automatically. That fallback changes which arithmetic is used from
+        one step to the next, and it overlaps with the failure policy of candidate DR-C03.
+\end{enumerate}
+
+\drdecision
+
+\emph{To be filled in by the project owner.}
+
+\drverification
+
+\begin{itemize}
+  \item A test that the cycle is symmetric and positive definite on random and on high-contrast
+        densities, as \code{tests/test_mac_multigrid.py} does for the flow module.
+  \item The patch tests and the adjoint-versus-finite-difference tests of TEC-PHY-005, TEC-PHY-006
+        and TEC-ADJ-002 pass unchanged with the new preconditioner.
+  \item The technical performance measure ``Krylov iterations per solve at fixed resolution''
+        (SEMP, section 7.4) is recorded before and after, at two resolutions.
+  \item A new baseline is tagged, because the last digits of every result move.
+\end{itemize}
+
+\end{document}

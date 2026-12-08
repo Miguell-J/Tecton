@@ -30,7 +30,9 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-None.
+| Record | Title | Sector | Class |
+| :--- | :--- | :--- | :--- |
+| [DR-0004](math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) | A multigrid preconditioner for elasticity and diffusion. Recommends measuring two variants before choosing. | C2 | M1 |
 
 ## Decided
 
@@ -48,7 +50,6 @@ with the plain-language explanation, when its turn comes.
 
 | Candidate | Question | In one sentence | Class |
 | :--- | :--- | :--- | :--- |
-| DR-C02 | Add a multigrid preconditioner for elasticity and diffusion? | A preconditioner changes how fast the solver arrives, not where it arrives; the last digits change. | M1 |
 | DR-C03 | What happens when a solve misses its tolerance? | Today the study stops. Accepting a slightly less accurate solve keeps it alive but lets a less accurate gradient into the optimisation. | M2 |
 | DR-C04 | Loosen the solver tolerance early in the optimisation? | Early designs are thrown away anyway, so exact solves are wasted on them; but the gradient becomes approximate there. | M2 |
 | DR-C05 | Replace the CPU eigenvalue computation of the spectral constraint? | An iterative method on the GPU returns an approximation of the same eigenvalue, with its own tolerance. | M1 or M2 |

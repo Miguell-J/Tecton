@@ -45,29 +45,32 @@ As of 2026-12-08.
 | Requirements | 39; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0`; 0003 study interface, study file and command line |
-| Release | `v0.2.0`, gate G4 passed ([`reviews/G4-release-v0.2.0.md`](reviews/G4-release-v0.2.0.md)) |
+| Release | `v0.3.0` (block 1 closed) |
+| Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
-| Gates passed | G1 requirements; G2 design of change 0003; G4 release `v0.2.0` |
-| Decisions waiting for the owner | none |
+| Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
+| Decisions waiting for the owner | DR-0004 multigrid preconditioner: authorise the measurement, and two points on TEC-ADJ-004 and on fallback |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Gate review of block 1**: the owner signs [`reviews/G3-block-1.md`](reviews/G3-block-1.md).
-   One exit criterion is only partly met: `tecton run` covers linear elasticity, not yet
-   diffusion, flow or coupled studies (ICD-003, known limits). The owner decides whether block 1
-   closes with that limit or whether the format is extended first.
-2. **Release `v0.3.0`** (M0) once block 1 is closed: move the "Unreleased" section of the
-   changelog, pin PyYAML in `constraints.txt`, tag.
-3. **Block 2 starts with the preconditioner** (candidate DR-C02), because the warm-start
-   measurement shows that iteration counts come from conditioning, not from the starting point
-   (556 iterations at 60 x 20, 1 329 at 120 x 40). Write the decision record first; do not
-   implement before the owner decides.
+1. **Owner decision on DR-0004, section 6.** Whether to authorise the measurement prototype, and
+   the two points on requirement TEC-ADJ-004 and on automatic fallback. Record it in section 7.
+2. **Measurement prototype** (M0, `tools/`, outside the engine), if authorised: multigrid cycles
+   with rediscretised and with Galerkin coarse operators, replayed on the densities of the MBB
+   study at 60 x 20 and 120 x 40, as `tools/measure_warm_start.py` did. Report iterations,
+   operator applications, compile time and time per solve against the diagonal preconditioner.
+   Establish the smoother damping for the elasticity operator before trusting any count
+   (DR-0004, section 4.2).
+3. **Owner decision between the alternatives of DR-0004**, on the numbers.
+4. **Implementation** of the chosen preconditioner as a change of class M1, with the verification
+   listed in DR-0004, section 8, and a new baseline tag.
+5. Then the other items of block 2: failure policy (candidate DR-C03), tolerance (DR-C04),
+   memory estimate before a study starts (M0).
 
-Done on 2026-12-08: release `v0.2.0`; warm-start measurement and decision DR-0002; decision
-DR-0003; change 0003 (`tecton.study`, study file, command line, reproduction manifest).
+Done on 2026-12-08: block 1 closed and released as `v0.3.0`; decision record DR-0004 written.
 
 ## Blocks
 
@@ -91,7 +94,7 @@ classified, reviewed and reproducible.
 | E5a | Single import package `tecton` | M0 | done (change 0001) |
 | E5b | Change 0003. Slice A: study assembly in `tecton.study` (done). Slice B: reproduction manifest in every run artefact. Slice C: study file (new ICD-003), command line `tecton run study.yaml`, units by DR-0003 | M0 | done for linear elasticity; other physics not yet in the study file |
 | E6 | Release `v0.2.0`: pinned dependencies, changelog, tag | M0 | done (change 0002) |
-| E8 | Gate review of the block | | after E5b |
+| E8 | Gate review of the block | | done, G3 passed 2026-12-08 with two criteria partly met |
 
 **Decisions needed.** None mathematical. Gate G2 of change 0003 (format of the study file).
 
@@ -112,7 +115,7 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 | Work item | Class | Decision record |
 | :--- | :--- | :--- |
 | Start each linear solve from the previous solution | | DR-0002, decided: not done (measured saving 1.5 to 2 %) |
-| Geometric multigrid preconditioner for elasticity and diffusion | M1 | candidate DR-C02 |
+| Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, proposed |
 | Graded policy when a solve misses its tolerance | M2 | candidate DR-C03 |
 | Looser tolerance early in the optimisation | M2 | candidate DR-C04 |
 | Memory and time estimate before a study starts | M0 | none |
@@ -164,7 +167,7 @@ it); stabilised advection; export to 3MF and STEP.
 | Stage | Content |
 | :--- | :--- |
 | 5a | Read-only viewer: load `*_history.json`, `*_summary.json` and `*.vti` written by a study (ICD-002) into the prototype. May run in parallel with any block. |
-| 5b | Edit a study file (ICD-003) and validate it in the interface. Needs E5b. |
+| 5b | Extend the study file to diffusion, flow and coupled studies and add the manifest to the example scripts (carried over from block 1); edit and validate a study file in the interface. |
 | 5c | Run and monitor: a local service that starts a study in a separate process and streams its history. |
 
 The prototype is one self-contained page. Its visual direction is approved: a CAE workbench, a

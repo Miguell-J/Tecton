@@ -5,9 +5,9 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 
 (`se/SEMP.md`, section 5.5): M0 changes no computed number, M1 changes the arithmetic, M2 changes
 the problem being solved.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-08
 
-Every change is class M0.
+Closes block 1, engineering infrastructure. Every change is class M0.
 
 ### Added
 

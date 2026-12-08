@@ -4,9 +4,9 @@ Stands for the Test Readiness and System Acceptance Reviews of NASA/SP-2016-6105
 
 | | |
 | :--- | :--- |
-| Status | open |
+| Status | passed |
 | Opened | 2026-12-08 |
-| Signed by | |
+| Signed by | Project owner, 2026-12-08 |
 
 ## Exit criteria of block 1 (from `../ROADMAP.md`)
 
@@ -20,12 +20,14 @@ Stands for the Test Readiness and System Acceptance Reviews of NASA/SP-2016-6105
 
 ## For the project owner
 
-- [ ] Block 1 closes with the two criteria partly met, and extending the study file to diffusion,
+- [x] Block 1 closes with the two criteria partly met, and extending the study file to diffusion,
       flow and coupled studies becomes a change of a later block; **or** the format is extended
       before the block closes.
-- [ ] The open requirement TEC-ARC-001 (no application names in the engine, not yet checked by a
+- [x] The open requirement TEC-ARC-001 (no application names in the engine, not yet checked by a
       tool) may stay open into block 2.
 
 ## Findings
 
-To be filled in during the review.
+The owner closed block 1 with the two criteria partly met. Extending the study file to diffusion,
+flow and coupled studies, and the manifest in the example scripts, move to block 5 (stage 5b),
+where the user interface needs them. TEC-ARC-001 stays open into block 2.

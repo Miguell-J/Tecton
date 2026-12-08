@@ -36,11 +36,12 @@ Pygments==2.21.0
 pyparsing==3.3.3
 pytest==9.2.0
 python-dateutil==4.0.0
-pyvista==0.49.3
 pyvista-validation==0.2.2
+pyvista==0.49.3
+PyYAML==6.0.4
 requests==2.34.2
-rich==15.0.0
 rich-rst==2.2.0
+rich==15.0.0
 ruff==0.17.6
 scipy==1.18.1
 scooby==0.12.1
