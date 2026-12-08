@@ -32,7 +32,7 @@ A subsector folder is created when its first record is written.
 
 | Record | Title | Sector | Class |
 | :--- | :--- | :--- | :--- |
-| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution. Measured on 2026-12-08: about 2 % of iterations saved; the recommendation is now to keep the cold start. | C3 | M1 |
+| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution. Measured on 2026-12-08 at two resolutions: 1.5 to 2 % of iterations saved; the recommendation is now to keep the cold start. | C3 | M1 |
 | [DR-0003](math/H-units/H1-reference-scales/DR-0003-units.tex) | Units and reference scales | H1 | M0 or M1, by alternative |
 
 ## Approved
