@@ -56,6 +56,9 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
+0. **Check that DR-0004 builds to PDF.** Its first build in CI hung in the LaTeX installation step and
+   was cancelled; a second run was started and not checked. Run the workflow `Decision records` and
+   fix the record if LaTeX reports an error.
 1. **Owner decision on DR-0004, section 6.** Whether to authorise the measurement prototype, and
    the two points on requirement TEC-ADJ-004 and on automatic fallback. Record it in section 7.
 2. **Measurement prototype** (M0, `tools/`, outside the engine), if authorised: multigrid cycles
