@@ -4,4 +4,4 @@ Subpacotes: ``geom`` (geometria implícita), ``physics`` (contrato físico, adju
 ``optim`` (Lagrangiano Aumentado e laço de treino) e ``utils`` (grade, elementos finitos, figuras).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

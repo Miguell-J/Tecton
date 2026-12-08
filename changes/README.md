@@ -28,3 +28,4 @@ as history.
 | Change | Title | Class | Status |
 | :--- | :--- | :--- | :--- |
 | [0001](0001-package-tecton/proposal.md) | Single import package `tecton` | M0 | accepted |
+| [0002](0002-release-v0.2.0/proposal.md) | Release v0.2.0 | M0 | in progress |

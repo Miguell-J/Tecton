@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tecton Studio, interface v2</title>
+<meta name="claude:search" content="Protótipo interativo de uma bancada de engenharia para otimização de forma multifísica. Mostra árvore do modelo, viewport 2D e 3D renderizado na GPU com plano de corte, cotas e condições de contorno, painel de propriedades, curvas de convergência e critérios de aceite. Dados simulados; aparência de software CAE.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@400;500;600&family=STIX+Two+Text:ital,wght@1,400&display=swap">
+<style>
+:root{
+  --granito:#DCE0E5; --painel:#F3F4F6; --papel:#FBFBFC; --tinta:#18202B; --aco:#55606E; --linha:#B9C1CB;
+  --tracagem:#1B45B4; --tracagem-fraca:#DDE5F7; --bom:#1A7446; --critico:#B92E27; --carga:#A8431B;
+  --ui:"Barlow Semi Condensed","Arial Narrow",sans-serif; --num:"Barlow","Segoe UI",sans-serif;
+  --mat:"STIX Two Text","Cambria Math","Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--granito);color:var(--tinta);font:400 14px/1.35 var(--ui)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--tracagem);outline-offset:1px}
+i.m{font-family:var(--mat);font-style:italic;font-size:1.08em;line-height:1}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+.app{display:grid;height:100vh;min-height:680px;
+  grid-template:"bar bar bar" 44px "tree stage det" minmax(0,1fr) "mon mon mon" 214px / 232px minmax(0,1fr) 296px}
+
+/* barra */
+.bar{grid-area:bar;display:flex;align-items:center;gap:16px;padding:0 12px 0 14px;background:var(--tinta);color:#EEF1F5}
+.marca{font:600 17px/1 var(--num);letter-spacing:.01em}
+.bar select{background:#232D3A;color:inherit;border:1px solid #3A4656;border-radius:2px;padding:5px 8px;min-width:250px}
+.bar .rev{color:#A9B4C2}
+.bar .aviso{color:#A9B4C2;margin-left:auto}
+.estado{display:flex;align-items:center;gap:7px;min-width:210px}
+.estado svg{flex:none}
+.cmd{background:#EEF1F5;color:var(--tinta);border:0;border-radius:2px;padding:6px 16px;font-weight:600;min-width:104px}
+.cmd:hover{background:#fff}
+
+/* árvore */
+.tree{grid-area:tree;background:var(--painel);border-right:1px solid var(--linha);overflow:auto;padding:10px 0}
+.tree h2,.det h2,.mon h2{font:600 14px/1.2 var(--ui);margin:0;color:var(--tinta)}
+.tree h2{padding:0 14px 8px}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree button{display:flex;width:100%;align-items:baseline;gap:8px;text-align:left;border:0;background:none;padding:5px 14px;border-left:3px solid transparent}
+.tree button:hover{background:#E6E9EE}
+.tree button[aria-current=true]{background:var(--tracagem-fraca);border-left-color:var(--tracagem);font-weight:500}
+.tree .q{margin-left:auto;color:var(--aco)}
+.tree .l1{padding-left:28px}.tree .l2{padding-left:44px}.tree .l3{padding-left:60px}
+
+/* palco */
+.stage{grid-area:stage;display:flex;flex-direction:column;min-width:0;min-height:0}
+.tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:7px 12px;background:var(--painel);border-bottom:1px solid var(--linha)}
+.seg{display:inline-flex;border:1px solid var(--linha);border-radius:2px;background:var(--papel)}
+.seg button{border:0;background:none;padding:4px 12px;border-right:1px solid var(--linha)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--tinta);color:#fff}
+.tools label{display:inline-flex;align-items:center;gap:5px;color:var(--aco)}
+.tools input[type=checkbox]{accent-color:var(--tracagem);margin:0}
+.tools input[type=range]{accent-color:var(--tracagem);width:130px}
+.view{position:relative;flex:1;min-height:0;overflow:hidden;background:#D3D9E0;touch-action:none;cursor:grab}
+.view.arrasta{cursor:grabbing}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+.legenda{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:none;padding:9px 10px 30px;min-width:112px;background:rgba(243,244,246,.94);border:1px solid var(--linha);border-radius:2px}
+.legenda .faixa{width:12px;height:150px;border:1px solid var(--aco)}
+.legenda .marcas{display:flex;flex-direction:column;justify-content:space-between;height:150px;font:400 13px/1 var(--num)}
+.legenda .tit{position:absolute;left:10px;bottom:7px;white-space:nowrap;color:var(--aco)}
+.erro{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:var(--papel)}
+.tempo{display:flex;align-items:center;gap:14px;padding:6px 12px;background:var(--painel);border-top:1px solid var(--linha)}
+.tempo input{flex:1;min-width:60px;accent-color:var(--tracagem)}
+.pe{display:flex;gap:22px;padding:4px 12px;background:var(--tinta);color:#D5DBE3;font:400 13px/1.4 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.pe b{font-weight:500;color:#fff}
+
+/* detalhes */
+.det{grid-area:det;background:var(--painel);border-left:1px solid var(--linha);overflow:auto;padding:12px 14px}
+.det h2{font-size:16px;margin-bottom:2px}
+.det p{margin:0 0 10px;color:var(--aco)}
+.det h3{font:600 14px/1.2 var(--ui);margin:14px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--linha)}
+.prop{display:grid;grid-template-columns:minmax(0,1fr) 104px 34px;align-items:center;gap:6px;padding:3px 0}
+.prop label,.prop .rot{color:var(--aco)}
+.prop input,.prop select{width:100%;border:1px solid var(--linha);border-radius:2px;background:var(--papel);padding:3px 6px;text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+.prop select{text-align:left;font-family:var(--ui);grid-column:2/4}
+.prop output{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums;padding:3px 0}
+.prop .larga{grid-column:2/4;text-align:right}
+.prop .u{color:var(--aco);font-size:13px}
+.nota{margin:10px 0 0;padding:8px 10px;border-left:3px solid var(--tracagem);background:var(--tracagem-fraca);color:var(--tinta)}
+.acao{margin-top:12px;background:var(--tinta);color:#fff;border:0;border-radius:2px;padding:7px 14px;font-weight:500}
+
+/* monitor */
+.mon{grid-area:mon;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,.95fr) minmax(0,1.2fr);background:var(--painel);border-top:1px solid var(--linha);min-height:0}
+.mon section{display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px 12px;border-right:1px solid var(--linha)}
+.mon section:last-child{border-right:0}
+.mon h2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.mon h2 span{font-weight:400;color:var(--aco)}
+.graficos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;flex:1;min-height:0}
+.graf{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+.graf .cab{display:flex;justify-content:space-between;gap:8px;color:var(--aco)}
+.graf .cab{white-space:nowrap}
+.graf .cab b{font:500 14px/1.3 var(--num);color:var(--tinta);font-variant-numeric:tabular-nums}
+.graf svg{flex:1;min-height:0;width:100%;display:block}
+.graf text{font:400 12px var(--num);fill:var(--aco)}
+.dica{position:fixed;z-index:5;display:none;padding:4px 8px;background:var(--tinta);color:#fff;border-radius:2px;font:400 13px/1.3 var(--num);pointer-events:none;white-space:nowrap}
+table{border-collapse:collapse;width:100%}
+.rol{overflow:auto;min-height:0;flex:1}
+th{font-weight:500;color:var(--aco);text-align:right;padding:2px 6px;position:sticky;top:0;background:var(--painel);border-bottom:1px solid var(--linha)}
+td{padding:2px 6px;text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums;border-bottom:1px solid #E1E5EA}
+th:first-child,td:first-child{text-align:left}
+tr.atual td{background:var(--tracagem-fraca)}
+.crit td{font-family:var(--ui);padding:4px 6px}
+.crit td:nth-child(3),.crit td:nth-child(4){font-family:var(--num);white-space:nowrap}
+.crit td:nth-child(1){white-space:nowrap}
+.sel{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.sel.ok{color:var(--bom)}.sel.nao{color:var(--critico)}
+
+@media (max-width:1080px){
+  .app{height:auto;grid-template:"bar" auto "tree" auto "stage" 560px "det" auto "mon" auto / minmax(0,1fr)}
+  .bar{flex-wrap:wrap;padding:8px 12px}.bar .aviso{margin-left:0}
+  .mon{grid-template-columns:minmax(0,1fr)}.mon section{border-right:0;border-bottom:1px solid var(--linha);min-height:200px}
+  .tree{border-right:0;border-bottom:1px solid var(--linha)}.det{border-left:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <span class="marca">Tecton</span>
+    <select id="estudo" aria-label="Estudo aberto">
+      <option value="cant">Viga em balanço 3D</option>
+      <option value="mbb">Viga MBB 2D, meia-viga por simetria</option>
+    </select>
+    <span class="rev n" id="rev"></span>
+    <span class="aviso">Protótipo de interface com dados simulados</span>
+    <span class="estado" id="estado"></span>
+    <button class="cmd" id="exec">Executar</button>
+  </header>
+
+  <nav class="tree" aria-label="Árvore do modelo"><h2>Modelo</h2><ul id="arvore"></ul></nav>
+
+  <main class="stage">
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Campo exibido" id="campos"></div>
+      <span id="opcoes" style="display:contents"></span>
+    </div>
+    <div class="view" id="view">
+      <canvas id="gl"></canvas><canvas id="ov"></canvas>
+      <div class="legenda" id="legenda"><div class="faixa" id="lgFaixa"></div><div class="marcas" id="lgMarcas"></div><div class="tit" id="lgTit"></div></div>
+      <div class="erro" id="erro"></div>
+    </div>
+    <div class="tempo">
+      <label for="k">Iteração externa</label>
+      <input type="range" id="k" min="0" max="40" value="40">
+      <span class="n" id="kTxt"></span>
+    </div>
+    <div class="pe" id="pe"></div>
+  </main>
+
+  <aside class="det" id="det" aria-live="polite"></aside>
+
+  <div class="mon">
+    <section>
+      <h2>Convergência <span id="monK"></span></h2>
+      <div class="graficos">
+        <div class="graf"><div class="cab"><span>Objetivo <i class="m">J</i> / <i class="m">J</i>₀</span><b id="vJ"></b></div><svg id="gJ" role="img" aria-label="Objetivo por iteração externa"></svg></div>
+        <div class="graf"><div class="cab"><span>Violação <i class="m">v</i>, log</span><b id="vV"></b></div><svg id="gV" role="img" aria-label="Violação das restrições por iteração externa"></svg></div>
+        <div class="graf"><div class="cab"><span>Fração de volume</span><b id="vF"></b></div><svg id="gF" role="img" aria-label="Fração de volume por iteração externa"></svg></div>
+      </div>
+    </section>
+    <section>
+      <h2>Critérios de aceite <span id="veredito"></span></h2>
+      <div class="rol"><table class="crit"><tbody id="crit"></tbody></table></div>
+    </section>
+    <section>
+      <h2>Registro por iteração <span>solver linear: gradiente conjugado</span></h2>
+      <div class="rol" id="rolReg"><table><thead><tr><th><i class="m">k</i></th><th><i class="m">J</i>/<i class="m">J</i>₀</th><th><i class="m">v</i></th><th>volume</th><th><i class="m">ε</i>/<i class="m">h</i></th><th><i class="m">p</i></th><th>iterações</th></tr></thead><tbody id="reg"></tbody></table></div>
+    </section>
+  </div>
+</div>
+<div class="dica" id="dica"></div>
+
+<script>
+(() => {
+"use strict";
+const K = 40, $ = (s) => document.querySelector(s);
+const fmt = (x, d = 2) => Number(x).toFixed(d).replace(".", ",");
+const sci = (x) => { const e = Math.floor(Math.log10(x)); return fmt(x / 10 ** e, 1) + " × 10" + String(e).replace("-", "⁻").replace(/\d/g, (c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]); };
+const M = (s) => `<i class="m">${s}</i>`;
+
+const ESTUDOS = {
+  cant: { dim: 3, rev: "revisão 7", tam: [2, 1, 0.8], grade: "40 × 20 × 16", cel: "12 800", gdl: "43 911", h: 0.05, vf: 0.30, comp0: 12, its0: 610, mem: "2,9", tempo: "41 min" },
+  mbb:  { dim: 2, rev: "revisão 14", tam: [3, 1], grade: "120 × 40", cel: "4 800", gdl: "9 922", h: 0.025, vf: 0.50, comp0: 12, its0: 380, mem: "1,2", tempo: "14 min" },
+};
+const serie = (e) => Array.from({ length: K + 1 }, (_, k) => ({
+  J: 0.38 + 0.62 * Math.exp(-0.35 * k) + 0.12 * Math.exp(-(((k - 9) / 4) ** 2)),
+  v: Math.max(1e-5, 0.35 * Math.exp(-0.22 * k) * (1 + 0.3 * Math.sin(k * 1.7))),
+  vol: e.vf + (0.88 - e.vf) * Math.exp(-0.2 * k),
+  comp: Math.max(1, Math.round(e.comp0 * Math.exp(-0.15 * k))),
+  its: Math.round(e.its0 + 420 * (1 - Math.exp(-k / 10)) + 40 * Math.sin(k)),
+  eps: Math.max(1, 3 * 0.85 ** k), p: Math.min(3, 1 + 0.25 * k),
+}));
+for (const e of Object.values(ESTUDOS)) e.S = serie(e);
+
+const st = { estudo: "cant", k: K, campo: "mat", no: "dom", clip: 2, timer: null,
+  op: { contorno: true, malha: false, celulas: false, cc: true, caixa: true, cotas: true },
+  cam: { yaw: 0.66, pitch: 0.36, dist: 4.6 }, v2: { cx: 1.5, cy: 0.5, zoom: 1 } };
+const E = () => ESTUDOS[st.estudo];
+const morph = () => { const t = st.k / K; return t * t * (3 - 2 * t); };
+
+/* ================= geometria ilustrativa ================= */
+const SEG = [[0, .04, 3, .04, .05], [0, .96, 2.15, .96, .055], [.03, 0, .03, 1, .04], [0, .96, .78, .04, .045], [.78, .04, 1.45, .96, .045], [1.45, .96, 2.1, .04, .045], [2.15, .96, 2.97, .04, .055]];
+function phi2(x, y, s) {
+  let f = 9;
+  for (const [ax, ay, bx, by, r] of SEG) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); f = Math.min(f, Math.hypot(x - ax - t * dx, y - ay - t * dy) - r); }
+  const g = Math.hypot(((x % .5) + .5) % .5 - .25, ((y % .5) + .5) % .5 - .25);
+  return (1 - s) * Math.max(-.2, .175 - g) + s * f;
+}
+function capsulas() {
+  const L = [], sep = (x) => .28 * (1 - x / 1.95), no = (x, y, s) => [x, y, .4 + s * sep(x)], P = [1.95, .5, .4];
+  for (const s of [-1, 1]) {
+    const T0 = no(0, .9, s), T1 = no(.7, .84, s), T2 = no(1.35, .7, s), B0 = no(0, .1, s), B1 = no(.7, .16, s), B2 = no(1.35, .3, s);
+    L.push([T0, T1, .055], [T1, T2, .05], [T2, P, .045], [B0, B1, .055], [B1, B2, .05], [B2, P, .045], [T0, B1, .04], [T1, B1, .034], [T1, B2, .04], [T2, B2, .032]);
+  }
+  for (const [x, y] of [[.7, .84], [.7, .16], [1.35, .7], [1.35, .3]]) L.push([no(x, y, -1), no(x, y, 1), .032]);
+  return L;
+}
+
+/* ================= WebGL ================= */
+const VS = `#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const COMUM = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes;
+vec3 fundo(){return mix(vec3(.80,.83,.865),vec3(.935,.945,.958),gl_FragCoord.y/uRes.y);}
+vec3 rampa(float t){t=clamp(t,0.,1.);vec3 a=vec3(.957,.902,.847),b=vec3(.890,.604,.306),c=vec3(.706,.286,.118),d=vec3(.357,.102,.063);
+  return t<.4?mix(a,b,t/.4):t<.75?mix(b,c,(t-.4)/.35):mix(c,d,(t-.75)/.25);}
+vec3 diverge(float t){t=clamp(t,-1.,1.);vec3 m=vec3(.902,.910,.922);return t<0.?mix(m,vec3(.169,.373,.780),-t):mix(m,vec3(.761,.329,.176),t);}
+`;
+const FS2 = COMUM + `
+uniform vec2 uCentro;uniform float uEscala,uS,uEps,uH;uniform int uCampo;uniform vec3 uOp;
+const int NS=7;
+const vec4 SEG[NS]=vec4[NS](vec4(0.,.04,3.,.04),vec4(0.,.96,2.15,.96),vec4(.03,0.,.03,1.),vec4(0.,.96,.78,.04),vec4(.78,.04,1.45,.96),vec4(1.45,.96,2.1,.04),vec4(2.15,.96,2.97,.04));
+const float RAD[NS]=float[NS](.05,.055,.04,.045,.045,.045,.055);
+float phi(vec2 p){float f=9.;
+  for(int i=0;i<NS;i++){vec2 a=SEG[i].xy,d=SEG[i].zw-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);f=min(f,length(p-a-t*d)-RAD[i]);}
+  float g=length(mod(p,.5)-.25);return mix(max(-.2,.175-g),f,uS);}
+void main(){
+  vec2 p=uCentro+(gl_FragCoord.xy-.5*uRes)/uEscala;float px=1./uEscala;
+  vec2 dd=abs(p-vec2(1.5,.5))-vec2(1.5,.5);float caixa=max(dd.x,dd.y);
+  vec3 col=fundo();
+  if(caixa<px){
+    vec2 q=uOp.z>.5?(floor(p/uH)+.5)*uH:p;
+    float f=phi(q),rho=1./(1.+exp(f/uEps)),fs=phi(p);vec3 c;
+    if(uCampo==0)c=mix(vec3(.965,.969,.976),vec3(.165,.196,.239),rho);
+    else if(uCampo==1){float s=.22+.5*abs(sin(3.1*q.x)*cos(2.3*q.y))+.6*exp(-8.*length(q-vec2(0.,1.)))+.5*exp(-8.*length(q-vec2(3.,0.)));
+      c=mix(vec3(.965,.969,.976),rampa(s),uOp.z>.5?step(.5,rho):smoothstep(px,-px,fs));}
+    else{c=diverge(f/.25);float w=fwidth(f)/.05;float iso=abs(fract(f/.05-.5)-.5)/max(w,1e-5);c=mix(c,c*.72,(1.-smoothstep(0.,1.2,iso))*.55);}
+    if(uOp.x>.5){float w=max(fwidth(fs),1e-6);float l=1.-smoothstep(.6,1.7,abs(fs)/w);c=mix(c,vec3(.106,.271,.706),l);}
+    if(uOp.y>.5){vec2 g=abs(fract(p/uH-.5)-.5)*uH/px;float l=(1.-smoothstep(0.,1.,min(g.x,g.y)))*smoothstep(5.,11.,uH/px);c=mix(c,vec3(.33,.38,.43),l*.35);}
+    float borda=1.-smoothstep(0.,1.4,abs(caixa)/px);
+    col=mix(col,c,smoothstep(px,0.,caixa));col=mix(col,vec3(.094,.125,.169),borda*.9);
+  }
+  o=vec4(col,1.);
+}`;
+const FS3 = COMUM + `
+uniform vec3 uCam;uniform mat3 uBase;uniform float uFoco,uS,uClip;uniform int uCampo;
+uniform vec3 uA[24];uniform vec3 uB[24];uniform float uR[24];
+const vec3 CEN=vec3(1.,.5,.4),MEI=vec3(1.,.5,.4),LUZ=vec3(-.350,.750,.560);
+float sdCaixa(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float forma(vec3 p){
+  float f=sdCaixa(p-vec3(.03,.5,.4),vec3(.03,.5,.4));
+  for(int i=0;i<24;i++){vec3 a=uA[i],d=uB[i]-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);f=smin(f,length(p-a-t*d)-uR[i],.06);}
+  float cx=sdCaixa(p-CEN,MEI);
+  if(uS<.999){vec3 q=mod(p,vec3(.5,.5,.4))-vec3(.25,.25,.2);f=mix(max(cx,.17-length(q)),f,uS);}
+  return max(f,cx);}
+float mapa(vec3 p){return max(forma(p),p.x-uClip);}
+vec3 normal(vec3 p){const vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*mapa(p+e.xyy)+e.yyx*mapa(p+e.yyx)+e.yxy*mapa(p+e.yxy)+e.xxx*mapa(p+e.xxx));}
+float sombra(vec3 ro){float r=1.,t=.02;for(int i=0;i<26;i++){float h=mapa(ro+LUZ*t);r=min(r,11.*h/t);t+=clamp(h,.02,.13);if(h<.001||t>2.6)break;}return clamp(r,0.,1.);}
+float oclusao(vec3 p,vec3 n){float a=0.,s=1.;for(int i=0;i<5;i++){float h=.012+.035*float(i);a+=(h-mapa(p+n*h))*s;s*=.82;}return clamp(1.-2.4*a,0.,1.);}
+float tensao(vec3 p){return clamp(.16+.8*exp(-2.2*p.x)*smoothstep(0.,.42,abs(p.y-.5))+.55*exp(-7.*distance(p,vec3(1.95,.5,.4))),0.,1.);}
+vec2 caixaRaio(vec3 ro,vec3 rd){vec3 m=1./rd,n=m*(ro-CEN),k=abs(m)*(MEI+.012);vec3 a=-n-k,b=-n+k;return vec2(max(max(a.x,a.y),a.z),min(min(b.x,b.y),b.z));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+  vec3 ro=uCam,rd=normalize(uBase*vec3(uv,uFoco));
+  vec3 col=fundo();
+  float tc=-1.;vec2 bx=caixaRaio(ro,rd);
+  if(bx.x<bx.y&&bx.y>0.){float t=max(bx.x,0.),passo=uS<.999?.7:.9;
+    for(int i=0;i<110;i++){float d=mapa(ro+rd*t);if(d<.0006*t+.0002){tc=t;break;}t+=d*passo;if(t>bx.y)break;}}
+  float ts=rd.y<-1e-4?-ro.y/rd.y:-1.;
+  if(ts>0.&&(tc<0.||ts<tc)){
+    vec3 g=ro+rd*ts;float dist=length(g.xz-vec2(1.,.4));
+    vec3 chao=vec3(.865,.88,.9);
+    vec2 gl=abs(fract(g.xz/.25-.5)-.5)/fwidth(g.xz/.25);float ln=1.-min(min(gl.x,gl.y),1.);chao*=1.-.07*ln;
+    float sb=sombra(g+vec3(0.,.002,0.)),ct=clamp(mapa(g)/.22,0.,1.);
+    chao*=mix(.62,1.,sb)*mix(.8,1.,ct);
+    col=mix(chao,col,smoothstep(1.6,5.5,dist));
+  }
+  if(tc>0.){
+    vec3 p=ro+rd*tc,n=normal(p);
+    vec3 alb=uCampo==1?pow(rampa(tensao(p)),vec3(2.2)):vec3(.47,.495,.53);
+    vec3 c;
+    if(uClip<1.999&&abs(p.x-uClip)<.004&&n.x>.8){
+      float h=abs(fract((p.y+p.z)/.028)-.5);float l=smoothstep(.40,.47,h);
+      c=mix(alb*1.25+.08,vec3(.03,.05,.08),l*.8);
+    }else{
+      float dif=max(dot(n,LUZ),0.),sb=sombra(p+n*.004),ao=oclusao(p,n);
+      float pre=max(dot(n,normalize(vec3(.65,.25,-.5))),0.),ceu=.5+.5*n.y;
+      float esp=pow(max(dot(n,normalize(LUZ-rd)),0.),56.)*sb;
+      float fr=pow(1.-max(dot(n,-rd),0.),4.);
+      c=alb*(dif*sb*vec3(1.6,1.54,1.44)+pre*.3*vec3(.8,.88,1.)+ceu*ao*.62)+esp*(uCampo==1?.18:.5)+fr*ao*.12;
+    }
+    c=1.-exp(-c*1.18);col=pow(c,vec3(1./2.2));
+  }
+  o=vec4(col,1.);
+}`;
+
+const view = $("#view"), glc = $("#gl"), ov = $("#ov"), ctx = ov.getContext("2d");
+const gl = glc.getContext("webgl2", { antialias: false, alpha: false });
+let P2 = null, P3 = null, falha = "";
+function programa(fs) {
+  const mk = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nome = gl.getActiveUniform(p, i).name.replace("[0]", ""); u[nome] = gl.getUniformLocation(p, nome); }
+  return { p, u };
+}
+if (!gl) falha = "Este navegador não oferece WebGL 2, necessário para desenhar o viewport.";
+else try {
+  P2 = programa(FS2); P3 = programa(FS3);
+  gl.bindVertexArray(gl.createVertexArray());
+  const C = capsulas(); gl.useProgram(P3.p);
+  gl.uniform3fv(P3.u.uA, new Float32Array(C.flatMap((c) => c[0]))); gl.uniform3fv(P3.u.uB, new Float32Array(C.flatMap((c) => c[1]))); gl.uniform1fv(P3.u.uR, new Float32Array(C.map((c) => c[2])));
+} catch (err) { falha = "O viewport não pôde ser iniciado: " + err.message; console.error("TECTON-GL", err.message); }
+if (falha) { const e = $("#erro"); e.style.display = "grid"; e.textContent = falha; }
+
+let W = 1, H = 1, pend = 0, fino = 0;
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+function camera() {
+  const { yaw, pitch, dist } = st.cam, alvo = [1, .43, .4];
+  const pos = [alvo[0] + dist * Math.cos(pitch) * Math.sin(yaw), alvo[1] + dist * Math.sin(pitch), alvo[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
+  const nz = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const f = nz(alvo.map((a, i) => a - pos[i])), r = nz([-f[2], 0, f[0]]);
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  return { pos, r, u, f, foco: 1 / Math.tan(0.5 * 34 * Math.PI / 180) };
+}
+const esc2 = () => Math.min(W / 3.9, H / 1.75) * st.v2.zoom;
+function desenha(baixa) {
+  if (falha) return;
+  const e = E(), tresD = e.dim === 3;
+  let s = dpr(); if (tresD) s = Math.min(s, Math.sqrt(1.5e6 / (W * H))); if (baixa) s *= tresD ? 0.45 : 1;
+  const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  gl.viewport(0, 0, w, h);
+  if (tresD) {
+    const c = camera(), u = P3.u; gl.useProgram(P3.p);
+    gl.uniform2f(u.uRes, w, h); gl.uniform3fv(u.uCam, c.pos); gl.uniformMatrix3fv(u.uBase, false, [...c.r, ...c.u, ...c.f]);
+    gl.uniform1f(u.uFoco, c.foco); gl.uniform1f(u.uS, morph()); gl.uniform1f(u.uClip, st.clip); gl.uniform1i(u.uCampo, st.campo === "vm" ? 1 : 0);
+  } else {
+    const u = P2.u; gl.useProgram(P2.p);
+    gl.uniform2f(u.uRes, w, h); gl.uniform2f(u.uCentro, st.v2.cx, st.v2.cy); gl.uniform1f(u.uEscala, esc2() * s);
+    gl.uniform1f(u.uS, morph()); gl.uniform1f(u.uEps, e.h * e.S[st.k].eps); gl.uniform1f(u.uH, e.h);
+    gl.uniform1i(u.uCampo, { rho: 0, vm: 1, phi: 2 }[st.campo] ?? 0); gl.uniform3f(u.uOp, +st.op.contorno, +st.op.malha, +st.op.celulas);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  anotacoes();
+}
+function pede(baixa) {
+  if (!pend) pend = requestAnimationFrame(() => { pend = 0; desenha(baixa); });
+  clearTimeout(fino); if (baixa) fino = setTimeout(() => desenha(false), 140);
+}
+
+/* ================= anotações de desenho técnico ================= */
+const TINTA = "#18202B", AZUL = "#1B45B4", CARGA = "#A8431B";
+function seta(x0, y0, x1, y1, cor, cab = 7) {
+  const a = Math.atan2(y1 - y0, x1 - x0); ctx.strokeStyle = ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - cab * Math.cos(a - .32), y1 - cab * Math.sin(a - .32)); ctx.lineTo(x1 - cab * Math.cos(a + .32), y1 - cab * Math.sin(a + .32)); ctx.closePath(); ctx.fill();
+}
+function rotulo(t, x, y, cor = TINTA, fundo = true) {
+  ctx.font = '500 13px "Barlow", sans-serif'; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (fundo) { const w = ctx.measureText(t).width + 8; ctx.fillStyle = "rgba(240,242,245,.92)"; ctx.fillRect(x - w / 2, y - 9, w, 18); }
+  ctx.fillStyle = cor; ctx.fillText(t, x, y);
+}
+function cota(ax, ay, bx, by, texto, nx, ny, afast = 30) {
+  const ox = nx * afast, oy = ny * afast; ctx.strokeStyle = TINTA; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ax + nx * 5, ay + ny * 5); ctx.lineTo(ax + ox + nx * 6, ay + oy + ny * 6); ctx.moveTo(bx + nx * 5, by + ny * 5); ctx.lineTo(bx + ox + nx * 6, by + oy + ny * 6); ctx.stroke();
+  seta((ax + bx) / 2 + ox, (ay + by) / 2 + oy, ax + ox, ay + oy, TINTA); seta((ax + bx) / 2 + ox, (ay + by) / 2 + oy, bx + ox, by + oy, TINTA);
+  rotulo(texto, (ax + bx) / 2 + ox, (ay + by) / 2 + oy);
+}
+function anotacoes() {
+  const d = dpr(); if (ov.width !== Math.round(W * d) || ov.height !== Math.round(H * d)) { ov.width = Math.round(W * d); ov.height = Math.round(H * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineWidth = 1; ctx.lineJoin = "round";
+  if (E().dim === 2) {
+    const sc = esc2(), T = (x, y) => [W / 2 + (x - st.v2.cx) * sc, H / 2 - (y - st.v2.cy) * sc];
+    const [x0, y0] = T(0, 0), [x1, y1] = T(3, 1);
+    if (st.op.cotas) { cota(x0, y0, x1, y0, "3,0 m", 0, 1, 42); cota(x1, y0, x1, y1, "1,0 m", 1, 0, 34); }
+    if (st.op.cc) {
+      ctx.strokeStyle = AZUL; ctx.fillStyle = "#F0F2F5";
+      for (const y of [.1, .3, .5, .7, .9]) { const [x, yy] = T(0, y); ctx.beginPath(); ctx.arc(x - 6, yy, 4.5, 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x0 - 12, y0 + 4); ctx.lineTo(x0 - 12, y1 - 4); ctx.stroke();
+      rotulo("simetria, uₓ = 0", x0 - 12 - 58, (y0 + y1) / 2, AZUL);
+      ctx.strokeStyle = AZUL; ctx.fillStyle = "#F0F2F5"; ctx.beginPath(); ctx.moveTo(x1, y0); ctx.lineTo(x1 - 9, y0 + 14); ctx.lineTo(x1 + 9, y0 + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const dx of [-5, 5]) { ctx.beginPath(); ctx.arc(x1 + dx, y0 + 18.5, 3.5, 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x1 - 14, y0 + 23); ctx.lineTo(x1 + 14, y0 + 23); ctx.stroke();
+      ctx.lineWidth = 1.6; seta(x0 + 1, y1 - 46, x0 + 1, y1 - 3, CARGA, 9); ctx.lineWidth = 1;
+      rotulo("F = 1,0 kN", x0 + 46, y1 - 34, CARGA);
+    }
+    const passos = [0.05, 0.1, 0.25, 0.5, 1]; let L = passos[0]; for (const p of passos) if (p * sc <= 150) L = p;
+    ctx.strokeStyle = TINTA; ctx.beginPath(); ctx.moveTo(16, H - 20); ctx.lineTo(16, H - 14); ctx.lineTo(16 + L * sc, H - 14); ctx.lineTo(16 + L * sc, H - 20); ctx.stroke();
+    rotulo(fmt(L, L < .1 ? 2 : L < 1 ? 2 : 1) + " m", 16 + L * sc / 2, H - 27, TINTA, false);
+  } else {
+    const c = camera(), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const T = (p) => { const v = p.map((x, i) => x - c.pos[i]), z = dot(v, c.f); return [W / 2 + dot(v, c.r) / z * c.foco * H, H / 2 - dot(v, c.u) / z * c.foco * H]; };
+    const [lx, ly, lz] = E().tam;
+    if (st.op.caixa) {
+      const V = [[0, 0, 0], [lx, 0, 0], [lx, 0, lz], [0, 0, lz], [0, ly, 0], [lx, ly, 0], [lx, ly, lz], [0, ly, lz]].map(T);
+      ctx.strokeStyle = "rgba(24,32,43,.38)"; ctx.setLineDash([5, 4]); ctx.beginPath();
+      for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { ctx.moveTo(...V[a]); ctx.lineTo(...V[b]); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (st.op.cotas) {
+      const frente = Math.cos(st.cam.yaw) >= 0 ? lz : 0, lado = Math.sin(st.cam.yaw) >= 0 ? lx : 0;
+      const a = T([0, 0, frente]), b = T([lx, 0, frente]); rotulo("2,0 m", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 16);
+      const e = T([lado, 0, 0]), f = T([lado, 0, lz]); rotulo("0,8 m", (e[0] + f[0]) / 2 + (lado ? 22 : -22), (e[1] + f[1]) / 2 + 12);
+      const g = T([lado, 0, frente]), h = T([lado, ly, frente]); rotulo("1,0 m", (g[0] + h[0]) / 2 + (lado ? 26 : -26), (g[1] + h[1]) / 2);
+    }
+    if (st.op.cc) {
+      const p0 = T([1.95, .92, .4]), p1 = T([1.95, .57, .4]); ctx.lineWidth = 1.6; seta(p0[0], p0[1], p1[0], p1[1], CARGA, 9); ctx.lineWidth = 1;
+      rotulo("F = 1,0 kN", p0[0] + 44, p0[1] + 4, CARGA);
+      const w = T([0, 1.07, .4]); rotulo("engaste, u = 0", w[0], w[1], AZUL);
+    }
+    const o = [46, H - 46], eixos = [["x", [1, 0, 0], "#B92E27"], ["y", [0, 1, 0], "#1A7446"], ["z", [0, 0, 1], "#1B45B4"]];
+    for (const [n, v, cor] of eixos.sort((p, q) => dot(q[1], c.f) - dot(p[1], c.f))) {
+      const x = o[0] + dot(v, c.r) * 30, y = o[1] - dot(v, c.u) * 30; ctx.lineWidth = 1.8; seta(o[0], o[1], x, y, cor, 7); ctx.lineWidth = 1;
+      ctx.font = 'italic 15px "STIX Two Text", serif'; ctx.fillStyle = cor; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(n, o[0] + dot(v, c.r) * 42, o[1] - dot(v, c.u) * 42);
+    }
+  }
+}
+
+/* ================= interação do viewport ================= */
+let arr = null;
+view.addEventListener("pointerdown", (e) => { arr = { x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); view.classList.add("arrasta"); });
+view.addEventListener("pointerup", () => { arr = null; view.classList.remove("arrasta"); });
+view.addEventListener("pointermove", (e) => {
+  const b = view.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+  if (arr) {
+    const dx = e.clientX - arr.x, dy = e.clientY - arr.y; arr = { x: e.clientX, y: e.clientY };
+    if (E().dim === 3) { st.cam.yaw -= dx * .008; st.cam.pitch = Math.max(.06, Math.min(1.45, st.cam.pitch + dy * .006)); }
+    else { st.v2.cx -= dx / esc2(); st.v2.cy += dy / esc2(); }
+    pede(true);
+  }
+  rodape(mx, my);
+});
+view.addEventListener("wheel", (e) => {
+  e.preventDefault(); const k = Math.exp(-e.deltaY * .0012);
+  if (E().dim === 3) st.cam.dist = Math.max(1.6, Math.min(8, st.cam.dist / k));
+  else { const b = view.getBoundingClientRect(), sc = esc2(), wx = st.v2.cx + (e.clientX - b.left - W / 2) / sc, wy = st.v2.cy - (e.clientY - b.top - H / 2) / sc;
+    st.v2.zoom = Math.max(.5, Math.min(40, st.v2.zoom * k)); const s2 = esc2(); st.v2.cx = wx - (e.clientX - b.left - W / 2) / s2; st.v2.cy = wy + (e.clientY - b.top - H / 2) / s2; }
+  pede(true);
+}, { passive: false });
+view.addEventListener("dblclick", () => { st.v2 = { cx: 1.5, cy: .5, zoom: 1 }; st.cam = { yaw: 0.66, pitch: 0.36, dist: 4.6 }; pede(false); });
+function rodape(mx, my) {
+  const e = E(); let h;
+  if (e.dim === 3) h = `<span>azimute <b>${fmt(((-st.cam.yaw * 180 / Math.PI) % 360 + 360) % 360, 0)}°</b></span><span>elevação <b>${fmt(st.cam.pitch * 180 / Math.PI, 0)}°</b></span><span>distância <b>${fmt(st.cam.dist, 1)} m</b></span><span>arraste para orbitar, role para aproximar</span>`;
+  else if (mx == null) h = `<span>passe o cursor sobre o domínio para ler o campo</span>`;
+  else { const sc = esc2(), x = st.v2.cx + (mx - W / 2) / sc, y = st.v2.cy - (my - H / 2) / sc, dentro = x >= 0 && x <= 3 && y >= 0 && y <= 1;
+    h = `<span>${M("x")} <b>${fmt(x, 3)} m</b></span><span>${M("y")} <b>${fmt(y, 3)} m</b></span>`;
+    if (dentro) { const f = phi2(x, y, morph()), rho = 1 / (1 + Math.exp(f / (e.h * e.S[st.k].eps)));
+      h += `<span>${M("ρ")} <b>${fmt(rho, 3)}</b></span><span>${M("φ")} <b>${fmt(f * 1000, 1)} mm</b></span><span>célula <b>${Math.min(119, Math.floor(x / e.h))}, ${Math.min(39, Math.floor(y / e.h))}</b></span>`; }
+    h += `<span>ampliação <b>${fmt(st.v2.zoom, 1)}×</b></span>`; }
+  $("#pe").innerHTML = h;
+}
+
+/* ================= árvore e propriedades ================= */
+const NOS = [["dom", "Domínio", 1], ["fis", "Elasticidade linear", 1], ["mat", "Material", 2], ["apo", "Apoios", 2, "2"], ["car", "Cargas", 2, "1"], ["obj", "Objetivo", 1], ["res", "Restrições", 1, "2"], ["oti", "Otimização", 1], ["sai", "Resultados", 1], ["exp", "Exportação", 1]];
+const P = (rot, val, un = "", tipo = "in") => `<div class="prop"><span class="rot">${rot}</span>${tipo === "in" ? `<input value="${val}" aria-label="${rot.replace(/<[^>]+>/g, "")}">` : tipo === "sel" ? `<select aria-label="${rot.replace(/<[^>]+>/g, "")}">${val.map((v) => `<option>${v}</option>`).join("")}</select>` : `<output class="${un ? "" : "larga"}">${val}</output>`}${tipo !== "sel" && un ? `<span class="u">${un}</span>` : tipo === "in" ? "<span></span>" : ""}</div>`;
+const PAINEIS = {
+  dom: (e) => `<h2>Domínio</h2><p>Região onde o material pode existir.</p>
+    <h3>Geometria</h3>${P("Comprimento " + M("x"), fmt(e.tam[0], 3), "m")}${P("Altura " + M("y"), fmt(e.tam[1], 3), "m")}${e.dim === 3 ? P("Profundidade " + M("z"), fmt(e.tam[2], 3), "m") : ""}
+    <h3>Discretização</h3>${P("Células", e.grade, "", "out")}${P("Tamanho de célula " + M("h"), fmt(e.h * 1000, 1), "mm")}${P("Graus de liberdade", e.gdl, "", "out")}
+    <h3>Previsão antes de executar</h3>${P("Memória de pico", e.mem, "GB", "out")}${P("Duração", e.tempo, "", "out")}
+    <p class="nota">A previsão vem da compilação do solver. O estudo não começa se ela exceder a memória disponível.</p>`,
+  fis: () => `<h2>Elasticidade linear</h2><p>Elementos Q1, operador sem matriz montada.</p>
+    <h3>Formulação</h3>${P("Estado", ["Tensão plana", "Deformação plana", "Tridimensional"], "", "sel")}${P("Precisão das equações", "64 bits", "", "out")}${P("Precisão da rede", "32 bits", "", "out")}
+    <h3>Acoplamentos</h3>${P("Temperatura", "desligado", "", "out")}${P("Força de corpo", "desligado", "", "out")}`,
+  mat: () => `<h2>Material</h2><p>Propriedades do sólido e interpolação com ${M("ρ")}.</p>
+    <h3>Sólido</h3>${P("Liga", ["Alumínio 6061-T6", "Aço S355", "Poliamida 12", "Definido pelo usuário"], "", "sel")}${P("Módulo de Young " + M("E"), "68,9", "GPa")}${P("Coeficiente de Poisson " + M("ν"), "0,33")}
+    <h3>Interpolação</h3>${P("Lei", ["SIMP", "RAMP"], "", "sel")}${P("Expoente " + M("p"), "1,00 a 3,00")}${P(M("E") + "<sub>mín</sub> / " + M("E"), "1 × 10⁻⁴")}`,
+  apo: (e) => `<h2>Apoios</h2><p>Deslocamentos prescritos.</p>${e.dim === 3 ? `<h3>Engaste</h3>${P("Face", M("x") + " = 0", "", "out")}${P("Componentes", "todas nulas", "", "out")}<h3>Região fixa</h3>${P("Placa de fixação", "sempre sólida", "", "out")}${P("Espessura", "60,0", "mm")}`
+    : `<h3>Simetria</h3>${P("Aresta", M("x") + " = 0", "", "out")}${P("Componente", M("u") + "<sub>x</sub> = 0", "", "out")}<h3>Rolete</h3>${P("Ponto", "(3,0; 0,0) m", "", "out")}${P("Componente", M("u") + "<sub>y</sub> = 0", "", "out")}`}`,
+  car: (e) => `<h2>Cargas</h2><p>Forças aplicadas.</p><h3>Força concentrada</h3>${P("Ponto", e.dim === 3 ? "(1,95; 0,50; 0,40) m" : "(0,0; 1,0) m", "", "out")}${P("Componente " + M("y"), "−1,00", "kN")}`,
+  obj: () => `<h2>Objetivo</h2><p>Grandeza que a otimização reduz.</p>${P("Minimizar", ["Complacência", "Tensão máxima agregada", "Potência dissipada"], "", "sel")}${P("Normalização", M("J") + "₀ do projeto inicial", "", "out")}
+    <h3>Regularização geométrica</h3>${P("Perímetro", "1 × 10⁻³")}${P("Eikonal", "0,10")}${P("Curvatura", "0")}`,
+  res: (e) => `<h2>Restrições</h2><p>Limites que o projeto final deve respeitar.</p>
+    <h3>Volume</h3>${P("Fração máxima", fmt(e.vf, 2))}${P("Tolerância de aceite", "1,0", "%")}
+    <h3>Conectividade</h3>${P("Método", ["Persistência H₀", "Autovalor de Fiedler"], "", "sel")}${P("Componentes admitidas", "1")}
+    <h3>Tensão</h3>${P("Limite de von Mises", "desligado", "", "out")}`,
+  oti: () => `<h2>Otimização</h2><p>Laços, continuação e solver linear.</p>
+    <h3>Laços</h3>${P("Iterações externas", "40")}${P("Passos internos", "50")}${P("Taxa de aprendizado", "2 × 10⁻³")}
+    <h3>Continuação</h3>${P("Largura " + M("ε"), "3" + M("h") + " a 1" + M("h"), "", "out")}${P("Fator por iteração", "0,85")}
+    <h3>Solver linear</h3>${P("Método", ["Gradiente conjugado", "MINRES", "GMRES"], "", "sel")}${P("Pré-condicionador", ["Jacobi", "Multigrid geométrico"], "", "sel")}${P("Tolerância relativa", "1 × 10⁻¹⁰")}${P("Ponto de partida", "zero", "", "out")}
+    <p class="nota">Partir da solução anterior é a decisão DR-0002, ainda em análise. Até lá o solver parte do zero.</p>`,
+  sai: (e) => { const s = e.S[st.k]; return `<h2>Resultados</h2><p>Valores na iteração ${st.k} de ${K}.</p>
+    ${P("Complacência " + M("J") + " / " + M("J") + "₀", fmt(s.J, 3), "", "out")}${P("Fração de volume", fmt(s.vol, 3), "", "out")}${P("Componentes sólidas", s.comp, "", "out")}${P("Violação máxima", sci(s.v), "", "out")}${P("Iterações do solver", s.its, "", "out")}
+    <h3>Verificação</h3>${P("Gradiente contra diferenças finitas", "8 × 10⁻⁶", "", "out")}${P("Resíduo final", "4,2 × 10⁻¹³", "", "out")}`; },
+  exp: () => `<h2>Exportação</h2><p>Geometria e registro para reprodução.</p>
+    <h3>Geometria</h3>${P("Formato", ["STL binário", "OBJ", "VTK com campos"], "", "sel")}${P("Amostragem da superfície", "4 × a grade", "", "out")}${P("Malha fechada", "sim", "", "out")}${P("Faces degeneradas", "0", "", "out")}
+    <h3>Registro</h3>${P("Versão do código", "v0.1.0", "", "out")}${P("Semente", "0", "", "out")}
+    <button class="acao">Exportar geometria</button>`,
+};
+function arvore() {
+  $("#arvore").innerHTML = `<li><button class="l0" data-no="dom" aria-current="false" style="font-weight:600">${$("#estudo").selectedOptions[0].textContent}</button></li>` +
+    NOS.map(([id, t, n, q]) => `<li><button class="l${n}" data-no="${id}" aria-current="${st.no === id}">${t}${q ? `<span class="q n">${q}</span>` : ""}</button></li>`).join("");
+  $("#det").innerHTML = PAINEIS[st.no](E());
+}
+$("#arvore").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { st.no = b.dataset.no; arvore(); } });
+
+/* ================= barra de ferramentas e legenda ================= */
+function ferramentas() {
+  const e = E(), campos = e.dim === 3 ? [["mat", "Material"], ["vm", "Tensão de von Mises"]] : [["rho", `Densidade ${M("ρ")}`], ["vm", "Tensão de von Mises"], ["phi", `Distância ${M("φ")}`]];
+  if (!campos.some((c) => c[0] === st.campo)) st.campo = campos[0][0];
+  $("#campos").innerHTML = campos.map(([id, t]) => `<button data-c="${id}" aria-pressed="${st.campo === id}">${t}</button>`).join("");
+  const cx = (id, t) => `<label><input type="checkbox" data-op="${id}" ${st.op[id] ? "checked" : ""}>${t}</label>`;
+  $("#opcoes").innerHTML = e.dim === 3
+    ? `${cx("caixa", "Caixa do domínio")}${cx("cotas", "Cotas")}${cx("cc", "Cargas e apoios")}<label>Plano de corte em ${M("x")}<input type="range" id="clip" min="0.08" max="2" step="0.01" value="${st.clip}"><span class="n" id="clipTxt"></span></label>`
+    : `${cx("contorno", `Contorno ${M("φ")} = 0`)}${cx("malha", "Malha")}${cx("celulas", "Valores por célula")}${cx("cotas", "Cotas")}${cx("cc", "Cargas e apoios")}`;
+  clipTxt(); legenda();
+}
+const clipTxt = () => { const t = $("#clipTxt"); if (t) t.textContent = st.clip >= 1.995 ? "sem corte" : fmt(st.clip, 2) + " m"; };
+function legenda() {
+  const L = { rho: ["linear-gradient(#2A323D,#F6F7F9)", ["1,0", "0,5", "0,0"], "densidade"], vm: ["linear-gradient(#5B1A10,#B4491E,#E39A4E,#F4E6D8)", ["180", "90", "0"], "von Mises, MPa"],
+    phi: ["linear-gradient(#C2542D,#E6E8EB,#2B5FC7)", ["+250", "0", "−250"], "distância, mm"] }[st.campo];
+  $("#legenda").style.display = L ? "flex" : "none";
+  if (L) { $("#lgFaixa").style.background = L[0]; $("#lgMarcas").innerHTML = L[1].map((t) => `<span>${t}</span>`).join(""); $("#lgTit").textContent = L[2]; }
+}
+$("#campos").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { st.campo = b.dataset.c; ferramentas(); pede(false); } });
+$("#opcoes").addEventListener("input", (e) => {
+  if (e.target.id === "clip") { st.clip = +e.target.value; clipTxt(); pede(true); }
+  else if (e.target.dataset.op) { st.op[e.target.dataset.op] = e.target.checked; pede(false); }
+});
+
+/* ================= gráficos ================= */
+const dica = $("#dica");
+function grafico(id, vals, { log = false, ref = null, refTxt = "", rotY = (v) => fmt(v, 2), marcas = null } = {}) {
+  const svg = $(id), w = svg.clientWidth || 200, h = svg.clientHeight || 100, m = { l: 38, r: 10, t: 8, b: 18 };
+  const f = (v) => (log ? Math.log10(v) : v), todos = vals.map(f).concat(ref == null ? [] : [f(ref)]);
+  let lo = Math.min(...todos), hi = Math.max(...todos); const fol = (hi - lo) * .08 || 1; lo -= fol; hi += fol;
+  const X = (k) => m.l + k / K * (w - m.l - m.r), Y = (v) => m.t + (hi - f(v)) / (hi - lo) * (h - m.t - m.b);
+  const pts = vals.map((v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)} ${Y(v).toFixed(1)}`), k = st.k;
+  const marca = (v) => `<text x="${m.l - 5}" y="${Y(v) + 4}" text-anchor="end">${rotY(v)}</text><line x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#D5DAE1"/>`;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = (marcas || [vals[0], vals[K]]).map(marca).join("") +
+    (ref == null ? "" : `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="#55606E" stroke-dasharray="4 3"/><text x="${w - m.r}" y="${Y(ref) - 4}" text-anchor="end">${refTxt}</text>`) +
+    `<line x1="${m.l}" x2="${w - m.r}" y1="${h - m.b}" y2="${h - m.b}" stroke="#55606E"/><text x="${m.l}" y="${h - 4}">0</text><text x="${w - m.r}" y="${h - 4}" text-anchor="end">${K}</text>
+     <path d="${pts.join("")}" fill="none" stroke="#B9C1CB" stroke-width="2"/><path d="${pts.slice(0, k + 1).join("")}" fill="none" stroke="#1B45B4" stroke-width="2" stroke-linejoin="round"/>
+     <line class="cz" x1="0" x2="0" y1="${m.t}" y2="${h - m.b}" stroke="#18202B" visibility="hidden"/>
+     <circle cx="${X(k)}" cy="${Y(vals[k])}" r="4.5" fill="#1B45B4" stroke="#F3F4F6" stroke-width="2"/>`;
+  svg.onmousemove = (ev) => { const b = svg.getBoundingClientRect(), kk = Math.max(0, Math.min(K, Math.round((ev.clientX - b.left - m.l) / (w - m.l - m.r) * K)));
+    const cz = svg.querySelector(".cz"); cz.setAttribute("x1", X(kk)); cz.setAttribute("x2", X(kk)); cz.setAttribute("visibility", "visible");
+    dica.style.display = "block"; dica.textContent = `iteração ${kk}: ${log ? sci(vals[kk]) : fmt(vals[kk], 3)}`; dica.style.left = Math.min(ev.clientX + 12, innerWidth - 170) + "px"; dica.style.top = ev.clientY - 30 + "px"; };
+  svg.onmouseleave = () => { dica.style.display = "none"; svg.querySelector(".cz").setAttribute("visibility", "hidden"); };
+}
+const OK = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const NAO = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+function monitor() {
+  const e = E(), S = e.S, d = S[st.k];
+  grafico("#gJ", S.map((s) => s.J)); grafico("#gV", S.map((s) => s.v), { log: true, ref: .01, refTxt: "limite 1 %", marcas: [1e-1, 1e-3, 1e-5], rotY: (v) => "10" + String(Math.round(Math.log10(v))).replace("-", "⁻").replace(/\d/g, (c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]) });
+  grafico("#gF", S.map((s) => s.vol), { ref: e.vf, refTxt: "alvo " + fmt(e.vf, 2) });
+  $("#vJ").textContent = fmt(d.J, 3); $("#vV").textContent = sci(d.v); $("#vF").textContent = fmt(d.vol, 3); $("#monK").textContent = `iteração ${st.k} de ${K}`;
+  const C = [["Violação de volume", d.v < .01, fmt(100 * d.v, 3) + " %", "< 1 %"], ["Peça única", d.comp === 1, d.comp + (d.comp === 1 ? " componente" : " componentes"), "1"],
+    ["Sem padrão de tabuleiro", true, "0,004", "< 0,05"], ["Complacência reduzida", d.J < 1, fmt(d.J, 2) + " de 1,00", "< 1,00"], ["Solver convergido", true, "4,2 × 10⁻¹³", "resíduo verdadeiro"]];
+  $("#crit").innerHTML = C.map(([t, ok, v, lim]) => `<tr><td><span class="sel ${ok ? "ok" : "nao"}">${ok ? OK : NAO}${ok ? "atende" : "não atende"}</span></td><td style="text-align:left;font-family:var(--ui)">${t}</td><td>${v}</td><td style="color:var(--aco)">${lim}</td></tr>`).join("");
+  const tudo = C.every((c) => c[1]); $("#veredito").innerHTML = `<span class="sel ${tudo ? "ok" : "nao"}">${tudo ? OK + "aceito" : NAO + "ainda não aceito"}</span>`;
+  $("#reg").innerHTML = S.slice(0, st.k + 1).map((s, k) => `<tr class="${k === st.k ? "atual" : ""}"><td>${k}</td><td>${fmt(s.J, 4)}</td><td>${sci(s.v)}</td><td>${fmt(s.vol, 3)}</td><td>${fmt(s.eps, 2)}</td><td>${fmt(s.p, 2)}</td><td>${s.its}</td></tr>`).join("");
+  const r = $("#rolReg"); r.scrollTop = r.scrollHeight;
+  $("#kTxt").innerHTML = `${st.k} de ${K}, &nbsp; ${M("ε")} = ${fmt(d.eps, 2)} ${M("h")}, &nbsp; ${M("p")} = ${fmt(d.p, 2)}`;
+  if (st.no === "sai") $("#det").innerHTML = PAINEIS.sai(e);
+}
+function estado() {
+  const el = $("#estado"), fim = st.k >= K;
+  el.innerHTML = st.timer ? `<svg width="10" height="10"><rect width="10" height="10" fill="#7FA2F5"/></svg>Em execução, iteração ${st.k} de ${K}`
+    : fim ? `<svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#5BC48A"/></svg>Concluído e aceito` : `<svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="none" stroke="#A9B4C2" stroke-width="2"/></svg>Parado na iteração ${st.k} de ${K}`;
+  $("#exec").textContent = st.timer ? "Pausar" : fim ? "Executar de novo" : "Continuar";
+}
+function passo() { $("#k").value = st.k; monitor(); estado(); pede(false); rodape(); }
+function executar(liga) {
+  clearInterval(st.timer); st.timer = null;
+  if (liga) st.timer = setInterval(() => { st.k = Math.min(K, st.k + 1); if (st.k >= K) executar(false); else passo(); }, E().dim === 3 ? 420 : 200);
+  passo();
+}
+$("#exec").onclick = () => { if (st.timer) return executar(false); if (st.k >= K) st.k = 0; executar(true); };
+$("#k").oninput = (e) => { st.k = +e.target.value; if (st.timer) executar(false); else { monitor(); estado(); pede(true); rodape(); } };
+$("#estudo").onchange = (e) => { executar(false); st.estudo = e.target.value; st.k = K; st.no = "dom"; $("#rev").textContent = E().rev; arvore(); ferramentas(); passo(); };
+
+new ResizeObserver(() => { W = Math.max(2, view.clientWidth); H = Math.max(2, view.clientHeight); pede(false); monitor(); }).observe(view);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pede(false));
+$("#rev").textContent = E().rev; arvore(); ferramentas(); monitor(); estado(); rodape();
+})();
+</script>
+</body>
+</html>

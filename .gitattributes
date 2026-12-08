@@ -4,3 +4,5 @@ lean/*.lean text eol=lf
 se/** text eol=lf
 *.yml text eol=lf
 tools/*.py text eol=lf
+ui/** text eol=lf
+*.md text eol=lf

@@ -18,6 +18,8 @@ O repositório tem três camadas. Toda mudança passa por elas.
 | Specs | `specs/` | Comportamento de cada capacidade, cenário a cenário. |
 | Mudanças | `changes/` | Uma pasta por mudança: `proposal.md`, `design.md`, `tasks.md`. |
 
+**Para continuar o trabalho, comece por `se/ROADMAP.md`**: ele diz em que estado o projeto está, qual é a próxima ação e o que cada bloco exige para abrir e fechar. Atualize-o sempre que uma mudança for aceita ou uma decisão for tomada.
+
 Regras que valem para qualquer sessão:
 
 1. **Nenhuma decisão matemática sem o consentimento do responsável pelo projeto.** Classifique toda mudança (`se/SEMP.md` §5.5): **M0** não altera nenhum número; **M1** mesma matemática, aritmética diferente; **M2** muda o problema resolvido. M1 e M2 exigem um registro de decisão aprovado em `se/decisions/math/`, em LaTeX, que comece explicando a escolha em linguagem direta. Quem implementa prepara a escolha; não escolhe.

@@ -20,6 +20,7 @@ is described by the documents in `docs/`.
 
 | File | Purpose | Handbook reference |
 | :--- | :--- | :--- |
+| [`ROADMAP.md`](ROADMAP.md) | Where the project stands, what comes next, how to continue | Section 6.1 |
 | [`SEMP.md`](SEMP.md) | How the work is done: processes, gates, change classes | Appendix J |
 | [`CONOPS.md`](CONOPS.md) | Who uses Tecton and in which scenarios | Appendix S |
 | [`requirements/system.yaml`](requirements/system.yaml) | "Shall" statements with verification method and evidence | Appendices C, D |

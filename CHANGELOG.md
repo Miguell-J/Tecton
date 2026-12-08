@@ -1,0 +1,37 @@
+# Changelog
+
+Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[Semantic Versioning](https://semver.org/). Each entry names the class of its changes
+(`se/SEMP.md`, section 5.5): M0 changes no computed number, M1 changes the arithmetic, M2 changes
+the problem being solved.
+
+## [0.2.0] - 2026-12-08
+
+Engineering infrastructure. Every change in this release is class M0: all 257 tests of
+`v0.1.0-baseline` pass unchanged.
+
+### Changed
+
+- **Breaking:** the packages `geom`, `optim`, `physics` and `utils` are now subpackages of a single
+  package `tecton`. Replace `from physics.adjoint import ...` with
+  `from tecton.physics.adjoint import ...`. (Change 0001.)
+- The distribution is named `tecton-engine` (was `neural-geom-opt`).
+
+### Added
+
+- Continuous integration on GitHub Actions: lint, type check, fast and slow test suites, and a
+  comparison of test outcomes against the tagged baseline.
+- Systems engineering layer in `se/`: management plan, concept of operations, 34 requirements
+  with their evidence, validation matrix, interface control documents, risk register, decision
+  records, gate reviews, roadmap.
+- Requirements verification matrix, generated and enforced by CI (`tools/rvm.py`).
+- Capability specs in `specs/` and the change flow in `changes/`.
+- Mathematical decision records in LaTeX, filed by sector, built to PDF by CI.
+- `constraints.txt`: the dependency versions against which the baseline was recorded.
+- User interface prototype in `ui/prototype/`.
+
+## [0.1.0] - 2026-11-28
+
+Phases 0 to 4 of `docs/PLAN.md`: geometry core, physics contract and adjoint, diffusion, linear
+elasticity, Stokes and Navier-Stokes with Brinkman penalisation, multiphysics coupler, Augmented
+Lagrangian optimiser, 3D scaling and mesh export. Tagged `v0.1.0-baseline`.
