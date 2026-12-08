@@ -1,0 +1,184 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0003}
+\drtitle{Units and reference scales}
+\drsector{H. Units and scaling}
+\drsubsector{H1. Reference scales}
+\drclass{M0 for alternative B on the existing studies; M1 with an M2 hazard for alternative C}
+\drstatus{proposed}
+\drdate{2026-12-08}
+\drrequirements{none today; a new requirement on units follows from the decision}
+
+\begin{document}
+\drheader
+
+\drplain
+
+Today every quantity in Tecton is a bare number: a beam of length 3, a stiffness of 1, a force
+of 1. That works because the example studies were written that way. An engineer writes
+millimetres, gigapascals and kilonewtons. Before the study file can be defined, two things must
+be settled: which numbers the user writes, and which numbers the solver actually computes with.
+
+There are three ways to do it. The user can keep writing bare numbers and carry the units in
+their head. The user can write physical values while Tecton divides them by reference scales, so
+that the solver sees the same order-one numbers it sees today, and multiplies the results back at
+the end. Or the solver can compute directly with the physical values.
+
+The second way has a property worth knowing: if the reference scales are taken from the study
+itself, the solver computes exactly the numbers it computes today, digit for digit, and only the
+reported results carry units. The third way looks simpler but hides a trap. Three weights in the
+objective, the ones that control perimeter, distance property and curvature, multiply integrals
+whose value depends on the unit of length. Writing the same beam in millimetres instead of metres
+would change the strength of the regularisation, and therefore the optimal shape.
+
+\drcontext
+
+\begin{itemize}
+  \item Quantities are dimensionless. ICD-001, section 3.1.4, records the unit system as to be
+        resolved; risk R-09 records the hazard of inconsistent units.
+  \item The example studies use a domain of size order one, a solid stiffness or conductivity
+        of 1 and a load of 1.
+  \item The physical objective is divided by its value on the initial design, and the volume
+        constraint is written as $\bar\rho / V^\ast - 1$. Both are free of units.
+  \item The geometric regularisation is added to that normalised objective as
+        \[
+          \beta_{\mathrm{eik}} \!\int_\Omega (\norm{\nabla\phi} - 1)^2 \,d\mathbf{x}
+          \;+\; \beta_{\mathrm{area}} \!\int_\Omega \delta_\varepsilon(\phi)\,\norm{\nabla\phi}\,d\mathbf{x}
+          \;+\; \beta_{\mathrm{curv}} \!\int_\Omega \delta_\varepsilon(\phi)\,H^2 \,d\mathbf{x},
+        \]
+        with the integrals taken in the units of the grid
+        (\code{tecton/geom/differential.py}, \code{geometric_regularization}).
+  \item The network that represents $\phi$ normalises its input by the domain and scales its
+        output by the domain size, so the geometry itself does not depend on the unit of length.
+  \item The interface width $\varepsilon$ is given in multiples of the cell size.
+  \item A few absolute constants exist in the physics modules, for example $10^{-30}$ under the
+        square root of the von Mises stress and $10^{-14}$ in the net-flux check of the flow
+        module.
+\end{itemize}
+
+\dralternatives
+
+\alternative{A}{Stay dimensionless}
+The study file holds bare numbers. Consistency of units is the user's responsibility. Nothing
+changes in the engine.
+
+\alternative{B}{Physical values in, dimensionless solve, physical values out}
+The study file holds values with units. Tecton chooses reference scales, divides every input by
+them, solves the dimensionless problem and multiplies the results back. The regularisation
+weights keep their present meaning because they act on the dimensionless problem.
+
+\alternative{C}{Physical values throughout}
+The study file holds values with units, converted to one system (SI), and the solver computes
+with those numbers.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+  \toprule
+  & Results of the existing studies & What the user must know & What could go wrong \\
+  \midrule
+  A & Identical & Every unit, by hand & A consistent-looking but wrong design (risk R-09) \\
+  B & Identical, if the scales are taken from the study & Nothing beyond the physical values &
+      A poor choice of scales gives badly sized numbers; the choice must be visible in the output \\
+  C & Equal only up to rounding & That the three weights depend on the unit of length &
+      The optimum changes with the unit of length; absolute constants change meaning \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\drmathematics
+
+\subsection*{4.1 The dimensionless problem, for elasticity}
+
+Take a reference length $L$, stiffness $E^\ast$ and force $F^\ast$, and write
+$\mathbf{x} = L\,\hat{\mathbf{x}}$, $E = E^\ast \hat E$, $\mathbf{f} = F^\ast \hat{\mathbf{f}}$.
+In $d$ dimensions the displacement then scales as
+\[
+  \mathbf{d} = U\,\hat{\mathbf{d}}, \qquad U = \frac{F^\ast}{E^\ast L^{\,d-2}},
+\]
+and the hatted quantities satisfy the same discrete equations
+$\hat K(\hat\rho)\,\hat{\mathbf{d}} = \hat{\mathbf{f}}$ as the original ones. (In two dimensions
+the force is per unit thickness, so $U = F^\ast / E^\ast$.) The compliance scales as
+$F^\ast U$ and the stress as $F^\ast / L^{\,d-1}$.
+
+If $L$, $E^\ast$ and $F^\ast$ are the study's own domain unit, solid stiffness and load, then
+$\hat E_{\max} = 1$ and $\hat{\mathbf{f}}$ is a unit load: this is the problem the examples solve
+today. Under alternative B the solver therefore receives the same numbers as today and returns
+the same numbers; the factors $U$, $F^\ast U$ and $F^\ast/L^{d-1}$ are applied to the output only.
+
+The same construction holds for diffusion (reference conductivity and source give a temperature
+scale) and for flow, where what remains after scaling is the Reynolds number.
+
+\subsection*{4.2 Why alternative C changes the optimum}
+
+Change the unit of length by a factor $s$, so that every length becomes $s$ times larger in
+number. The three integrals of the regularisation change by
+\[
+  \int (\norm{\nabla\phi}-1)^2 \,d\mathbf{x} \;\to\; s^{d}\!\!\int\!\cdots, \qquad
+  \int \delta_\varepsilon \norm{\nabla\phi}\,d\mathbf{x} \;\to\; s^{d-1}\!\!\int\!\cdots, \qquad
+  \int \delta_\varepsilon H^2 \,d\mathbf{x} \;\to\; s^{d-3}\!\!\int\!\cdots,
+\]
+because $\nabla\phi$ has no unit, $\delta_\varepsilon$ has the unit of an inverse length and $H$
+that of an inverse length. The normalised physical objective does not change at all. With the
+weights $\beta$ held fixed, going from metres to millimetres ($s = 1000$) multiplies the
+perimeter term by $10^{3}$ in two dimensions and by $10^{6}$ in three. The balance between
+performance and regularisation moves, and with it the optimal shape. That is a change of the
+problem being solved, class M2, caused by a change of units.
+
+Alternative C can be repaired by giving each $\beta$ a physical dimension and converting it too.
+That is correct but makes three tuning weights carry units that few users will reason about.
+
+\subsection*{4.3 Floating point}
+
+Multiplying a problem by a scale is exact only for powers of two. Under alternative C the
+solution of an existing study is the scaled solution up to rounding, so the last digits differ
+from the baseline (class M1). Under alternative B, with scales taken from the study, the inputs
+of the solver are bit-for-bit the present ones.
+
+\subsection*{4.4 Absolute constants}
+
+A constant such as $10^{-30}$ added to a squared stress is negligible when stresses are of order
+one and stays negligible in pascals; the net-flux tolerance $10^{-14}$ is compared with a
+velocity and would mean something different in metres per second than in the present units.
+Under alternative B these constants keep their present meaning. Under alternative C each one has
+to be reviewed.
+
+\drunknowns
+
+\begin{itemize}
+  \item Whether every absolute constant in the engine has been found. The two named above come
+        from a search, not from a proof of completeness.
+  \item How reference scales should be chosen for coupled studies, where two physics share the
+        length but each has its own material and load scales.
+\end{itemize}
+
+\drrecommendation
+
+Alternative B, with the reference scales taken from the study by default (domain size, solid
+material value, largest load) and written into every result file, so that a reader can always
+recover what the solver computed.
+
+Three points are for the owner and are not recommended here:
+\begin{enumerate}
+  \item whether a user may override the automatic reference scales;
+  \item whether the regularisation weights are exposed to the user as dimensionless numbers, as
+        today, or re-expressed as physical lengths (for example a minimum radius);
+  \item which units the study file accepts: SI only, or unit names such as mm and GPa. This last
+        point is not mathematical.
+\end{enumerate}
+
+\drdecision
+
+\emph{To be filled in by the project owner.}
+
+\drverification
+
+\begin{itemize}
+  \item Under alternative B: each example study, written with physical values and automatic
+        scales, reproduces its baseline test outcomes and its dimensionless results exactly.
+  \item A test that the same study written in metres and in millimetres gives the same design.
+  \item A test that reported displacement, stress and compliance scale as in section 4.1 when the
+        load or the stiffness is changed.
+\end{itemize}
+
+\end{document}

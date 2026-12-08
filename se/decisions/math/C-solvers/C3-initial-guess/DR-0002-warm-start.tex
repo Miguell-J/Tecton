@@ -167,10 +167,48 @@ These can be measured without changing any result: replay the saved states of on
 count iterations with cold and warm starts under rule~\eqref{eq:stop-fixed}. That measurement
 is class M0 and can be done before this record is decided.
 
+\subsection*{5.1 Measurement of 2026-12-08}
+
+The measurement was made with \code{tools/measure_warm_start.py} on the MBB study, seed 0,
+conjugate gradients with Jacobi preconditioning and $\rtol = 10^{-10}$. At each of the 719
+optimisation steps of the reduced study (grid $60 \times 20$) the linear system of that step was
+solved from the zero start and from the previous step's solution, with the same threshold. The
+full table is in \code{evidence/warm-start-quick.md}, next to this record.
+
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+  \toprule
+  Steps & Count & Mean cold iterations & Mean warm iterations & Saved \\
+  \midrule
+  All & 719 & 556 & 544 & 2.0\,\% \\
+  Within an outer iteration & 696 & 556 & 544 & 2.1\,\% \\
+  First step after a continuation change & 23 & 562 & 554 & 1.5\,\% \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+The median of $\theta$ was $5.8 \times 10^{-2}$: the previous solution starts only about 17 times
+closer, in residual, than the zero start. The solver must reduce the residual by ten orders of
+magnitude either way, so one order gained at the start is a small part of the work. The saving
+was largest in the first outer iteration ($9\,\%$) and about $1\,\%$ from the eighth onwards. The
+cold and warm solutions differed by at most $3.7 \times 10^{-11}$ in relative norm, as section
+4.1 predicts. One study, one seed, one resolution: the numbers are an indication, not a law.
+
+The estimate of section 4.2, $\log(1/\theta)/\log(1/\rtol) \approx 12\,\%$, was optimistic by a
+factor of six. A likely reason is that the previous solution removes the smooth part of the
+error, which conjugate gradients with a diagonal preconditioner also removes quickly, and leaves
+the part that costs most iterations. This explanation has not been tested.
+
 \drrecommendation
 
-Alternative C, for linear modules only, with the last state stored in the checkpoint; decided
-after the measurement of section 5. If the measured saving is small, alternative A.
+\textbf{Revised after the measurement: alternative A, keep the cold start.} A saving of about
+$2\,\%$ does not pay for a run that depends on its own history and a checkpoint that must store
+the state.
+
+The measurement also says where the iterations come from. About 550 iterations on a grid of
+1\,200 cells is a matter of conditioning, not of the starting point. The preconditioner
+(candidate DR-C02) and the tolerance (candidate DR-C04) are the decisions that can change that
+number; the warm start could be measured again once a better preconditioner is in place.
 
 Alternative B is not recommended in any case.
 

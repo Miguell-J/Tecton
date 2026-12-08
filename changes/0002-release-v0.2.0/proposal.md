@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral) |
-| Status | in progress |
+| Status | accepted, 2026-12-08 |
 | Opened | 2026-12-08 |
 | Risk addressed | R-07 |
 | Requirements | none new |

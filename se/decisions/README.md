@@ -32,7 +32,8 @@ A subsector folder is created when its first record is written.
 
 | Record | Title | Sector | Class |
 | :--- | :--- | :--- | :--- |
-| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution | C3 | M1 |
+| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution. Measured on 2026-12-08: about 2 % of iterations saved; the recommendation is now to keep the cold start. | C3 | M1 |
+| [DR-0003](math/H-units/H1-reference-scales/DR-0003-units.tex) | Units and reference scales | H1 | M0 or M1, by alternative |
 
 ## Approved
 
@@ -54,4 +55,3 @@ with the plain-language explanation, when its turn comes.
 | DR-C05 | Replace the CPU eigenvalue computation of the spectral constraint? | An iterative method on the GPU returns an approximation of the same eigenvalue, with its own tolerance. | M1 or M2 |
 | DR-C06 | Which connectivity constraint is the default? | The two existing constraints gave 1 and 11 components on the same study; the default decides what "connected" means in practice. | M2 |
 | DR-C07 | Which acceptance statistic over several seeds? | Whether a study passes on the median seed, on every seed, or on a stated fraction. | M2 |
-| DR-C08 | Which reference scales for a unit system? | Results do not change, but the conditioning of the equations and the meaning of every tolerance do. | M1 |

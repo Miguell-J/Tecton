@@ -13,8 +13,8 @@ The repository is organised in three layers that change at different speeds.
 | Capability specs | `specs/` | with each capability | How does each capability behave, scenario by scenario? |
 | Changes | `changes/` | with each change | What is being changed, why, and with what evidence? |
 
-`specs/` and `changes/` arrive in the next stage. Until then the behaviour of each capability
-is described by the documents in `docs/`.
+A capability spec is written when its capability is first changed; until then the capability
+is described by its requirements and by the documents in `docs/`.
 
 ## Contents
 
