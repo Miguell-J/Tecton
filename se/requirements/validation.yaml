@@ -1,0 +1,90 @@
+# Validation matrix: acceptance of complete studies (after NASA/SP-2016-6105, Appendix E).
+#
+# Verification asks whether each part was built right. Validation asks whether a complete
+# study gives a result an engineer can use. Criteria come from README.md and CLAUDE.md
+# section 5; results come from docs/VALIDACAO_LOCAL.md (CPU run started 2026-11-26).
+#
+# status: accepted | rejected | not-run
+
+- id: TEC-VAL-001
+  study: examples/ex01_thermal_sink_2d.py
+  criteria:
+    - volume violation below 1%
+    - one solid component, attached to the heat sink
+    - checkerboard index below 0.05
+    - thermal compliance lower than for the initial design
+  status: rejected
+  result: >-
+    Without a connectivity constraint the full run ends with 21 solid components. With the
+    persistence constraint (--connected) it ends with 1 and passes every criterion. With the
+    spectral constraint (--lambda2-min 0.10) it ends with 11.
+  evidence:
+    - docs/resultados/cg_ex01.json
+    - docs/resultados/conexo_ex01.json
+    - docs/resultados/espectral_ex01.json
+
+- id: TEC-VAL-002
+  study: examples/ex02_mbb_beam_2d.py
+  criteria:
+    - mass violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - compliance lower than for the initial design
+  status: accepted
+  result: Violation 0.000%, all criteria met, after the conjugate gradient fix.
+  evidence:
+    - docs/resultados/cg_ex02.json
+
+- id: TEC-VAL-003
+  study: examples/ex03_fluid_obstacle_2d.py
+  criteria:
+    - area error below 1%
+    - dissipated power lower than for the initial design
+    - elongated body
+    - single obstacle
+  status: accepted
+  result: Stokes case, violation 0.181%, all criteria met.
+  evidence:
+    - docs/resultados/original_ex03.json
+
+- id: TEC-VAL-004
+  study: examples/ex03_fluid_obstacle_2d.py --navier-stokes
+  criteria:
+    - same as TEC-VAL-003
+  status: not-run
+  result: No full-run result is recorded.
+  evidence: []
+
+- id: TEC-VAL-005
+  study: examples/ex04_multiphysics_2d.py --case thermo
+  criteria:
+    - material constraint below 1%
+    - both modules converged
+    - coupled objective lower than for the initial design
+    - one solid component
+  status: rejected
+  result: Violation 0.217%; the structure is not a single component.
+  evidence:
+    - docs/resultados/cg_ex04.json
+
+- id: TEC-VAL-006
+  study: examples/ex04_multiphysics_2d.py --case fsi
+  criteria:
+    - same as TEC-VAL-005
+  status: accepted
+  result: Violation 0.232%, all criteria met.
+  evidence:
+    - docs/resultados/original_ex04_fsi.json
+
+- id: TEC-VAL-007
+  study: examples/ex05_3d_showcase.py
+  criteria:
+    - volume violation below 1%
+    - compliance lower than for the initial design
+    - exported mesh closed and free of degenerate faces
+  status: not-run
+  result: >-
+    No full-run result is recorded. The miniature run with the spectral constraint ended with
+    17 components.
+  evidence:
+    - docs/resultados/espectral_ex05_smoke.json

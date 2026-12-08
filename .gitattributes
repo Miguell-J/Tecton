@@ -1,3 +1,6 @@
 # Os arquivos Lean verificados são comparados por hash SHA-256: preservar LF.
 lean/*.lean text eol=lf
 *.py text eol=lf
+se/** text eol=lf
+*.yml text eol=lf
+tools/*.py text eol=lf

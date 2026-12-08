@@ -1,0 +1,425 @@
+# System requirements of Tecton.
+#
+# Every entry was extracted from a rule that already existed in the repository; none introduces
+# new mathematics. Writing rules: se/SEMP.md section 5.1 (NASA/SP-2016-6105, Appendix C).
+#
+# method:   test | analysis | demonstration | inspection      (se/SEMP.md section 5.2)
+# status:   linked     evidence identified by name; confirmed passing by the CI baseline
+#           open       no evidence yet
+#           deviation  known non-compliance, described in `note`
+# evidence: pytest node ids, Lean theorem names (lean:<name>), or files to inspect.
+
+- id: TEC-GEO-001
+  text: >-
+    The geometry core shall define the solid phase as the region where the implicit function
+    is negative and shall compute the density as rho = 1 / (1 + exp(phi / eps)).
+  rationale: Single sign convention and projection shared by every physics module.
+  source: "docs/SPEC_MATH.tex, section 2.1, eq. (heaviside)"
+  method: test
+  evidence:
+    - tests/test_projection.py::test_heaviside_matches_spec_formula_and_convention
+    - lean:heav_pos
+    - lean:heav_lt_one
+  status: linked
+
+- id: TEC-GEO-002
+  text: >-
+    The geometry core shall compute the interface delta function as rho * (1 - rho) / eps,
+    evaluated in a form that does not lose precision for large |phi| / eps.
+  rationale: The delta function weights the perimeter and curvature terms.
+  source: "docs/SPEC_MATH.tex, section 2.1; docs/ERRATA.md, consistency table"
+  method: test
+  evidence:
+    - tests/test_projection.py::test_delta_is_derivative_of_heaviside_and_equals_rho_one_minus_rho
+    - tests/test_projection.py::test_delta_stable_form_avoids_catastrophic_cancellation
+    - lean:delta_eq
+  status: linked
+
+- id: TEC-GEO-003
+  text: >-
+    The mean curvature computed by automatic differentiation shall match 1/R for a circle of
+    radius R in 2D and for a sphere of radius R in 3D with relative error below 1e-5 in float64.
+  rationale: Curvature drives the geometric regularisation; an error here biases every design.
+  source: "CLAUDE.md, section 4.1"
+  method: test
+  evidence:
+    - tests/test_geom_differential.py::test_mean_curvature_sphere_on_surface
+    - tests/test_geom_differential.py::test_mean_curvature_sphere_level_sets
+  status: linked
+
+- id: TEC-GEO-004
+  text: >-
+    Geometry and grid functions shall operate on coordinates of shape (..., ndim) for ndim in
+    {2, 3} through a single implementation, and the mean curvature shall use the factor
+    1 / (ndim - 1).
+  rationale: One code path for both dimensions; no duplicated 2D and 3D classes.
+  source: "CLAUDE.md, section 2.2"
+  method: test
+  evidence:
+    - tests/test_geom_differential.py::test_cylinder_3d_uses_d_minus_one_factor
+    - tests/test_geom_differential.py::test_rejects_degenerate_dimensions
+    - tests/test_grid.py::test_coordinates_and_metadata
+  status: linked
+
+- id: TEC-GEO-005
+  text: >-
+    Within a tubular band around the zero level set, the norm of the gradient of the implicit
+    function shall stay within 0.05 of 1 at the end of the curvature flow experiment.
+  rationale: >-
+    The signed-distance property controls interface width. The criterion is restricted to a
+    band because it cannot hold on the whole domain (ERRATA E2, proven in Lean).
+  source: "docs/ERRATA.md, E2; docs/PLAN.md, phase 0"
+  method: test
+  evidence:
+    - tests/test_mean_curvature_flow.py::test_eikonal_band_criterion_and_interior_critical_point
+    - lean:not_forall_eikonal_band
+  status: linked
+
+- id: TEC-GEO-006
+  text: >-
+    Every normalisation by a gradient norm shall use the regularised norm
+    sqrt(|v|^2 + delta^2) so that a vanishing gradient yields finite values.
+  rationale: The gradient of a smooth implicit function vanishes somewhere inside the solid.
+  source: "CLAUDE.md, section 3.3; docs/SPEC_MATH.tex, eq. (mean_curvature)"
+  method: test
+  evidence:
+    - tests/test_geom_differential.py::test_vanishing_gradient_is_finite
+    - tests/test_geom_differential.py::test_constant_field_gives_zero_normal_and_curvature
+  status: linked
+
+- id: TEC-PHY-001
+  text: >-
+    Each physical phenomenon shall be provided as a module that implements the physics module
+    contract of ICD-001.
+  rationale: The geometry core and the optimiser stay independent of the engineering domain.
+  source: "docs/SPEC_MATH.tex, section 3; se/icd/ICD-001-physics-module.md"
+  method: inspection
+  evidence:
+    - src/physics/base.py
+    - src/physics/modules/
+  status: linked
+
+- id: TEC-PHY-002
+  text: >-
+    Adding a physical phenomenon shall require no edit to the geometry core or to the
+    optimiser.
+  rationale: Extensibility by plugins.
+  source: "CLAUDE.md, section 2.1"
+  method: inspection
+  evidence:
+    - src/physics/modules/
+  status: linked
+
+- id: TEC-PHY-003
+  text: >-
+    Material interpolation laws shall return a strictly positive value for every density in
+    [0, 1], and SIMP and RAMP shall follow the formulas of the mathematical baseline.
+  rationale: A zero coefficient makes the linear operator singular.
+  source: "CLAUDE.md, section 3.3; docs/SPEC_MATH.tex, section 3, item 1"
+  method: test
+  evidence:
+    - tests/test_materials.py::test_simp_and_ramp_endpoints_monotonicity_and_formula
+    - tests/test_materials.py::test_density_is_clipped_against_out_of_range_inputs
+  status: linked
+
+- id: TEC-PHY-004
+  text: >-
+    The Brinkman penalisation law shall equal zero at density 0 and alpha_max at density 1.
+  rationale: >-
+    The literal formula of the baseline gives q * alpha_max at density 1 (ERRATA E1). The
+    corrected form is the default; the literal form stays available for reproduction.
+  source: "docs/ERRATA.md, E1"
+  method: test
+  evidence:
+    - tests/test_materials.py::test_brinkman_corrected_law_properties
+    - lean:alphaCorr_zero
+    - lean:alphaCorr_one
+  status: linked
+
+- id: TEC-PHY-005
+  text: >-
+    The diffusion module shall reproduce a linear temperature profile exactly and shall
+    converge at second order on a manufactured solution, in 2D and 3D.
+  rationale: Consistency and order of the discretisation.
+  source: "docs/PLAN.md, phase 1"
+  method: test
+  evidence:
+    - tests/test_diffusion.py::test_linear_profile_is_exact_patch_test
+    - tests/test_diffusion.py::test_manufactured_solution_second_order
+    - tests/test_diffusion.py::test_two_material_series_layers_exact
+  status: linked
+
+- id: TEC-PHY-006
+  text: >-
+    The linear elasticity module shall reproduce uniaxial tension and free thermal expansion
+    exactly, and shall give zero design sensitivity inside fixed regions of the design mask.
+  rationale: Consistency of the discretisation and of the fixed solid and void regions.
+  source: "docs/PLAN.md, phase 2; CLAUDE.md, section 5, phase 2"
+  method: test
+  evidence:
+    - tests/test_elasticity.py::test_uniaxial_tension_patch_test_exact
+    - tests/test_elasticity.py::test_free_thermal_expansion_exact
+    - tests/test_elasticity.py::test_design_mask_fixed_regions_zero_sensitivity
+  status: linked
+
+- id: TEC-PHY-007
+  text: >-
+    The flow module shall solve steady Stokes flow with Brinkman penalisation with a
+    divergence-free velocity and second-order convergence on Poiseuille flow.
+  rationale: Mass conservation and order of the staggered discretisation.
+  source: "docs/PLAN.md, phase 3"
+  method: test
+  evidence:
+    - tests/test_fluid.py::test_poiseuille_second_order_divergence_free_and_dissipation
+    - tests/test_fluid.py::test_brinkman_obstacle_blocks_flow_and_conserves_mass
+    - tests/test_fluid.py::test_3d_lid_driven_cavity_solves_and_is_divergence_free
+  status: linked
+  note: >-
+    Navier-Stokes (with convection) is verified on small grids only and is declared
+    experimental on fine grids in README.md. See risk R-08.
+
+- id: TEC-PHY-008
+  text: >-
+    The coupler shall compose two or more physics modules, in cascade when the coupling graph
+    is acyclic and by a relaxed fixed point otherwise, and the coupled state shall satisfy the
+    monolithic residual.
+  rationale: Multiphysics studies.
+  source: "docs/SPEC_MATH.tex, section 3.1; docs/PLAN.md, phase 3"
+  method: test
+  evidence:
+    - tests/test_multiphysics.py::test_mode_detection_and_validation
+    - tests/test_multiphysics.py::test_cascade_satisfies_monolithic_residual_and_energy_balance
+    - tests/test_multiphysics.py::test_fixed_point_converges_to_same_solution_for_any_relaxation
+  status: linked
+
+- id: TEC-ADJ-001
+  text: >-
+    Gradients through a PDE solve shall be obtained by implicit differentiation, with memory
+    use independent of the number of solver iterations.
+  rationale: Unrolling the solver iterations makes 3D problems exceed GPU memory.
+  source: "CLAUDE.md, section 3.2; docs/SPEC_MATH.tex, section 4"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_adjoint_memory_is_independent_of_solver_iterations
+    - tests/test_scaling_3d.py::test_48cubed_adjoint_gradient_fits_t4_and_is_iteration_independent
+    - lean:direct_eq_adjoint
+  status: linked
+
+- id: TEC-ADJ-002
+  text: >-
+    For every physics module, the adjoint gradient of an objective with respect to the density
+    shall agree with central finite differences with relative error below 1e-4 in float64, on
+    at least 10 randomly chosen cells.
+  rationale: The whole optimisation rests on this gradient.
+  source: "CLAUDE.md, section 4.2"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_diffusion_compliance_gradient
+    - tests/test_adjoint_gradients.py::test_elasticity_compliance_gradient
+    - tests/test_adjoint_gradients.py::test_fluid_dissipation_and_drag_gradient
+    - tests/test_adjoint_gradients.py::test_rtol_constants_follow_guardrail
+  status: linked
+
+- id: TEC-ADJ-003
+  text: >-
+    For every coupling, the coupled adjoint gradient shall agree with central finite
+    differences with relative error below 1e-3 in float64.
+  rationale: Cross-coupling terms are the easiest place to lose a derivative.
+  source: "CLAUDE.md, section 4.2"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_coupled_cascade_thermal_to_mechanical_gradient
+    - tests/test_adjoint_gradients.py::test_coupled_cascade_fluid_to_structure_gradient
+    - tests/test_adjoint_gradients.py::test_coupled_bidirectional_fixed_point_gradient
+    - tests/test_adjoint_gradients.py::test_coupled_bidirectional_fluid_thermal_gradient
+  status: linked
+
+- id: TEC-ADJ-004
+  text: >-
+    Linear operators on the solve path shall be applied matrix-free; no matrix with one row
+    per degree of freedom shall be assembled.
+  rationale: Assembled matrices do not fit a 16 GB GPU in 3D.
+  source: "CLAUDE.md, section 3.2"
+  method: inspection
+  evidence:
+    - src/physics/adjoint.py
+    - src/physics/modules/
+  status: deviation
+  note: >-
+    The PDE solve path complies. The optional spectral connectivity constraint
+    (src/geom/spectral.py) assembles a sparse Laplacian and factorises it on the CPU at every
+    evaluation. Removing the deviation changes how the eigenvalue is computed and is a
+    mathematical decision (see se/decisions/README.md, candidate DR-C05).
+
+- id: TEC-ADJ-005
+  text: >-
+    A solve that does not reach its tolerance shall be reported as not converged and shall not
+    be returned as a usable state.
+  rationale: A wrong state that looks plausible is worse than an aborted run.
+  source: "README.md, precision policy; docs/ERRATA.md, engineering findings"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_nonconvergence_poisons_with_nan_and_info
+    - tests/test_krylov_implicit.py::test_maxiter_exhaustion_reports_failure
+    - tests/test_multiphysics.py::test_divergent_coupling_is_flagged_not_masked
+  status: linked
+  note: >-
+    The present policy aborts the whole run. A graded policy is a mathematical decision
+    (candidate DR-C03).
+
+- id: TEC-ADJ-006
+  text: >-
+    Convergence of the conjugate gradient solver shall be confirmed on the true residual
+    b - A x, not on the recursively updated residual.
+  rationale: The two drift apart in floating point (docs/RESIDUO_CG.md).
+  source: "docs/RESIDUO_CG.md"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_cg_reaches_true_residual_after_recursive_residual_drifts
+  status: linked
+
+- id: TEC-OPT-001
+  text: >-
+    The optimiser shall evaluate the Augmented Lagrangian of the mathematical baseline for
+    equality and inequality constraints.
+  rationale: Constraint handling without hand-tuned penalty weights.
+  source: "docs/SPEC_MATH.tex, eq. (aug_lag)"
+  method: test
+  evidence:
+    - tests/test_augmented_lagrangian.py::test_formula_matches_spec_by_hand
+    - tests/test_augmented_lagrangian.py::test_phr_branches_and_c1_derivative
+    - lean:contDiff_one_phr
+  status: linked
+
+- id: TEC-OPT-002
+  text: >-
+    The outer loop shall update the multipliers and the penalty parameter by the rules of the
+    mathematical baseline.
+  rationale: Convergence of the multipliers to a constrained optimum.
+  source: "docs/SPEC_MATH.tex, section 5"
+  method: test
+  evidence:
+    - tests/test_augmented_lagrangian.py::test_updates_and_tau_rule
+    - lean:deriv_phr
+    - lean:hasDerivAt_eq_term
+  status: linked
+
+- id: TEC-OPT-003
+  text: >-
+    On synthetic constrained problems with a known solution, the optimiser shall reduce the
+    maximum constraint violation and converge to the constrained optimum.
+  rationale: The method is validated before it is applied to PDE-constrained problems.
+  source: "CLAUDE.md, section 4.3"
+  method: test
+  evidence:
+    - tests/test_augmented_lagrangian.py::test_outer_loop_converges_to_kkt_point
+    - tests/test_augmented_lagrangian.py::test_trainer_integration_on_synthetic_problem
+  status: linked
+
+- id: TEC-OPT-004
+  text: >-
+    The training loop shall check the loss and the gradient norm for non-finite values at
+    every step, stop with a message that names the non-finite quantities, and keep the last
+    model with a finite loss.
+  rationale: A failed run must be diagnosable and resumable.
+  source: "CLAUDE.md, section 3.3"
+  method: test
+  evidence:
+    - tests/test_trainer.py::test_nonfinite_abort_is_informative_and_keeps_last_model
+  status: linked
+
+- id: TEC-OPT-005
+  text: >-
+    The training loop shall save and restore the model, the optimiser state, the multipliers
+    and the history so that an interrupted run resumes at the last completed outer iteration.
+  rationale: GPU sessions are interrupted without notice.
+  source: "docs/PLAN.md, phase 2"
+  method: test
+  evidence:
+    - tests/test_trainer.py::test_checkpoint_roundtrip_and_resume
+    - tests/test_trainer.py::test_resume_completed_outer_after_interrupted_save
+  status: linked
+
+- id: TEC-NUM-001
+  text: >-
+    PDE solves shall run in the precision promoted between the density and the module
+    constants, so that a float32 network can drive float64 solves.
+  rationale: Krylov solvers stall above the tolerance in float32 on ill-conditioned problems.
+  source: "README.md, precision policy"
+  method: test
+  evidence:
+    - tests/test_diffusion.py::test_precision_policy_float32_and_mixed
+  status: linked
+
+- id: TEC-NUM-002
+  text: >-
+    The training step shall be compiled once and reused across outer iterations.
+  rationale: Recompilation dominates run time and memory.
+  source: "CLAUDE.md, section 3.1"
+  method: test
+  evidence:
+    - tests/test_trainer.py::test_no_recompilation_across_outer_iterations
+  status: linked
+
+- id: TEC-NUM-003
+  text: >-
+    One adjoint gradient of a 3D problem on a 48 x 48 x 48 grid shall fit within 16 GB of
+    device memory.
+  rationale: Target hardware is a 16 GB GPU.
+  source: "CLAUDE.md, section 5, phase 4"
+  method: test
+  evidence:
+    - tests/test_scaling_3d.py::test_48cubed_adjoint_gradient_fits_t4_and_is_iteration_independent
+  status: linked
+  note: The test uses the memory estimate of the XLA compiler, not a measurement on a GPU.
+
+- id: TEC-TOP-001
+  text: >-
+    The number of solid components reported for a design shall be the number of
+    face-connected components of the set where the density exceeds 0.5.
+  rationale: Acceptance is decided on the thresholded design, not on a smoothed surrogate.
+  source: "docs/CONECTIVIDADE_PYVISTA.md"
+  method: test
+  evidence:
+    - tests/test_connectivity.py::test_binary_fields_agree_with_face_connected_components
+    - tests/test_connectivity.py::test_ring_and_diagonal_contact
+  status: linked
+
+- id: TEC-EXP-001
+  text: >-
+    The exported surface mesh of the zero level set shall be closed, consistently oriented
+    with outward normals, and free of degenerate faces.
+  rationale: The mesh must be usable for manufacturing and downstream analysis.
+  source: "CLAUDE.md, section 5, phase 4"
+  method: test
+  evidence:
+    - tests/test_export.py::test_sphere_watertight_outward_and_accurate
+    - tests/test_export.py::test_random_fields_always_closed_and_oriented
+    - tests/test_export.py::test_exact_zero_at_nodes_gives_no_degenerate_faces
+    - tests/test_export.py::test_neural_sdf_export_is_watertight
+  status: linked
+
+- id: TEC-ARC-001
+  text: >-
+    The geometry core, the optimiser, the utilities and the physics contract shall contain no
+    name that belongs to a specific engineering application.
+  rationale: Domain names belong in studies, not in the engine.
+  source: "CLAUDE.md, section 2.1"
+  method: inspection
+  evidence:
+    - src/geom/
+    - src/optim/
+    - src/utils/
+    - src/physics/base.py
+  status: open
+  note: Not yet checked by a tool. A lint rule is planned with the traceability stage.
+
+- id: TEC-ARC-002
+  text: >-
+    The test suite shall pass with every warning treated as an error.
+  rationale: Precision and typing warnings are early signs of numerical defects.
+  source: "pyproject.toml, pytest configuration"
+  method: test
+  evidence:
+    - pyproject.toml
+  status: linked
