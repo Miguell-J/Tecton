@@ -44,7 +44,7 @@ As of 2026-12-08.
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
 | Requirements | 39; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0` |
+| Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0`; 0003 study interface, study file and command line |
 | Release | `v0.2.0`, gate G4 passed ([`reviews/G4-release-v0.2.0.md`](reviews/G4-release-v0.2.0.md)) |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
 | Gates passed | G1 requirements; G2 design of change 0003; G4 release `v0.2.0` |
@@ -55,14 +55,16 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Close change 0003**: record the CI evidence in its `tasks.md`, set it to accepted.
-2. **Gate review of block 1**: write `reviews/G3-block-1.md` with the exit criteria of block 1
-   below, for the owner to sign. One exit criterion is only partly met: `tecton run` covers
-   linear elasticity, not yet diffusion, flow or coupled studies (ICD-003, known limits). The
-   owner decides whether block 1 closes with that limit or whether the format is extended first.
+1. **Gate review of block 1**: the owner signs [`reviews/G3-block-1.md`](reviews/G3-block-1.md).
+   One exit criterion is only partly met: `tecton run` covers linear elasticity, not yet
+   diffusion, flow or coupled studies (ICD-003, known limits). The owner decides whether block 1
+   closes with that limit or whether the format is extended first.
+2. **Release `v0.3.0`** (M0) once block 1 is closed: move the "Unreleased" section of the
+   changelog, pin PyYAML in `constraints.txt`, tag.
 3. **Block 2 starts with the preconditioner** (candidate DR-C02), because the warm-start
    measurement shows that iteration counts come from conditioning, not from the starting point
-   (556 iterations at 60 x 20, 1 329 at 120 x 40). Write the decision record first.
+   (556 iterations at 60 x 20, 1 329 at 120 x 40). Write the decision record first; do not
+   implement before the owner decides.
 
 Done on 2026-12-08: release `v0.2.0`; warm-start measurement and decision DR-0002; decision
 DR-0003; change 0003 (`tecton.study`, study file, command line, reproduction manifest).

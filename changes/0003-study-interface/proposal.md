@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral) |
-| Status | in progress: implemented for elasticity, waiting for the CI evidence |
+| Status | accepted, 2026-12-08 |
 | Opened | 2026-12-08 |
 | Decision | [DR-0003](../../se/decisions/math/H-units/H1-reference-scales/DR-0003-units.tex), alternative B |
 | Risks addressed | R-09; the known gaps of ICD-002 |
