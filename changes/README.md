@@ -27,4 +27,4 @@ as history.
 
 | Change | Title | Class | Status |
 | :--- | :--- | :--- | :--- |
-| [0001](0001-package-tecton/proposal.md) | Single import package `tecton` | M0 | in progress |
+| [0001](0001-package-tecton/proposal.md) | Single import package `tecton` | M0 | accepted |

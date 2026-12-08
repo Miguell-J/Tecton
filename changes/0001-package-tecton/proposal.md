@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral) |
-| Status | in progress |
+| Status | accepted, 2026-12-08 |
 | Opened | 2026-12-08 |
 | Decision | [DR-0001](../../se/decisions/DR-0001-engineering-organisation.md), item 4 |
 | Risk addressed | R-10 |
