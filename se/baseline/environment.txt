@@ -23,7 +23,7 @@ mdurl==0.1.2
 ml_dtypes==0.7.0
 mypy==2.4.1
 mypy_extensions==1.2.0
--e git+https://github.com/Miguell-J/Tecton@a8bbc0d68b1cb60ce63cd656ee512da6521a109a#egg=neural_geom_opt
+-e git+https://github.com/Miguell-J/Tecton@74919b77e9ba73f2a3c2bf16f567d77910d6869c#egg=neural_geom_opt
 numpy==2.5.5
 opt_einsum==3.4.0
 optax==0.2.9
