@@ -1,7 +1,7 @@
 # Concept of Operations
 
-Outline after NASA/SP-2016-6105, Appendix S, tailored. Status: draft for gate G1. The
-stakeholder expectations in section 3.1 are to be confirmed by the project owner.
+Outline after NASA/SP-2016-6105, Appendix S, tailored. Status: approved at gate G1 on
+2026-12-08.
 
 ## 1.0 Introduction
 
@@ -33,8 +33,8 @@ Reference: `docs/PLAN.md`, `docs/VALIDACAO_LOCAL.md`.
 | NGO-1 | Reach industrial and production use as an engineering and scientific tool. | Project owner, 2026-12-08 |
 | NGO-2 | No mathematical decision is taken without the owner's consent, and each one is explained in plain language. | Project owner, 2026-12-08 |
 | NGO-5 | Autonomous research runs only with the owner's authorisation, and everything it does is auditable and reported in a form a person can read. | Project owner, 2026-12-08 |
-| NGO-3 | Results are reproducible: the same inputs, code version and seed give the same accepted or rejected verdict. | Derived from NGO-1 (to be confirmed) |
-| NGO-4 | A study that ends is either accepted against explicit criteria or rejected with the reason. | Derived from README.md acceptance tables (to be confirmed) |
+| NGO-3 | Results are reproducible: the same inputs, code version and seed give the same accepted or rejected verdict. | Derived from NGO-1; confirmed at G1 |
+| NGO-4 | A study that ends is either accepted against explicit criteria or rejected with the reason. | Derived from README.md acceptance tables; confirmed at G1 |
 
 ### 3.2 Overview of the system and key elements
 
