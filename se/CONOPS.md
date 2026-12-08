@@ -32,6 +32,7 @@ Reference: `docs/PLAN.md`, `docs/VALIDACAO_LOCAL.md`.
 | :--- | :--- | :--- |
 | NGO-1 | Reach industrial and production use as an engineering and scientific tool. | Project owner, 2026-12-08 |
 | NGO-2 | No mathematical decision is taken without the owner's consent, and each one is explained in plain language. | Project owner, 2026-12-08 |
+| NGO-5 | Autonomous research runs only with the owner's authorisation, and everything it does is auditable and reported in a form a person can read. | Project owner, 2026-12-08 |
 | NGO-3 | Results are reproducible: the same inputs, code version and seed give the same accepted or rejected verdict. | Derived from NGO-1 (to be confirmed) |
 | NGO-4 | A study that ends is either accepted against explicit criteria or rejected with the reason. | Derived from README.md acceptance tables (to be confirmed) |
 

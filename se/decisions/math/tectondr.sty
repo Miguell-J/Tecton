@@ -1,0 +1,71 @@
+% Tecton mathematical decision records.
+% One record per decision, filed by sector and subsector (see ../README.md).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tectondr}[2026/12/08 Tecton mathematical decision records]
+
+\RequirePackage[a4paper, margin=2.6cm]{geometry}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+\RequirePackage{amsmath, amssymb, amsthm, bm}
+\RequirePackage{booktabs, tabularx, array, enumitem}
+\RequirePackage{xcolor}
+\RequirePackage[colorlinks, linkcolor=black, urlcolor=blue!45!black]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.2em, topsep=0.3em}
+
+% ---- record metadata -------------------------------------------------------
+\newcommand{\drnumber}[1]{\def\tdr@number{#1}}
+\newcommand{\drtitle}[1]{\def\tdr@title{#1}}
+\newcommand{\drsector}[1]{\def\tdr@sector{#1}}
+\newcommand{\drsubsector}[1]{\def\tdr@subsector{#1}}
+\newcommand{\drclass}[1]{\def\tdr@class{#1}}
+\newcommand{\drstatus}[1]{\def\tdr@status{#1}}
+\newcommand{\drdate}[1]{\def\tdr@date{#1}}
+\newcommand{\drapproval}[1]{\def\tdr@approval{#1}}
+\newcommand{\drrequirements}[1]{\def\tdr@requirements{#1}}
+\drapproval{pending}
+\drrequirements{none}
+
+\newcommand{\drheader}{%
+  {\Large\bfseries \tdr@number: \tdr@title\par}
+  \vspace{0.6em}
+  \begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    Sector & \tdr@sector \\
+    Subsector & \tdr@subsector \\
+    Change class & \tdr@class \\
+    Status & \tdr@status \\
+    Date & \tdr@date \\
+    Approved by & \tdr@approval \\
+    Requirements affected & \tdr@requirements \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{0.4em}
+}
+
+% ---- fixed sections, in the order every record follows ---------------------
+\newcommand{\drplain}{\section*{1. In plain language}}
+\newcommand{\drcontext}{\section*{2. What is true today}}
+\newcommand{\dralternatives}{\section*{3. Alternatives}}
+\newcommand{\drmathematics}{\section*{4. The mathematics}}
+\newcommand{\drunknowns}{\section*{5. What is not known yet}}
+\newcommand{\drrecommendation}{\section*{6. Recommendation of the implementer}}
+\newcommand{\drdecision}{\section*{7. Decision of the project owner}}
+\newcommand{\drverification}{\section*{8. How the implementation will be verified}}
+
+% An alternative, lettered: \alternative{C}{Short name}
+\newcommand{\alternative}[2]{\paragraph{Alternative #1: #2.}}
+
+% ---- notation shared with docs/SPEC_MATH.tex --------------------------------
+\newcommand{\Res}{\mathcal{R}}
+\newcommand{\state}{\mathbf{u}}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\newcommand{\rtol}{\varepsilon_{\mathrm{rel}}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\theoremstyle{plain}
+\newtheorem*{claim}{Claim}
+\endinput

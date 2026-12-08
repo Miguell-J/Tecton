@@ -4,8 +4,35 @@ A decision record states a choice, the alternatives that were considered and wha
 each (NASA/SP-2016-6105, section 6.8, Decision Analysis). Every change of class M1 or M2
 needs one, approved by the project owner, before it is merged (SEMP section 5.5).
 
-Copy [`TEMPLATE.md`](TEMPLATE.md) to `DR-NNNN-short-title.md`. A record is never edited after
-approval; a later decision supersedes it with a new record.
+A record is never edited after approval; a later decision supersedes it with a new record.
+
+- **Organisational records (M0)** are Markdown files in this folder. Copy
+  [`TEMPLATE.md`](TEMPLATE.md) to `DR-NNNN-short-title.md`.
+- **Mathematical records (M1, M2)** are LaTeX documents under [`math/`](math/), filed by sector
+  and subsector. They use the package [`math/tectondr.sty`](math/tectondr.sty), which fixes the
+  eight sections every record has. The workflow `.github/workflows/decisions.yml` builds each
+  one to PDF on every push; the PDFs are the artefact `decision-records` of that run.
+
+## Sectors of mathematical decisions
+
+A subsector folder is created when its first record is written.
+
+| Sector | Subsectors |
+| :--- | :--- |
+| A. Geometry | A1 representation, A2 phase projection, A3 geometric regularisation |
+| B. Physics | B1 discretisation, B2 material laws, B3 coupling |
+| C. Linear and nonlinear solvers | C1 Krylov methods, C2 preconditioning, C3 initial guess, C4 tolerances and failure |
+| D. Differentiation | D1 adjoint rule, D2 precision |
+| E. Optimisation | E1 Augmented Lagrangian, E2 continuation, E3 optimiser |
+| F. Topology constraints | F1 persistence, F2 spectral, F3 default constraint |
+| G. Validation and acceptance | G1 acceptance statistics, G2 benchmarks |
+| H. Units and scaling | H1 reference scales |
+
+## Proposed, awaiting the owner's decision
+
+| Record | Title | Sector | Class |
+| :--- | :--- | :--- | :--- |
+| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution | C3 | M1 |
 
 ## Approved
 
@@ -21,7 +48,6 @@ with the plain-language explanation, when its turn comes.
 
 | Candidate | Question | In one sentence | Class |
 | :--- | :--- | :--- | :--- |
-| DR-C01 | Start each solve from the previous solution? | The answer of the solver is the same up to its tolerance, but the last digits change, so runs are no longer bit-for-bit equal to the baseline. | M1 |
 | DR-C02 | Add a multigrid preconditioner for elasticity and diffusion? | A preconditioner changes how fast the solver arrives, not where it arrives; the last digits change. | M1 |
 | DR-C03 | What happens when a solve misses its tolerance? | Today the study stops. Accepting a slightly less accurate solve keeps it alive but lets a less accurate gradient into the optimisation. | M2 |
 | DR-C04 | Loosen the solver tolerance early in the optimisation? | Early designs are thrown away anyway, so exact solves are wasted on them; but the gradient becomes approximate there. | M2 |

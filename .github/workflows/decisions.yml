@@ -1,0 +1,40 @@
+name: Decision records
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "se/decisions/math/**"
+      - ".github/workflows/decisions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    name: Build the mathematical decision records
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LaTeX
+        run: >
+          sudo apt-get update -qq && sudo apt-get install -y -qq
+          latexmk texlive-latex-recommended texlive-latex-extra
+          texlive-fonts-recommended lmodern
+      - name: Build every record
+        env:
+          TEXINPUTS: "${{ github.workspace }}/se/decisions/math//:"
+        run: |
+          mkdir -p build/decisions
+          find se/decisions/math -name 'DR-*.tex' | sort | while read -r record; do
+            latexmk -pdf -interaction=nonstopmode -halt-on-error \
+              -outdir=build/decisions "$record"
+          done
+          ls -l build/decisions/*.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decision-records
+          path: build/decisions/*.pdf
+          if-no-files-found: error

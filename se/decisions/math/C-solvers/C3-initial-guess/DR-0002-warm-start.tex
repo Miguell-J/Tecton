@@ -1,0 +1,193 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0002}
+\drtitle{Starting each solve from the previous solution}
+\drsector{C. Linear and nonlinear solvers}
+\drsubsector{C3. Initial guess}
+\drclass{M1 (numerical) for alternatives B and C}
+\drstatus{proposed}
+\drdate{2026-12-08}
+\drrequirements{TEC-ADJ-005, TEC-ADJ-006, TEC-OPT-005}
+
+\begin{document}
+\drheader
+
+\drplain
+
+At every step of the optimisation the shape changes a little, so the temperature or the
+displacement field changes a little too. Today Tecton forgets the field it has just computed
+and solves the equations again from an empty start. The proposal is to begin each solve from
+the field of the previous step, which is already close to the answer.
+
+Two things follow. First, the solver should need fewer iterations; how many fewer has not been
+measured. Second, the computed fields will agree with today's only up to the solver tolerance,
+so the last digits of every result change and a run is no longer identical, digit for digit,
+to the baseline.
+
+There is one trap, and it is the reason this is a decision and not a detail. Tecton stops the
+solver when the error has shrunk by a fixed factor \emph{relative to the error of the starting
+point}. With a good starting point that rule asks for a much smaller final error than today,
+which removes the gain and can push the solver below what floating point can deliver. The
+stopping rule has to be chosen together with the starting point.
+
+\drcontext
+
+\begin{itemize}
+  \item A linear module solves $A(\rho)\,\state = \mathbf{f}(\rho)$ once per optimisation
+        step, written as the residual equation $\Res(\state;\rho) = \mathbf{0}$.
+  \item \code{PhysicsModule.solve} accepts a starting state \code{u0}. The example studies do
+        not pass one, so every solve starts from \code{initial_state}: zero, with the
+        prescribed boundary values.
+  \item In \code{physics/adjoint.py}, \code{newton_krylov} computes $\mathbf{r}_0 =
+        \Res(\state_0)$ and solves $A\,\delta\state = -\mathbf{r}_0$. The Krylov method stops
+        when
+        \begin{equation}
+          \norm{\mathbf{r}_0 + A\,\delta\state} \le \max(\rtol \norm{\mathbf{r}_0},\ \text{atol}),
+          \label{eq:stop-today}
+        \end{equation}
+        with $\rtol = 10^{-10}$ in double precision and $\text{atol} = 0$.
+  \item A linear solve is accepted if the Krylov method reached~\eqref{eq:stop-today}, or
+        if the final residual is below $10^{-9}\norm{\mathbf{r}_0}$. Otherwise the state is
+        replaced by NaN and the study stops (requirement TEC-ADJ-005).
+  \item The coupled fixed-point solver already passes the previous state as \code{u0}, so
+        rule~\eqref{eq:stop-today} is already applied to a moving starting point there.
+  \item The adjoint system is solved from a zero start as well.
+\end{itemize}
+
+\dralternatives
+
+\alternative{A}{Keep the cold start}
+Nothing changes. Results stay identical to the baseline. The cost of every solve stays what it
+is today.
+
+\alternative{B}{Warm start, stopping rule unchanged}
+Pass the previous state as $\state_0$ and keep rule~\eqref{eq:stop-today}. Because
+$\norm{\mathbf{r}_0}$ is now small, the required final residual is smaller than today by the
+same proportion. The solver still has to gain ten orders of magnitude, so little work is saved,
+and the target may fall below the rounding floor, in which case the solve fails and the study
+stops.
+
+\alternative{C}{Warm start, stopping rule tied to a fixed reference}
+Pass the previous state as $\state_0$ and stop when
+\begin{equation}
+  \norm{\Res(\state)} \le \max(\rtol \norm{\Res(\state_{\mathrm{cold}})},\ \text{atol}),
+  \label{eq:stop-fixed}
+\end{equation}
+where $\state_{\mathrm{cold}}$ is the cold starting state of alternative A. The final residual
+required is then exactly the one required today; only the path to it is shorter.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+  \toprule
+  & Results & Cost per solve & What could go wrong \\
+  \midrule
+  A & Identical to baseline & As today & Nothing new \\
+  B & Differ in the last digits; accuracy tighter than requested & Little or no gain &
+      Target below the rounding floor; studies stop \\
+  C & Differ in the last digits; same accuracy guarantee as today &
+      Expected lower, not yet measured & A run depends on its own history (section 4.3) \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\drmathematics
+
+\subsection*{4.1 Why the answer changes only within the tolerance}
+
+Let $\state^\ast$ be the exact solution of $A\state = \mathbf{f}$ and let $\state$ be any
+state with residual $\mathbf{r} = \mathbf{f} - A\state$. Then $A(\state^\ast - \state) =
+\mathbf{r}$, and with the condition number $\kappa(A) = \norm{A}\,\norm{A^{-1}}$,
+\[
+  \frac{\norm{\state^\ast - \state}}{\norm{\state^\ast}}
+  \;\le\; \kappa(A)\, \frac{\norm{\mathbf{r}}}{\norm{\mathbf{f}}}.
+\]
+The bound depends on the final residual and not on where the iteration started. Two solves
+that satisfy the same residual bound $\norm{\mathbf{r}} \le \tau$, one cold and one warm,
+therefore differ from each other by at most $2\,\norm{A^{-1}}\,\tau$. They are different
+approximations of the same $\state^\ast$, equally good.
+
+\subsection*{4.2 Why the stopping rule matters}
+
+Under rule~\eqref{eq:stop-today} the threshold is $\tau = \rtol\norm{\mathbf{r}_0}$. For a
+cold start with homogeneous boundary values $\mathbf{r}_0 = -\mathbf{f}$, so $\tau_A =
+\rtol\norm{\mathbf{f}}$. For a warm start $\norm{\mathbf{r}_0} = \norm{\Res(\state_{k-1};
+\rho_k)}$, which is small when the design moved little: if it equals $\theta\norm{\mathbf{f}}$
+with $\theta \ll 1$, then $\tau_B = \theta\,\tau_A$. Alternative B silently tightens the
+tolerance by the factor $\theta$, which changes from step to step.
+
+Rounding limits the residual a Krylov method can reach to roughly
+$\epsilon_{\mathrm{mach}}\norm{A}\,\norm{\state}$, which can be as large as
+$\kappa(A)\,\epsilon_{\mathrm{mach}}\norm{\mathbf{f}}$. The repository already records two
+studies in which the true residual stalled just above the threshold $\tau_A$, by $0.1\%$ and
+by $0.9\%$ (\code{docs/RESIDUO_CG.md}). Any $\theta < 1$ moves the threshold further below
+that floor.
+
+Alternative C fixes $\tau_C = \tau_A$. The reduction the solver must achieve drops from
+$1/\rtol$ to $\theta/\rtol$. For conjugate gradients the number of iterations grows with the
+logarithm of that reduction, so the saving is of the order of
+$\log(1/\theta)\,/\,\log(1/\rtol)$ of the iterations. The value of $\theta$ in real studies is
+not known (section 5).
+
+\subsection*{4.3 The gradient}
+
+The adjoint rule differentiates the equation $\Res(\state;\rho) = \mathbf{0}$ at the returned
+state and never looks at the iterations (\code{docs/SPEC_MATH.tex}, section 4). A different
+starting point changes the gradient only through the change of the returned state, bounded as
+in 4.1.
+
+\subsection*{4.4 Three consequences that are not about accuracy}
+
+\begin{enumerate}
+  \item \textbf{History dependence.} The state at step $k$ now depends on all previous steps.
+        A study resumed from a checkpoint gives the same digits as an uninterrupted one only if
+        the checkpoint also stores the last state. This touches requirement TEC-OPT-005.
+  \item \textbf{Continuation jumps.} When the interface width $\varepsilon$ or the material
+        exponent $p$ changes between outer iterations, the previous state is further from the
+        new solution. It remains a valid starting point; the saving is smaller on that step.
+  \item \textbf{Nonlinear modules.} For Navier--Stokes the equations are solved by Newton's
+        method. If the equations had more than one solution, the starting point would decide
+        which one is found. At the Reynolds numbers of the present studies no second solution
+        is expected, but the statement ``same answer within the tolerance'' is proven above
+        only for linear modules.
+\end{enumerate}
+
+The same reasoning applies to the adjoint system, which could start from the previous adjoint
+vector. It is left out of this record and would be a separate decision.
+
+\drunknowns
+
+\begin{itemize}
+  \item The factor $\theta$ along a real study, and therefore the iterations actually saved.
+  \item Whether the saving survives the continuation jumps.
+  \item The effect on total run time, since iterations are not the only cost.
+\end{itemize}
+
+These can be measured without changing any result: replay the saved states of one study and
+count iterations with cold and warm starts under rule~\eqref{eq:stop-fixed}. That measurement
+is class M0 and can be done before this record is decided.
+
+\drrecommendation
+
+Alternative C, for linear modules only, with the last state stored in the checkpoint; decided
+after the measurement of section 5. If the measured saving is small, alternative A.
+
+Alternative B is not recommended in any case.
+
+\drdecision
+
+\emph{To be filled in by the project owner.}
+
+\drverification
+
+\begin{itemize}
+  \item A test that the returned state satisfies rule~\eqref{eq:stop-fixed} for cold and warm
+        starts, and that the two states differ by less than the bound of section 4.1.
+  \item The adjoint-versus-finite-difference tests of TEC-ADJ-002 and TEC-ADJ-003 pass
+        unchanged with warm starts.
+  \item A resumed study reproduces an uninterrupted one.
+  \item A new baseline is recorded, because test outcomes may stay equal while digits move;
+        the validation cases of \code{se/requirements/validation.yaml} are rerun and compared.
+\end{itemize}
+
+\end{document}
