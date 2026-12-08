@@ -447,3 +447,60 @@
     - se/baseline/tests-slow.txt
     - tools/baseline.py
   status: linked
+
+- id: TEC-STF-001
+  text: >-
+    A study file with an unknown key, a missing required key or a value of the wrong type shall
+    be rejected with a message that names the key by its path.
+  rationale: A mistyped key that is silently ignored gives a study other than the one intended.
+  source: "se/icd/ICD-003-study-file.md, section 3.2.6"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_invalid_file_is_rejected_naming_the_key
+    - tests/test_studyfile.py::test_shipped_study_file_is_valid
+  status: linked
+
+- id: TEC-STF-002
+  text: >-
+    The dimensionless problem handed to the solver shall depend only on the shape of the study
+    and not on its physical size, stiffness or load magnitude.
+  rationale: Decision DR-0003, alternative B; a change of units must not change the design.
+  source: "se/decisions/math/H-units/H1-reference-scales/DR-0003-units.tex"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_dimensionless_problem_ignores_the_physical_scale
+    - tests/test_studyfile.py::test_reference_scales_follow_the_decision_record
+  status: linked
+
+- id: TEC-STF-003
+  text: >-
+    A study file that states the same study as an example script shall give the same
+    dimensionless result as the script.
+  rationale: The study file is a new way to state a study, not a new computation.
+  source: "changes/0003-study-interface/design.md"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_study_file_reproduces_the_example_script
+  status: linked
+
+- id: TEC-STF-004
+  text: >-
+    The summary written by a study-file run shall record the format version, the code version,
+    the dependency versions, the seed and the command.
+  rationale: A result that does not say what produced it cannot be reproduced.
+  source: "se/CONOPS.md, NGO-3; se/icd/ICD-002-run-artifacts.md, known gaps"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_study_file_reproduces_the_example_script
+  status: linked
+
+- id: TEC-STF-005
+  text: >-
+    The command tecton check shall exit with status 0 for a valid study file and with status 2
+    for an invalid one, printing the reason on the error stream.
+  rationale: Scripts and the user interface act on the exit status.
+  source: "se/icd/ICD-003-study-file.md, section 3.2.6"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_command_line_checks_a_file
+  status: linked

@@ -15,7 +15,11 @@ dependencies = [
     "optax>=0.2.2",
     "numpy>=1.26",
     "scipy>=1.11",
+    "pyyaml>=6.0",
 ]
+
+[project.scripts]
+tecton = "tecton.cli:main"
 
 [project.urls]
 Repository = "https://github.com/Miguell-J/Tecton"
@@ -83,5 +87,5 @@ no_implicit_optional = true
 strict_equality = true
 
 [[tool.mypy.overrides]]
-module = ["optax.*", "equinox.*", "matplotlib.*", "mpl_toolkits.*", "scipy.*", "pyvista"]
+module = ["optax.*", "equinox.*", "matplotlib.*", "mpl_toolkits.*", "scipy.*", "pyvista", "yaml"]
 ignore_missing_imports = true

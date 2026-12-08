@@ -89,6 +89,17 @@ Para controlar a robustez de uma ligação, use `--lambda2-min 0.10` nos exemplo
 
 Os exemplos ex01 a ex05 aceitam `--connected` para incluir uma restrição de persistência H₀ no treinamento. O aceite final usa a contagem das componentes sólidas por faces. Instale `pip install -e ".[dev,pyvista]"` e acrescente `--pyvista` para exportar densidade, etiquetas das componentes e campos físicos em VTK. [Formulação, limitações e visualização interativa](docs/CONECTIVIDADE_PYVISTA.md)
 
+## Arquivo de estudo e linha de comando
+
+Um estudo de elasticidade linear pode ser escrito como dados, em unidades SI, e executado por um comando:
+
+```bash
+tecton check examples/studies/mbb-beam.yaml   # valida e mostra o estudo e as escalas de referência
+tecton run examples/studies/mbb-beam.yaml     # executa; resultados em outputs/mbb-beam/
+```
+
+O Tecton tira as escalas de referência do próprio estudo, resolve o problema adimensional e devolve os resultados em SI, com as escalas e um manifesto de reprodução no resumo. Formato e limites: [`se/icd/ICD-003-study-file.md`](se/icd/ICD-003-study-file.md).
+
 ## Exportação CAD e escala 3D
 
 `tecton/geom/export.py` extrai φ = 0 por Marching Squares (2D → OBJ/SVG) e Marching Cubes (3D →

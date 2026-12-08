@@ -1,0 +1,32 @@
+# MBB beam, half of the beam by symmetry. An aluminium beam 3 m by 1 m in plane stress,
+# loaded at the top of the symmetry plane and resting on a roller at the far lower corner.
+# Values are SI. Run with:  tecton run examples/studies/mbb-beam.yaml
+tecton: 1
+name: mbb-beam
+domain:
+  size: [3.0, 1.0]                 # metres
+  cells: [120, 40]
+physics:
+  elasticity:
+    model: plane_stress
+    material:
+      youngs: 68.9e9               # pascals
+      poisson: 0.33
+      law: simp
+      exponent: [1.0, 3.0]         # start and end of the continuation
+      floor: 1.0e-4                # stiffness of the void, relative to the solid
+    supports:
+      - {on: {x: 0.0}, fix: [x]}             # symmetry plane
+      - {on: {point: [3.0, 0.0]}, fix: [y]}  # roller
+    loads:
+      - {on: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}   # newtons per metre of thickness
+objective:
+  minimise: compliance
+constraints:
+  - volume_fraction: {max: 0.5}
+optimisation:
+  outer: 40
+  inner: 50
+  learning_rate: 2.0e-3
+  interface_width: {start: 3.0, end: 1.0, decay: 0.85}   # in cell sizes
+seed: 0

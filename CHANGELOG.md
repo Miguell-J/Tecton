@@ -5,6 +5,20 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions 
 (`se/SEMP.md`, section 5.5): M0 changes no computed number, M1 changes the arithmetic, M2 changes
 the problem being solved.
 
+## [Unreleased]
+
+Every change is class M0.
+
+### Added
+
+- `tecton.study`: the assembly of a study, moved unedited from `examples/common.py`. (Change 0003.)
+- Declarative study file in YAML with SI values, and the commands `tecton run` and `tecton check`.
+  Format version 1 covers linear elasticity with compliance as the objective. Reference scales
+  follow decision DR-0003: the solver receives the dimensionless problem and results are written in
+  SI. (Change 0003, ICD-003.)
+- Reproduction manifest in the summary of every study-file run.
+- PyYAML is now a runtime dependency.
+
 ## [0.2.0] - 2026-12-08
 
 Engineering infrastructure. Every change in this release is class M0: all 257 tests of

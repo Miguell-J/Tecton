@@ -42,29 +42,30 @@ As of 2026-12-08.
 | :--- | :--- |
 | Baseline | `v0.1.0-baseline`; 239 fast and 18 slow tests recorded in `se/baseline/` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 34; 32 hold, 1 deviation (TEC-ADJ-004), 1 open (TEC-ARC-001) |
+| Requirements | 39; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0` |
 | Release | `v0.2.0`, gate G4 passed ([`reviews/G4-release-v0.2.0.md`](reviews/G4-release-v0.2.0.md)) |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
-| Decisions waiting for the owner | none; gate G2 of change 0003 is open ([`reviews/G2-0003-study-interface.md`](reviews/G2-0003-study-interface.md)) |
+| Gates passed | G1 requirements; G2 design of change 0003; G4 release `v0.2.0` |
+| Decisions waiting for the owner | none |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Gate G2 of change 0003.** The owner reviews the design of the study file and the three
-   points listed in `changes/0003-study-interface/design.md`. Record the outcome in
-   `reviews/G2-0003-study-interface.md`.
-2. **Change 0003, slices B and C** (M0): reproduction manifest, study file, command line, units
-   by DR-0003 alternative B. Closes block 1 together with its gate review.
+1. **Close change 0003**: record the CI evidence in its `tasks.md`, set it to accepted.
+2. **Gate review of block 1**: write `reviews/G3-block-1.md` with the exit criteria of block 1
+   below, for the owner to sign. One exit criterion is only partly met: `tecton run` covers
+   linear elasticity, not yet diffusion, flow or coupled studies (ICD-003, known limits). The
+   owner decides whether block 1 closes with that limit or whether the format is extended first.
 3. **Block 2 starts with the preconditioner** (candidate DR-C02), because the warm-start
    measurement shows that iteration counts come from conditioning, not from the starting point
    (556 iterations at 60 x 20, 1 329 at 120 x 40). Write the decision record first.
 
 Done on 2026-12-08: release `v0.2.0`; warm-start measurement and decision DR-0002; decision
-DR-0003; change 0003 slice A (`tecton.study`).
+DR-0003; change 0003 (`tecton.study`, study file, command line, reproduction manifest).
 
 ## Blocks
 
@@ -86,7 +87,7 @@ classified, reviewed and reproducible.
 | E3 | Specs layer and change flow; pilot change 0001 | M0 | done; one spec written, the rest on first change |
 | E4 | Requirements verification matrix generated and enforced by CI (`tools/rvm.py`) | M0 | done |
 | E5a | Single import package `tecton` | M0 | done (change 0001) |
-| E5b | Change 0003. Slice A: study assembly in `tecton.study` (done). Slice B: reproduction manifest in every run artefact. Slice C: study file (new ICD-003), command line `tecton run study.yaml`, units by DR-0003 | M0 | slice A done; B and C wait for gate G2 |
+| E5b | Change 0003. Slice A: study assembly in `tecton.study` (done). Slice B: reproduction manifest in every run artefact. Slice C: study file (new ICD-003), command line `tecton run study.yaml`, units by DR-0003 | M0 | done for linear elasticity; other physics not yet in the study file |
 | E6 | Release `v0.2.0`: pinned dependencies, changelog, tag | M0 | done (change 0002) |
 | E8 | Gate review of the block | | after E5b |
 

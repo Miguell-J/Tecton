@@ -60,6 +60,9 @@ Keys of the history, each a list indexed by outer iteration:
 | `metrics` | Named scalars reported by the study. |
 | `elapsed_s` | Wall time since the start, in seconds. |
 
+A run started from a study file (ICD-003) writes `<name>_summary.json` with a `format` version and a
+`manifest`; gaps 1 and 4 below are closed for those runs and remain for the six example scripts.
+
 Known gaps, recorded here so that a reader of these files does not assume otherwise:
 
 1. The summary and history do not record the code version, the dependency versions or the

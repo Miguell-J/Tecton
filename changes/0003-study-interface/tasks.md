@@ -6,17 +6,21 @@
 - [x] `examples/common.py` sets up the script environment and re-exports the names
 - [x] CI green, no regression against the baseline
 
-## Slice B (after G2)
+## Slice B
 
-- [ ] `tecton.manifest`; manifest and format version in every summary
-- [ ] Update ICD-002
+- [x] `tecton.manifest`; manifest and format version in the summary of every study-file run
+- [x] Update ICD-002
+- [ ] Manifest in the summaries of the six example scripts (left out on purpose: it would edit the
+      baseline scripts; to be done when they are replaced by study files)
 
-## Slice C (after G2)
+## Slice C
 
-- [ ] Requirements and spec for the study file and the command line; ICD-003
-- [ ] Schema and loader; reference scales by DR-0003, alternative B
-- [ ] `tecton run`, `tecton check`
-- [ ] Study files for the accepted validation cases, with equivalence tests
+- [x] Requirements TEC-STF-001 to 005, spec `specs/study-file/`, ICD-003
+- [x] Schema and loader; reference scales by DR-0003, alternative B
+- [x] `tecton run`, `tecton check`
+- [x] Study file for the MBB beam (`examples/studies/mbb-beam.yaml`) with an equivalence test
+- [ ] Study files for diffusion, flow and coupled studies: not in format version 1 (ICD-003, known limits)
+- [ ] CI green, no regression against the baseline, matrix without gaps
 
 ## Evidence
 

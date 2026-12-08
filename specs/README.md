@@ -17,6 +17,7 @@ the documents in `docs/`. This keeps the specs true: none is written from memory
 | Capability | Spec | Requirements |
 | :--- | :--- | :--- |
 | Packaging and public interface | [`packaging/spec.md`](packaging/spec.md) | TEC-PKG |
+| Study file and command line | [`study-file/spec.md`](study-file/spec.md) | TEC-STF |
 | Geometry core | not yet written | TEC-GEO |
 | Physics contract and modules | not yet written | TEC-PHY |
 | Linear solvers and adjoint | not yet written | TEC-ADJ |

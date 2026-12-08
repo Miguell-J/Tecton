@@ -3,11 +3,11 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral) |
-| Status | in progress: slice A done, slices B and C wait for gate G2 |
+| Status | in progress: implemented for elasticity, waiting for the CI evidence |
 | Opened | 2026-12-08 |
 | Decision | [DR-0003](../../se/decisions/math/H-units/H1-reference-scales/DR-0003-units.tex), alternative B |
 | Risks addressed | R-09; the known gaps of ICD-002 |
-| Requirements | to be added with slices B and C |
+| Requirements | TEC-STF-001 to TEC-STF-005 (new) |
 
 ## What
 
@@ -16,8 +16,8 @@ Give Tecton a public way to define and run a study, in three slices.
 | Slice | Content | State |
 | :--- | :--- | :--- |
 | A | The assembly of a study moves from `examples/common.py` into the library as `tecton.study`. The example scripts keep working unchanged. | done |
-| B | Every run writes a reproduction manifest: code version, commit, dependency versions, seed, command. | after G2 |
-| C | A declarative study file, the command `tecton run study.yaml`, and units by DR-0003. | after G2 |
+| B | Every study-file run writes a reproduction manifest: code version, commit, dependency versions, seed, command. | done |
+| C | A declarative study file, the commands `tecton run` and `tecton check`, and units by DR-0003. | done for linear elasticity; diffusion, flow and coupled studies are a later change |
 
 ## Why
 

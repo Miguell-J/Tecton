@@ -1,0 +1,148 @@
+"""Arquivo de estudo (ICD-003): validação, escalas de referência (DR-0003) e equivalência com
+o script de exemplo."""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import importlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+import yaml
+
+from tecton import cli
+from tecton.studyfile import (
+    StudyFileError,
+    build,
+    load_study,
+    parse_study,
+    reference_scales,
+    run_study,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+MINIATURE = """
+tecton: 1
+name: mbb-miniature
+domain: {size: [3.0, 1.0], cells: [24, 8]}
+physics:
+  elasticity:
+    model: plane_stress
+    material: {youngs: 68.9e9, poisson: 0.3}
+    supports:
+      - {on: {x: 0.0}, fix: [x]}
+      - {on: {point: [3.0, 0.0]}, fix: [y]}
+    loads:
+      - {on: {point: [0.0, 1.0]}, force: [0.0, -1000.0]}
+objective: {minimise: compliance}
+constraints:
+  - volume_fraction: {max: 0.5}
+optimisation:
+  outer: 3
+  inner: 4
+  network: {width: 16, frequencies: 8, fit_steps: 30}
+seed: 0
+"""
+
+
+def _data() -> dict[str, Any]:
+    data: dict[str, Any] = yaml.safe_load(MINIATURE)
+    return data
+
+
+def test_shipped_study_file_is_valid() -> None:
+    spec = load_study(ROOT / "examples" / "studies" / "mbb-beam.yaml")
+    assert spec.cells == (120, 40) and spec.outer == 40 and spec.poisson == 0.33
+
+
+@pytest.mark.parametrize(
+    "mutate,key",
+    [
+        (lambda d: d.update(colour="blue"), "colour"),
+        (lambda d: d["domain"].pop("cells"), "domain.cells"),
+        (lambda d: d["physics"]["elasticity"]["material"].update(youngs="stiff"), "material.youngs"),
+        (lambda d: d["physics"]["elasticity"]["material"].update(density=2700), "material.density"),
+        (lambda d: d["physics"]["elasticity"]["supports"][0].update(fix=["z"]), "supports[0].fix"),
+        (lambda d: d["optimisation"].update(outer=0), "optimisation.outer"),
+        (lambda d: d.update(tecton=2), "tecton"),
+        (lambda d: d.pop("constraints"), "constraints"),
+    ],
+)
+def test_invalid_file_is_rejected_naming_the_key(mutate: Any, key: str) -> None:
+    data = _data()
+    mutate(data)
+    with pytest.raises(StudyFileError, match=key.replace("[", r"\[").replace("]", r"\]")):
+        parse_study(data)
+
+
+def test_reference_scales_follow_the_decision_record() -> None:
+    scales = reference_scales(parse_study(_data()))
+    assert scales.length == 1.0 and scales.stiffness == 68.9e9 and scales.force == 1000.0
+    assert scales.displacement == pytest.approx(1000.0 / 68.9e9)  # 2D: U = F / E
+    assert scales.compliance == pytest.approx(1000.0**2 / 68.9e9)
+    assert scales.stress == pytest.approx(1000.0)
+
+
+def test_dimensionless_problem_ignores_the_physical_scale() -> None:
+    """A mesma viga, mil vezes maior, mais rígida e mais carregada: mesmo problema adimensional."""
+    base = _data()
+    scaled = copy.deepcopy(base)
+    scaled["domain"]["size"] = [3000.0, 1000.0]
+    el = scaled["physics"]["elasticity"]
+    el["material"]["youngs"] = 210.0e9
+    el["supports"][1]["on"]["point"] = [3000.0, 0.0]
+    el["loads"][0] = {"on": {"point": [0.0, 1000.0]}, "force": [0.0, -5.0e6]}
+    grid_a, module_a, _ = build(parse_study(base))
+    grid_b, module_b, scales_b = build(parse_study(scaled))
+    assert grid_a == grid_b
+    np.testing.assert_array_equal(np.asarray(module_a.loads), np.asarray(module_b.loads))
+    np.testing.assert_array_equal(
+        np.asarray(module_a.dirichlet_mask), np.asarray(module_b.dirichlet_mask)
+    )
+    assert scales_b.length == 1000.0
+
+
+def test_command_line_checks_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    good = tmp_path / "study.yaml"
+    good.write_text(MINIATURE, encoding="utf-8")
+    assert cli.main(["check", str(good)]) == 0
+    assert "mbb-miniature" in capsys.readouterr().out
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(MINIATURE.replace("cells: [24, 8]", "cells: [24]"), encoding="utf-8")
+    assert cli.main(["check", str(bad)]) == 2
+    assert "domain.cells" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_study_file_reproduces_the_example_script(tmp_path: Path) -> None:
+    """O arquivo de estudo entrega ao solver os mesmos números que ``ex02`` em miniatura."""
+    examples = str(ROOT / "examples")
+    if examples not in sys.path:
+        sys.path.insert(0, examples)
+    common = importlib.import_module("common")
+    ex02 = importlib.import_module("ex02_mbb_beam_2d")
+    parser = argparse.ArgumentParser()
+    common.add_common_arguments(
+        parser, {"volume_fraction": 0.5, "out": str(tmp_path / "script"), "lr": 2e-3}
+    )
+    args = parser.parse_args(["--out", str(tmp_path / "script")])
+    script = ex02.run(args, ex02.PRESETS["smoke"], verbose=False)
+
+    summary = run_study(parse_study(_data()), tmp_path / "file", verbose=False)
+    assert summary["grid"] == script["grid"]
+    assert summary["dimensionless"]["compliance_final"] == pytest.approx(
+        script["compliance_final"], rel=1e-9
+    )
+    assert summary["results"]["volume_fraction"] == pytest.approx(script["volume_fraction"], rel=1e-9)
+    assert summary["solid_components"] == script["solid_components"]
+    scale = summary["reference_scales"]["compliance_J"]
+    assert summary["results"]["compliance_final_J"] == pytest.approx(
+        script["compliance_final"] * scale, rel=1e-9
+    )
+    saved = json.loads((tmp_path / "file" / "mbb-miniature_summary.json").read_text("utf-8"))
+    assert saved["format"] == 1 and saved["manifest"]["tecton"] and saved["manifest"]["seed"] == 0

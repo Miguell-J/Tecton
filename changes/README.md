@@ -29,4 +29,4 @@ as history.
 | :--- | :--- | :--- | :--- |
 | [0001](0001-package-tecton/proposal.md) | Single import package `tecton` | M0 | accepted |
 | [0002](0002-release-v0.2.0/proposal.md) | Release v0.2.0 | M0 | accepted |
-| [0003](0003-study-interface/proposal.md) | Study interface, study file and command line | M0 | slice A done; B and C wait for G2 |
+| [0003](0003-study-interface/proposal.md) | Study interface, study file and command line | M0 | implemented for elasticity; waiting for the CI evidence |
