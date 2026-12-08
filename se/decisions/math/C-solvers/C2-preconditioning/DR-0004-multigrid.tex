@@ -177,23 +177,107 @@ in \code{tools/}, outside the engine, replaying the densities of the MBB study a
 resolutions and counting iterations, operator applications and time against the diagonal
 preconditioner. This is the method used for DR-0002 and is class M0.
 
+\subsection*{5.1 Measurement of 2026-12-08}
+
+The measurement was made with \code{tools/measure_multigrid.py} (change 0005) on the MBB study,
+seed 0, relative tolerance $10^{-10}$. A prototype of both cycles, written with sparse matrices
+outside the engine, was applied to the design at the start of every outer iteration and to the
+final one: 41 designs of the full study, 25 of the reduced one. The complete tables are in
+\code{evidence/multigrid-full.md} and \code{evidence/multigrid-quick.md}, next to this record.
+
+Mean conjugate gradient iterations per solve, full study. ``Work'' is the number of applications
+of the fine operator, the diagonal preconditioner taken as 1; cycles use one smoothing sweep
+before and one after.
+
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+  \toprule
+  & \multicolumn{2}{c}{Study grid} & \multicolumn{2}{c}{Twice as fine} &
+    \multicolumn{2}{c}{Twice as fine, sharper} \\
+  & \multicolumn{2}{c}{$120 \times 40$} & \multicolumn{2}{c}{$240 \times 80$} &
+    \multicolumn{2}{c}{$240 \times 80$} \\
+  Preconditioner & Iterations & Work & Iterations & Work & Iterations & Work \\
+  \midrule
+  Diagonal (today) & 1\,327 & 1.00 & 2\,658 & 1.00 & 2\,743 & 1.00 \\
+  B, rediscretised & 50 & 0.14 & 50 & 0.07 & 55 & 0.07 \\
+  C, Galerkin & 43 & 0.12 & 44 & 0.06 & 48 & 0.06 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+``Twice as fine'' is the same neural field sampled on a finer grid. ``Sharper'' also halves the
+interface width, so that it stays one cell wide, as it would be in a study run at that
+resolution; the shapes are still those found at the coarser one.
+
+What the numbers say:
+\begin{itemize}
+  \item On the study grid the iterations fall by a factor of 27 with B and 31 with C, and the
+        work by a factor of 7 with B and 8 with C.
+  \item Doubling the resolution doubles the iterations of the diagonal preconditioner and leaves
+        those of both cycles unchanged; with the sharper interface they rise by a tenth. The
+        advantage therefore grows with the size of the problem: a factor 14 in work at
+        $240 \times 80$.
+  \item The expectation of section 4.3, that B would weaken as members become thin, was not
+        borne out on this study. From the smooth initial design to the final one, B goes from 22
+        to 54 iterations and C from 22 to 46. C is better, by about 14\,\% in work.
+  \item Two sweeps instead of one lower the iterations (50 to 41 for B) and raise the work (0.14
+        to 0.19). One sweep is the better setting.
+  \item The largest eigenvalue of $D^{-1}A$ was at most 2.45 on every level of every design. The
+        value 2 that holds for the scalar Laplacian does not hold here, as section 4.2 warned.
+        With the damping set from this value no cycle lost positive definiteness in any solve.
+\end{itemize}
+
+Checks made inside the measurement: the prototype's matrix and the engine's matrix-free operator
+agree to $2 \times 10^{-16}$ on random vectors; with the diagonal preconditioner the engine's
+own solver and the prototype count the same iterations (1\,327 on average); every solve reached
+a true relative residual of $1.2 \times 10^{-10}$ or less.
+
+What the measurement does not show:
+\begin{itemize}
+  \item Time. The prototype runs on a processor with sparse matrices. How the work translates
+        into seconds on a GPU, and what the compilation costs, is known only after a matrix-free
+        implementation exists.
+  \item Three dimensions, diffusion, other studies and other seeds. One two-dimensional
+        elasticity study was measured.
+  \item A study actually run at $240 \times 80$. The refined grids reuse coarser shapes.
+\end{itemize}
+The mean count on the study grid was 1\,323 in a first run and 1\,327 in a second run of the same
+script on another machine of the same service: the study is not reproduced digit for digit
+across machines.
+
 \drrecommendation
 
-Do not choose between B and C yet. Authorise the measurement, then decide on its numbers.
+\textbf{Revised after the measurement: alternative B, with one smoothing sweep before and one
+after, for elasticity.} It captures almost all of the gain, and it needs only the density on
+each level and the matrix-free operator that already exists. Alternative C would save a further
+14\,\% of the work at the price of storing or re-deriving coarse operators, which is the part
+that conflicts with requirement TEC-ADJ-004.
 
-The expectation, stated as such and not as a result: B will be sufficient early in an
-optimisation, when the density is smooth, and will weaken as members become thin; C will hold
-longer at a higher cost per iteration.
+Conditions proposed with it:
+\begin{itemize}
+  \item it becomes the default only if, once implemented, a solve is faster in time on the
+        target hardware; otherwise it stays an option and the diagonal preconditioner the default;
+  \item diffusion gets the same preconditioner after the same measurement, which the prototype
+        does not yet cover;
+  \item a three-dimensional measurement is made with the prototype before the three-dimensional
+        implementation is relied on.
+\end{itemize}
 
-Two points are for the owner independently of the measurement:
+Three points are for the owner:
 \begin{enumerate}
-  \item whether storing a coarse stencil per node, or factorising a dense matrix on the coarsest
-        level, is compatible with the intent of requirement TEC-ADJ-004 (no assembled matrix with
-        one row per unknown), or whether that requirement should be reworded to state its
-        purpose, which is the memory budget;
-  \item whether a preconditioner that fails to be positive definite on some design may fall back
-        to the diagonal one automatically. That fallback changes which arithmetic is used from
-        one step to the next, and it overlaps with the failure policy of candidate DR-C03.
+  \item \textbf{The coarsest level.} The prototype solves it exactly by factorising a small
+        matrix (192 unknowns for the grids measured). That is an assembled matrix, though of
+        fixed small size. Either requirement TEC-ADJ-004 is reworded to state its purpose, the
+        memory budget, with an explicit size limit for such a matrix, or the coarsest level is
+        solved approximately by smoothing, which was not measured.
+  \item \textbf{The damping.} It can be a fixed number, safe for the largest eigenvalue measured
+        (for example $1/2$, giving $\omega\lambda_{\max} \le 1.23$), or estimated for each design
+        by a few power iterations. The first is simpler and rests on a measurement, not on a
+        proof; the second costs a few operator applications per solve.
+  \item \textbf{Fallback.} Whether a cycle that fails to be positive definite on some design may
+        fall back to the diagonal preconditioner automatically. The recommendation is no: the
+        solve fails as it does today (requirement TEC-ADJ-005) and the question is taken up with
+        the failure policy of candidate DR-C03.
 \end{enumerate}
 
 \drdecision

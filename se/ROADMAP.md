@@ -44,36 +44,36 @@ As of 2026-12-08.
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
 | Requirements | 39; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0`; 0003 study interface, study file and command line |
+| Changes accepted | 0001 package `tecton`; 0002 release `v0.2.0`; 0003 study file and command line; 0004 release `v0.3.0`; 0005 multigrid measurement |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0004 multigrid preconditioner: authorise the measurement, and two points on TEC-ADJ-004 and on fallback |
+| Decisions waiting for the owner | DR-0004 multigrid preconditioner: measured, recommendation is alternative B; choice of alternative and three points in its section 6 |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-0. **Check that DR-0004 builds to PDF.** Its first build in CI hung in the LaTeX installation step and
-   was cancelled; a second run was started and not checked. Run the workflow `Decision records` and
-   fix the record if LaTeX reports an error.
-1. **Owner decision on DR-0004, section 6.** Whether to authorise the measurement prototype, and
-   the two points on requirement TEC-ADJ-004 and on automatic fallback. Record it in section 7.
-2. **Measurement prototype** (M0, `tools/`, outside the engine), if authorised: multigrid cycles
-   with rediscretised and with Galerkin coarse operators, replayed on the densities of the MBB
-   study at 60 x 20 and 120 x 40, as `tools/measure_warm_start.py` did. Report iterations,
-   operator applications, compile time and time per solve against the diagonal preconditioner.
-   Establish the smoother damping for the elasticity operator before trusting any count
-   (DR-0004, section 4.2).
-3. **Owner decision between the alternatives of DR-0004**, on the numbers.
-4. **Implementation** of the chosen preconditioner as a change of class M1, with the verification
-   listed in DR-0004, section 8, and a new baseline tag.
-5. Then the other items of block 2: failure policy (candidate DR-C03), tolerance (DR-C04),
+1. **Owner decision on DR-0004.** Alternative A, B or C, and the three points of its section 6
+   (coarsest level and the wording of TEC-ADJ-004; fixed or estimated damping; fallback). Record
+   it in section 7 and in `decisions/README.md`. The record's PDF has not been built since it was
+   written: the owner builds PDFs on another machine; if LaTeX reports an error, fix the record.
+2. **Implementation of the chosen preconditioner** for elasticity, change of class M1, matrix-free
+   in JAX, next to `tecton/physics/modules/mac_multigrid.py`. `tools/mg_prototype.py` is the
+   reference: the new code must give the same iteration counts on the same systems. Verification
+   as in DR-0004, section 8. Record the technical performance measure "Krylov iterations per solve"
+   before and after, measure time per solve, and tag a new baseline.
+3. **The same measurement for diffusion and for a 3D elasticity case** (M0), by extending the
+   prototype: it is 2D-tested only, although written for any dimension.
+4. The other items of block 2: failure policy (candidate DR-C03), tolerance (candidate DR-C04),
    memory estimate before a study starts (M0).
+5. Block 2 exit needs a GPU: a 3D study at 48 cubed and the validation cases TEC-VAL-004 and
+   TEC-VAL-007. The development machine cannot run them; agree with the owner where they run.
 
-Done on 2026-12-08: block 1 closed and released as `v0.3.0`; decision record DR-0004 written.
+Done on 2026-12-08: block 1 closed and released as `v0.3.0`; DR-0004 written and measured
+(change 0005).
 
 ## Blocks
 
@@ -118,7 +118,7 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 | Work item | Class | Decision record |
 | :--- | :--- | :--- |
 | Start each linear solve from the previous solution | | DR-0002, decided: not done (measured saving 1.5 to 2 %) |
-| Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, proposed |
+| Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, proposed; measured: 1 327 iterations to about 50, flat under refinement |
 | Graded policy when a solve misses its tolerance | M2 | candidate DR-C03 |
 | Looser tolerance early in the optimisation | M2 | candidate DR-C04 |
 | Memory and time estimate before a study starts | M0 | none |

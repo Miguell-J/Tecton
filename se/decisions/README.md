@@ -32,7 +32,7 @@ A subsector folder is created when its first record is written.
 
 | Record | Title | Sector | Class |
 | :--- | :--- | :--- | :--- |
-| [DR-0004](math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) | A multigrid preconditioner for elasticity and diffusion. Recommends measuring two variants before choosing. | C2 | M1 |
+| [DR-0004](math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) | A multigrid preconditioner for elasticity and diffusion. Measured on 2026-12-08: 1 327 iterations fall to 50 (B) or 43 (C), and stay there when the grid is refined. Recommends B; three points for the owner in section 6. | C2 | M1 |
 
 ## Decided
 

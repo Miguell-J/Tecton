@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): a measurement, nothing in the engine changes |
-| Status | in progress |
+| Status | accepted, 2026-12-08 |
 | Opened | 2026-12-08 |
 | Decision it prepares | [DR-0004](../../se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) |
 | Risk addressed | R-01 |
