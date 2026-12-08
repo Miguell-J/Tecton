@@ -61,17 +61,15 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Close change 0006** (optional multigrid for elasticity). It was written on a machine that
-   cannot run JAX: read the CI run of its commit first and fix what fails. Then tick its tasks and
-   set it to accepted.
-2. **Finish the open tasks of change 0006**: a key in the study file that switches the option on
+1. **Finish the open tasks of change 0006** (the option itself passed CI on commit 4e35d1f, run
+   only by its tests on small grids): a key in the study file that switches the option on
    (ICD-003, optional key); `tools/measure_solver_time.py`, a script that times the diagonal
    against the multigrid preconditioner in 2D and 3D on whatever device JAX finds, for the owner
    to run on a GPU; the same cycle for diffusion.
-3. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. With
+2. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. With
    change 0006 the damping (point 2) has a proven bound, see the design of that change. Making
    the option the default is the M1 step and needs this decision and a new baseline.
-4. The other items of block 2: failure policy (candidate DR-C03), tolerance (candidate DR-C04),
+3. The other items of block 2: failure policy (candidate DR-C03), tolerance (candidate DR-C04),
    memory estimate before a study starts (M0). Each mathematical item gets its record first.
 
 ## To be run by the owner
