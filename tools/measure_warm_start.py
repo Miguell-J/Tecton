@@ -27,14 +27,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
 
-import common  # noqa: E402  (enables float64 and puts src/ on the path)
 import equinox as eqx  # noqa: E402
-import ex02_mbb_beam_2d as ex02  # noqa: E402
 import jax  # noqa: E402
 import jax.numpy as jnp  # noqa: E402
 import numpy as np  # noqa: E402
-from common import GeometryWeights, density, holes_sdf, init_model, make_problem  # noqa: E402
 
+import ex02_mbb_beam_2d as ex02  # noqa: E402
+from common import GeometryWeights, density, holes_sdf, init_model, make_problem  # noqa: E402
 from tecton.optim.augmented_lagrangian import ALConfig, update_al_state  # noqa: E402
 from tecton.optim.continuation import ContinuationSchedule  # noqa: E402
 from tecton.optim.trainer import Trainer, TrainerConfig  # noqa: E402

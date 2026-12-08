@@ -6,7 +6,8 @@
 \drsector{H. Units and scaling}
 \drsubsector{H1. Reference scales}
 \drclass{M0 for alternative B on the existing studies; M1 with an M2 hazard for alternative C}
-\drstatus{proposed}
+\drstatus{approved: alternative B}
+\drapproval{Project owner, 2026-12-08}
 \drdate{2026-12-08}
 \drrequirements{none today; a new requirement on units follows from the decision}
 
@@ -169,7 +170,18 @@ Three points are for the owner and are not recommended here:
 
 \drdecision
 
-\emph{To be filled in by the project owner.}
+\textbf{Alternative B}, with the reference scales taken from the study by default and written
+into every result file. Decided by the project owner on 2026-12-08, on the recommendation of
+section 6.
+
+The three points that section 6 left to the owner were not decided. Until they are, the
+implementation takes for each the option that changes nothing:
+\begin{enumerate}
+  \item the automatic reference scales cannot be overridden;
+  \item the regularisation weights stay dimensionless numbers, as today;
+  \item the study file accepts SI values only.
+\end{enumerate}
+Any of the three can be reopened with a new record.
 
 \drverification
 

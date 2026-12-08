@@ -46,24 +46,25 @@ As of 2026-12-08.
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 single import package `tecton`; 0002 release `v0.2.0` |
 | Release | `v0.2.0`, gate G4 passed ([`reviews/G4-release-v0.2.0.md`](reviews/G4-release-v0.2.0.md)) |
-| Decisions approved | DR-0001 engineering organisation |
-| Decisions proposed, waiting for the owner | DR-0002 warm start (measured: about 2 % saved, recommendation is to keep the cold start); DR-0003 units and reference scales |
+| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
+| Decisions waiting for the owner | none; gate G2 of change 0003 is open ([`reviews/G2-0003-study-interface.md`](reviews/G2-0003-study-interface.md)) |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Owner decisions.** Record the owner's decision in DR-0002 and DR-0003 (section 7 of each),
-   set their status, and move them to "Approved" or "Rejected" in `decisions/README.md`.
-2. **Public interface and command line** (M0), change 0003: after DR-0003 is decided. Block 1.
-3. **Gate review of block 1**, then block 2.
-4. **Block 2 starts with the preconditioner** (candidate DR-C02), because the warm-start
-   measurement shows that iteration counts come from conditioning, not from the starting point.
-   Write the decision record first.
+1. **Gate G2 of change 0003.** The owner reviews the design of the study file and the three
+   points listed in `changes/0003-study-interface/design.md`. Record the outcome in
+   `reviews/G2-0003-study-interface.md`.
+2. **Change 0003, slices B and C** (M0): reproduction manifest, study file, command line, units
+   by DR-0003 alternative B. Closes block 1 together with its gate review.
+3. **Block 2 starts with the preconditioner** (candidate DR-C02), because the warm-start
+   measurement shows that iteration counts come from conditioning, not from the starting point
+   (556 iterations at 60 x 20, 1 329 at 120 x 40). Write the decision record first.
 
-Done on 2026-12-08: release `v0.2.0`; warm-start measurement
-(`decisions/math/C-solvers/C3-initial-guess/evidence/`); decision record on units.
+Done on 2026-12-08: release `v0.2.0`; warm-start measurement and decision DR-0002; decision
+DR-0003; change 0003 slice A (`tecton.study`).
 
 ## Blocks
 
@@ -85,11 +86,11 @@ classified, reviewed and reproducible.
 | E3 | Specs layer and change flow; pilot change 0001 | M0 | done; one spec written, the rest on first change |
 | E4 | Requirements verification matrix generated and enforced by CI (`tools/rvm.py`) | M0 | done |
 | E5a | Single import package `tecton` | M0 | done (change 0001) |
-| E5b | Public interface for defining a study, command line `tecton run study.yaml`, schema of the study file (new ICD-003), reproduction manifest in every run artefact (closes the gaps listed in ICD-002) | M0 | waits for the units decision |
+| E5b | Change 0003. Slice A: study assembly in `tecton.study` (done). Slice B: reproduction manifest in every run artefact. Slice C: study file (new ICD-003), command line `tecton run study.yaml`, units by DR-0003 | M0 | slice A done; B and C wait for gate G2 |
 | E6 | Release `v0.2.0`: pinned dependencies, changelog, tag | M0 | done (change 0002) |
 | E8 | Gate review of the block | | after E5b |
 
-**Decisions needed.** Units and reference scales (DR-0003, proposed).
+**Decisions needed.** None mathematical. Gate G2 of change 0003 (format of the study file).
 
 **Exit.** `tecton run` reproduces the accepted validation cases from a study file; every run
 artefact records code version, dependency versions, seed and command; G3 and G4 signed.
@@ -107,7 +108,7 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 
 | Work item | Class | Decision record |
 | :--- | :--- | :--- |
-| Start each linear solve from the previous solution, with the stopping rule tied to a fixed reference | M1 | DR-0002, proposed; measured saving about 2 %, likely not worth doing |
+| Start each linear solve from the previous solution | | DR-0002, decided: not done (measured saving 1.5 to 2 %) |
 | Geometric multigrid preconditioner for elasticity and diffusion | M1 | candidate DR-C02 |
 | Graded policy when a solve misses its tolerance | M2 | candidate DR-C03 |
 | Looser tolerance early in the optimisation | M2 | candidate DR-C04 |

@@ -30,16 +30,15 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-| Record | Title | Sector | Class |
-| :--- | :--- | :--- | :--- |
-| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution. Measured on 2026-12-08 at two resolutions: 1.5 to 2 % of iterations saved; the recommendation is now to keep the cold start. | C3 | M1 |
-| [DR-0003](math/H-units/H1-reference-scales/DR-0003-units.tex) | Units and reference scales | H1 | M0 or M1, by alternative |
+None.
 
-## Approved
+## Decided
 
-| Record | Title | Class | Date |
-| :--- | :--- | :--- | :--- |
-| [DR-0001](DR-0001-engineering-organisation.md) | Engineering organisation of the repository | M0 | 2026-12-08 |
+| Record | Title | Sector | Class | Decision | Date |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [DR-0001](DR-0001-engineering-organisation.md) | Engineering organisation of the repository | | M0 | approved | 2026-12-08 |
+| [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution | C3 | M1 | alternative A: keep the cold start (measured saving 1.5 to 2 %) | 2026-12-08 |
+| [DR-0003](math/H-units/H1-reference-scales/DR-0003-units.tex) | Units and reference scales | H1 | M0 | alternative B: physical values in, dimensionless solve; three sub-points left open, see section 7 | 2026-12-08 |
 
 ## Candidates
 
