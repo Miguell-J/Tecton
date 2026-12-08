@@ -34,7 +34,7 @@ from tecton.optim.continuation import ContinuationParams
 from tecton.optim.trainer import Evaluation, Trainer, TrainResult
 from tecton.utils.grid import Grid
 
-NN_DTYPE = jnp.float32
+NN_DTYPE: Any = jnp.float32  # dtype da rede neural e da geometria
 
 PhysicsObjective = Callable[[jax.Array, jax.Array], tuple[jax.Array, dict[str, jax.Array]]]
 
