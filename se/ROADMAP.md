@@ -67,8 +67,7 @@ In order. Each is one change unless stated.
    default for elasticity and for diffusion without advection, the examples are rerun, the
    validation cases compared, and a new baseline is tagged.
 2. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
-   starts; the tool that checks that the engine holds no application names (TEC-ARC-001, the one
-   open requirement).
+   starts.
 3. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
    tolerance (candidate DR-C03) and tolerance early in the optimisation (candidate DR-C04).
    Measure first, as for DR-0002 and DR-0004.

@@ -405,14 +405,15 @@
     name that belongs to a specific engineering application.
   rationale: Domain names belong in studies, not in the engine.
   source: "CLAUDE.md, section 2.1"
-  method: inspection
+  method: test
   evidence:
-    - src/tecton/geom/
-    - src/tecton/optim/
-    - src/tecton/utils/
-    - src/tecton/physics/base.py
-  status: open
-  note: Not yet checked by a tool. A lint rule is planned with the traceability stage.
+    - tests/test_architecture.py::test_core_has_no_application_names
+    - tests/test_architecture.py::test_the_pattern_finds_what_it_should
+  status: linked
+  note: >-
+    Checked against a list of application words (wing, airfoil, beam, heat sink, cantilever,
+    bracket, MBB, nozzle). The list is a sample of the rule, not the rule; a new application adds
+    its words to the test.
 
 - id: TEC-ARC-002
   text: >-
