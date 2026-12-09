@@ -1,0 +1,46 @@
+name: Validation
+
+# Runs the example studies with each preconditioner, to compare verdicts, results and time
+# (change 0007, decision DR-0004). Started by hand; the comparison is made with
+# tools/compare_validation.py on the downloaded artefacts.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    name: ${{ matrix.case.id }} (${{ matrix.preconditioner }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        preconditioner: [auto, diagonal]
+        case:
+          - { id: ex01, script: ex01_thermal_sink_2d.py, args: "" }
+          - { id: ex01-connected, script: ex01_thermal_sink_2d.py, args: "--connected" }
+          - { id: ex02, script: ex02_mbb_beam_2d.py, args: "" }
+          - { id: ex04-thermo, script: ex04_multiphysics_2d.py, args: "--case thermo" }
+          - { id: ex04-fsi, script: ex04_multiphysics_2d.py, args: "--case fsi" }
+          - { id: ex05-quick, script: ex05_3d_showcase.py, args: "--quick" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" -c constraints.txt
+      - name: Run the study
+        run: >
+          python examples/${{ matrix.case.script }} ${{ matrix.case.args }}
+          --preconditioner ${{ matrix.preconditioner }} --out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.case.id }}--${{ matrix.preconditioner }}
+          path: |
+            out/*.json
+            out/*.png

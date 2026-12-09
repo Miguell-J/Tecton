@@ -249,7 +249,10 @@
     The PDE solve path complies. The optional spectral connectivity constraint
     (src/tecton/geom/spectral.py) assembles a sparse Laplacian and factorises it on the CPU at every
     evaluation. Removing the deviation changes how the eigenvalue is computed and is a
-    mathematical decision (see se/decisions/README.md, candidate DR-C05).
+    mathematical decision (see se/decisions/README.md, candidate DR-C05). Second deviation,
+    by decision DR-0004: the multigrid cycle factorises a dense matrix of its coarsest level,
+    limited to 3 000 unknowns whatever the size of the problem. Whether the requirement should be
+    reworded to state its purpose (the memory budget) is open with the project owner.
 
 - id: TEC-ADJ-005
   text: >-
@@ -508,13 +511,19 @@
 
 - id: TEC-PRE-001
   text: >-
-    A physics module shall use the diagonal preconditioner unless another one is requested when
-    the module is built.
-  rationale: A preconditioner changes the arithmetic of every result (class M1); it is never switched on silently.
-  source: "se/SEMP.md, section 5.5; changes/0006-elastic-multigrid-option/proposal.md"
+    The elasticity and diffusion modules shall precondition conjugate gradients with the multigrid
+    cycle when the grid can be coarsened, the supports survive on a coarser grid and the coarsest
+    level fits its size limit, and with the diagonal preconditioner otherwise or when the
+    diagonal one is requested; the choice shall be made when the module is built.
+  rationale: >-
+    Decision DR-0004, alternative B. A choice fixed at construction keeps a study on one
+    arithmetic from its first step to its last.
+  source: "se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex, section 7"
   method: test
   evidence:
-    - tests/test_q1_multigrid.py::test_default_keeps_the_diagonal_preconditioner
+    - tests/test_q1_multigrid.py::test_default_is_multigrid_where_the_grid_allows
+    - tests/test_q1_multigrid.py::test_default_converges_at_contrast_1e9_with_a_void_band
+    - tests/test_studyfile.py::test_preconditioner_key_selects_the_preconditioner
   status: linked
 
 - id: TEC-PRE-002

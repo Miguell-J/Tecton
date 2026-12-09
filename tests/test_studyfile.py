@@ -87,14 +87,18 @@ def test_a_key_that_yaml_reads_as_a_boolean_is_explained() -> None:
         parse_study(data)
 
 
-def test_preconditioner_key_switches_the_multigrid_option() -> None:
+def test_preconditioner_key_selects_the_preconditioner() -> None:
     data = _data()
-    assert parse_study(data).multigrid is False
+    assert parse_study(data).preconditioner == "auto"
+    assert build(parse_study(data))[1].multigrid is not None  # a grade 24 x 8 pode ser engrossada
+    data["physics"]["elasticity"]["solver"] = {"preconditioner": "diagonal"}
     assert build(parse_study(data))[1].multigrid is None
     data["physics"]["elasticity"]["solver"] = {"preconditioner": "multigrid"}
-    spec = parse_study(data)
-    assert spec.multigrid is True
-    assert build(spec)[1].multigrid is not None
+    assert build(parse_study(data))[1].multigrid is not None
+    data["domain"]["cells"] = [21, 7]
+    data["physics"]["elasticity"]["solver"] = {"preconditioner": "auto"}
+    assert build(parse_study(data))[1].multigrid is None  # grade ímpar: Jacobi, sem erro
+    data["domain"]["cells"] = [24, 8]
     data["physics"]["elasticity"]["solver"] = {"preconditioner": "magic"}
     with pytest.raises(StudyFileError, match=r"solver\.preconditioner"):
         parse_study(data)

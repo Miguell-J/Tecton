@@ -41,6 +41,7 @@ from common import (
     holes_sdf,
     init_model,
     make_problem,
+    multigrid_setting,
     plot_result,
     report_acceptance,
     save_json,
@@ -66,11 +67,17 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
-def build_thermo(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, Any]:
+def build_thermo(
+    res: int, multigrid: Any = "auto"
+) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, Any]:
     grid = Grid((2 * res, res), (0.0, 0.0), (2.0, 1.0))
     left = lambda x: np.isclose(x[..., 0], 0.0)  # noqa: E731
     thermal = Diffusion(
-        grid, dirichlet=left, source=Constant(1.0), conductivity=SIMP(1e-3, 1.0, 3.0)
+        grid,
+        dirichlet=left,
+        source=Constant(1.0),
+        conductivity=SIMP(1e-3, 1.0, 3.0),
+        multigrid=multigrid,
     )
     clamp = np.broadcast_to(left(grid.nodes_np())[..., None], (*grid.node_shape, 2))
     mech = LinearElasticity(
@@ -79,6 +86,7 @@ def build_thermo(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str,
         loads=nodal_point_load(grid, (2.0, 0.5), (0.0, -1.0)),
         youngs=SIMP(1e-4, 1.0, 3.0),
         poisson=0.3,
+        multigrid=multigrid,
         thermal_expansion=2e-3,
     )
     system = MultiPhysics(
@@ -102,7 +110,9 @@ def build_thermo(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str,
     return grid, system, physics_parts, "|deslocamento| (termo-mecânico)", None
 
 
-def build_fsi(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, DesignMask]:
+def build_fsi(
+    res: int, multigrid: Any = "auto"
+) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, DesignMask]:
     grid = Grid((3 * res, res), (0.0, 0.0), (3.0, 1.0))
 
     def uniform(x: np.ndarray) -> np.ndarray:
@@ -124,7 +134,12 @@ def build_fsi(res: int) -> tuple[Grid, MultiPhysics, Callable[..., Any], str, De
         np.isclose(grid.nodes_np()[..., 1], 0.0)[..., None], (*grid.node_shape, 2)
     )
     mech = LinearElasticity(
-        grid, dirichlet=bottom, youngs=SIMP(1e-4, 1.0, 3.0), poisson=0.3, design_mask=keep_fluid
+        grid,
+        dirichlet=bottom,
+        youngs=SIMP(1e-4, 1.0, 3.0),
+        poisson=0.3,
+        design_mask=keep_fluid,
+        multigrid=multigrid,
     )
     system = MultiPhysics(
         {"fluid": fluid, "mech": mech},
@@ -153,11 +168,11 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     outer = args.outer or preset["outer"]
     inner = args.inner or preset["inner"]
     if args.case == "thermo":
-        grid, _system, parts, field_title, mask = build_thermo(res)
+        grid, _system, parts, field_title, mask = build_thermo(res, multigrid_setting(args))
         target = holes_sdf(grid, (4, 2), 0.35)
         vf, constraint = args.volume_fraction, "inequality"
     else:
-        grid, _system, parts, field_title, mask = build_fsi(res)
+        grid, _system, parts, field_title, mask = build_fsi(res, multigrid_setting(args))
         target = box_sdf(jnp.asarray([1.5, 0.25]), jnp.asarray([0.3, 0.25]), rounding=0.05)
         vf, constraint = None, "equality"
     h = grid.min_spacing

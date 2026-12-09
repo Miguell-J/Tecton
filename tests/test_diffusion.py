@@ -123,6 +123,7 @@ def test_design_mask_and_high_contrast_conditioning() -> None:
         source=1.0,
         conductivity=SIMP(1e-9, 1.0, 3.0),
         design_mask=mask,
+        multigrid=False,
     )
     temp, info = mod.solve(_solid(grid))
     assert bool(info.converged), "Jacobi deve lidar com contraste 1e9"

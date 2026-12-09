@@ -6,7 +6,8 @@
 \drsector{C. Linear and nonlinear solvers}
 \drsubsector{C2. Preconditioning}
 \drclass{M1 (numerical) for alternatives B and C}
-\drstatus{proposed}
+\drstatus{approved: alternative B}
+\drapproval{Project owner, 2026-12-09}
 \drdate{2026-12-08}
 \drrequirements{TEC-ADJ-004, TEC-ADJ-005, TEC-NUM-003}
 
@@ -378,7 +379,36 @@ on point 1 above.
 
 \drdecision
 
-\emph{To be filled in by the project owner.}
+\textbf{Alternative B.} Decided by the project owner on 2026-12-09 (``follow alternative B''),
+after the measurements of sections 5.1 and 5.2.
+
+The owner's words name the alternative and nothing else. The three points of section 6 are
+therefore implemented as recommended there, and each can be reopened with a new record:
+\begin{enumerate}
+  \item \textbf{The coarsest level} is solved exactly, as in every measurement of this record.
+        Its dense matrix is limited to 3\,000 unknowns. The text of requirement TEC-ADJ-004 is
+        not changed; the bounded matrix is recorded there as a second deviation, and rewording
+        the requirement to state its purpose remains a question for the owner.
+  \item \textbf{The damping} is the proven bound of section 6.1.
+  \item \textbf{No fallback during a solve.} If conjugate gradients fails with the cycle, the
+        solve fails as before (TEC-ADJ-005).
+\end{enumerate}
+
+Two things in the implementation (change 0007) go beyond the letter of this record and are
+stated here so that they are not mistaken for decisions of the owner:
+\begin{itemize}
+  \item The default is ``the cycle where it applies'': it is used when the grid can be
+        coarsened, the supports survive on a coarser grid (section 6.1) and the coarsest level
+        fits the limit; otherwise the diagonal preconditioner is used. The choice is made once,
+        when the module is built, from the shape of the problem, and never during a solve, so it
+        is not the fallback of point 3. Diffusion with a coupled advection velocity keeps the
+        diagonal preconditioner.
+  \item Section 6 proposed to make the cycle the default only once it is shown to be faster on
+        the target hardware. It was shown faster on a processor (3 to 9 times, section 5.2) and
+        has not been timed on a GPU. The default was switched on that evidence. If the owner's
+        timing on a GPU says otherwise, the default is one argument
+        (\code{multigrid="auto"} in the two modules) and can be turned back with a new record.
+\end{itemize}
 
 \drverification
 

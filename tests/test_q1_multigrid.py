@@ -13,6 +13,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from tecton.geom.projection import DesignMask
 from tecton.physics.materials import SIMP, Constant
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
@@ -78,13 +79,39 @@ def _build(case: str, multigrid: Any, shape: tuple[int, ...]) -> Any:
 CASES = [("elasticity", (16, 8)), ("elasticity", (8, 4, 4)), ("diffusion", (16, 16)), ("diffusion", (8, 8, 8))]
 
 
-def test_default_keeps_the_diagonal_preconditioner() -> None:
-    for module in (_elastic(), _diffusion()):
-        assert module.multigrid is None
-        rho = _frame(module.grid.shape)
-        state = module.initial_state()
-        pre = module.preconditioner(rho, {}, jnp.asarray(3.0), state)
+def test_default_is_multigrid_where_the_grid_allows() -> None:
+    """Decisão DR-0004: o ciclo V é o padrão; Jacobi onde a grade não pode ser engrossada."""
+    for build, coarsenable, odd in ((_elastic, (16, 8), (15, 8)), (_diffusion, (16, 16), (15, 15))):
+        assert build("auto", coarsenable).multigrid is not None
+        assert build("auto", odd).multigrid is None  # sem erro: a escolha é feita na construção
+        plain = build(False, coarsenable)
+        assert plain.multigrid is None
+        rho = _frame(coarsenable)
+        state = plain.initial_state()
+        pre = plain.preconditioner(rho, {}, jnp.asarray(3.0), state)
         assert not callable(pre) and pre.shape == state.shape
+        with pytest.raises(ValueError, match="desconhecida"):
+            build("sempre", coarsenable)
+    grid = Grid((16, 16), (0.0, 0.0), (1.0, 1.0))
+    module = Diffusion(grid, dirichlet=lambda x: np.isclose(x[..., 0], 0.0), source=Constant(1.0))
+    assert module.multigrid is not None  # sem argumento: o padrão é "auto"
+
+
+def test_default_converges_at_contrast_1e9_with_a_void_band() -> None:
+    """O caso de contraste extremo de ``test_diffusion``, agora com o pré-condicionador padrão."""
+    grid = Grid((24, 24), (0.0, 0.0), (1.0, 1.0))
+    mask = DesignMask.from_predicates(grid, void=lambda x: (x[..., 1] > 0.4) & (x[..., 1] < 0.6))
+    module = Diffusion(
+        grid,
+        dirichlet=lambda x: x[..., 0] < 1e-12,
+        source=1.0,
+        conductivity=SIMP(1e-9, 1.0, 3.0),
+        design_mask=mask,
+    )
+    assert module.multigrid is not None
+    temp, info = module.solve(jnp.ones(grid.shape))
+    assert bool(info.converged)
+    assert bool(jnp.all(jnp.isfinite(temp)))
 
 
 @pytest.mark.parametrize("case,shape", CASES)

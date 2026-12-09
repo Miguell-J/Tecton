@@ -9,6 +9,8 @@ GPU: o grafo e os buffers vivos são os mesmos.
 
 from __future__ import annotations
 
+from typing import Any
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -23,7 +25,7 @@ from tecton.utils.grid import Grid
 T4_BYTES = 16 * 1024**3
 
 
-def _cantilever_3d(n: int, maxiter: int = 5000) -> LinearElasticity:
+def _cantilever_3d(n: int, maxiter: int = 5000, multigrid: Any = "auto") -> LinearElasticity:
     grid = Grid((2 * n, n, n), (0.0, 0.0, 0.0), (2.0, 1.0, 1.0))
     clamp = np.broadcast_to(
         np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 3)
@@ -35,6 +37,7 @@ def _cantilever_3d(n: int, maxiter: int = 5000) -> LinearElasticity:
         youngs=SIMP(1e-4, 1.0, 3.0),
         poisson=0.3,
         krylov=KrylovConfig("cg", maxiter=maxiter),
+        multigrid=multigrid,
     )
 
 
@@ -48,11 +51,11 @@ def _memory(fn, *args):  # type: ignore[no-untyped-def]
 
 @pytest.mark.slow
 def test_3d_elasticity_solve_converges_with_jacobi() -> None:
-    mod = _cantilever_3d(8)
+    mod = _cantilever_3d(8, multigrid=False)
     rho = jnp.full(mod.grid.shape, 0.6)
     disp, info = mod.solve(rho)
     assert bool(info.converged)
-    _, plain = _cantilever_3d(8).solve(rho, u0=None)  # mesmo problema (controle)
+    _, plain = _cantilever_3d(8, multigrid=False).solve(rho, u0=None)  # mesmo problema (controle)
     assert int(info.krylov_iterations) == int(plain.krylov_iterations)
     reactions = mod.reactions(disp, rho)
     np.testing.assert_allclose(jnp.sum(reactions, axis=(0, 1, 2)), [0.0, 0.0, 1.0], atol=1e-7)

@@ -160,7 +160,7 @@ def main() -> int:
         @partial(jax.jit, static_argnums=(3,))
         def engine(rho: jax.Array, pen: jax.Array, probe: jax.Array, solve: bool) -> tuple:
             r0, operator = jax.linearize(lambda u: mod.residual(u, rho, {}, pen), u_init)
-            diag = mod.preconditioner(rho, {}, pen, u_init)
+            diag = mod.jacobi_inverse(rho, {}, pen)  # the diagonal one, whatever the default
             its, ok = jnp.asarray(0), jnp.asarray(True)
             if solve:
                 _, info = krylov_solve(operator, -r0, mod.krylov, diag)

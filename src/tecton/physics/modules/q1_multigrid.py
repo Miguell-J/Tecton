@@ -1,5 +1,5 @@
 """Ciclo V geométrico para problemas Q1 em grade estruturada (elasticidade e difusão) —
-pré-condicionador opcional do gradiente conjugado.
+pré-condicionador do gradiente conjugado (padrão quando aplicável; decisão DR-0004).
 
 Ref: se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex (alternativa B).
 Protótipo de referência, com matrizes esparsas: ``tools/mg_prototype.py``.
@@ -291,3 +291,34 @@ class Q1Multigrid(eqx.Module):
             coarse_sweeps=self.options.coarse_sweeps,
             scalar=self.scalar,
         )
+
+
+MultigridSetting = bool | MultigridOptions | Literal["auto"]
+
+
+def make_multigrid(
+    setting: MultigridSetting,
+    shape: tuple[int, ...],
+    spacing: tuple[float, ...],
+    dirichlet_mask: np.ndarray,
+    stiffness_ref: np.ndarray,
+) -> Q1Multigrid | None:
+    """Resolve a opção ``multigrid`` de um módulo físico (decisão DR-0004).
+
+    * ``"auto"`` (padrão dos módulos): o ciclo V quando a grade e os apoios permitem engrossar e
+      o nível mais grosso cabe no limite; caso contrário ``None``, isto é, Jacobi. A escolha é
+      feita uma vez, na construção, pela forma do problema — nunca durante um solve;
+    * ``True`` ou ``MultigridOptions``: o ciclo V, com erro se não for possível;
+    * ``False``: Jacobi.
+    """
+    if setting is False:
+        return None
+    if isinstance(setting, str):
+        if setting != "auto":
+            raise ValueError(f"multigrid: opção desconhecida {setting!r}")
+        try:
+            return Q1Multigrid(shape, spacing, dirichlet_mask, stiffness_ref)
+        except ValueError:
+            return None
+    options = setting if isinstance(setting, MultigridOptions) else None
+    return Q1Multigrid(shape, spacing, dirichlet_mask, stiffness_ref, options)

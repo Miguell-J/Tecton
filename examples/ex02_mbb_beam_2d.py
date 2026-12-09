@@ -41,6 +41,7 @@ from common import (
     holes_sdf,
     init_model,
     make_problem,
+    multigrid_setting,
     plot_result,
     report_acceptance,
     save_json,
@@ -61,7 +62,7 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
-def build_module(grid: Grid) -> LinearElasticity:
+def build_module(grid: Grid, multigrid: Any = "auto") -> LinearElasticity:
     nodes = grid.nodes_np()
     supports = np.zeros((*grid.node_shape, 2), bool)
     supports[..., 0] = np.isclose(nodes[..., 0], grid.lower[0])  # simetria
@@ -76,6 +77,7 @@ def build_module(grid: Grid) -> LinearElasticity:
         youngs=SIMP(1e-4, 1.0, 3.0),
         poisson=0.3,
         model="plane_stress",
+        multigrid=multigrid,
     )
 
 
@@ -87,7 +89,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     inner = args.inner or preset["inner"]
     vf = args.volume_fraction
     grid = Grid((3 * res, res), (0.0, 0.0), (3.0, 1.0))
-    module = build_module(grid)
+    module = build_module(grid, multigrid_setting(args))
     h = grid.min_spacing
     model = init_model(
         grid,

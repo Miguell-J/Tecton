@@ -42,6 +42,7 @@ from common import (
     holes_sdf,
     init_model,
     make_problem,
+    multigrid_setting,
     plot_result,
     report_acceptance,
     save_json,
@@ -68,9 +69,10 @@ def sink_predicate(x: np.ndarray) -> np.ndarray:
     return np.isclose(x[..., 0], 0.0) & (np.abs(x[..., 1] - 0.5) <= SINK_HALF_WIDTH + 1e-12)
 
 
-def build_module(grid: Grid) -> Diffusion:
+def build_module(grid: Grid, multigrid: Any = "auto") -> Diffusion:
     return Diffusion(
         grid,
+        multigrid=multigrid,
         dirichlet=sink_predicate,
         dirichlet_value=0.0,
         source=Constant(1.0),
@@ -86,7 +88,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     inner = args.inner or preset["inner"]
     vf = args.volume_fraction
     grid = Grid((res, res), (0.0, 0.0), (1.0, 1.0))
-    module = build_module(grid)
+    module = build_module(grid, multigrid_setting(args))
     h = grid.min_spacing
     model = init_model(
         grid,

@@ -7,12 +7,18 @@ the problem being solved.
 
 ## [Unreleased]
 
+### Changed
+
+- **Class M1, decision DR-0004.** The default preconditioner of linear elasticity and of diffusion
+  is now the geometric multigrid cycle wherever the grid and the supports allow it
+  (`multigrid="auto"`). Results change in their last digits. `multigrid=False`,
+  `--preconditioner diagonal` in the examples or `preconditioner: diagonal` in a study file give
+  the earlier arithmetic. (Change 0007.)
+
 ### Added
 
 - Optional geometric multigrid preconditioner for linear elasticity and for diffusion:
-  `LinearElasticity(..., multigrid=True)`, `Diffusion(..., multigrid=True)`, or
-  `physics.elasticity.solver.preconditioner: multigrid` in a study file. Off by default; no
-  existing result changes. (Change 0006, decision record DR-0004, not yet decided.)
+  `q1_multigrid`, with the study-file key `physics.elasticity.solver.preconditioner`. (Change 0006.)
 - `tools/measure_solver_time.py`: times the two preconditioners on the device at hand.
 - `tools/mg_prototype.py` and `tools/measure_multigrid.py`: reference prototype and measurement of
   multigrid preconditioners. (Change 0005.)

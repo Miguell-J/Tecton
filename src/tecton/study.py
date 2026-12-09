@@ -88,6 +88,11 @@ def holes_sdf(
     return fn
 
 
+def multigrid_setting(args: Any) -> Any:
+    """Opção ``multigrid`` dos módulos a partir de ``--preconditioner`` (padrão: ``"auto"``)."""
+    return False if getattr(args, "preconditioner", "auto") == "diagonal" else "auto"
+
+
 def add_common_arguments(parser: Any, defaults: dict[str, Any]) -> None:
     """Argumentos de linha de comando comuns (ajuste sem editar código)."""
     constraint = parser.add_mutually_exclusive_group()
@@ -120,6 +125,12 @@ def add_common_arguments(parser: Any, defaults: dict[str, Any]) -> None:
     parser.add_argument("--beta-eik", type=float, default=defaults.get("beta_eik", 0.1))
     parser.add_argument("--beta-curv", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--preconditioner",
+        choices=("auto", "diagonal"),
+        default="auto",
+        help="auto: multigrid quando a grade permite (padrão); diagonal: Jacobi",
+    )
     parser.add_argument("--out", type=Path, default=Path(defaults["out"]))
 
 

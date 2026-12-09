@@ -19,7 +19,11 @@ Decision record DR-0003 (units) takes precedence over this document.
 ### 1.3 Responsibility and change authority
 
 Adding an optional key is class M0. Changing the meaning of an existing key, or of a default,
-changes what existing files compute and needs a new format version.
+changes what existing files compute and needs a new format version. One exception has been made:
+decision DR-0004 (class M1, 2026-12-09) changed the default preconditioner from `diagonal` to
+`auto` within format version 1. It alters the last digits of results, not their meaning; a file
+that needs the earlier arithmetic states `preconditioner: diagonal`. A result is tied to the code
+version by its manifest.
 
 ## 2.0 Documents
 
@@ -68,7 +72,7 @@ error whose message names the key by its path, for example `domain.cells`.
 | `physics.elasticity.material.exponent` | no | Start and end of the exponent continuation | `[1.0, 3.0]` |
 | `physics.elasticity.material.exponent_step` | no | Increase of the exponent per outer iteration | `0.25` |
 | `physics.elasticity.material.floor` | no | Stiffness of the void relative to the solid | `1.0e-4` |
-| `physics.elasticity.solver.preconditioner` | no | `diagonal` or `multigrid` (the optional cycle of decision record DR-0004; it changes the last digits of the results of that run) | `diagonal` |
+| `physics.elasticity.solver.preconditioner` | no | `auto` (multigrid when the grid and the supports allow, else diagonal), `diagonal`, or `multigrid` (an error if it does not apply). The summary records which one ran. | `auto` |
 | `physics.elasticity.supports[]` | yes | `at` and `fix`, see below | |
 | `physics.elasticity.loads[]` | yes | `at: {point: [...]}` and `force: [...]` | |
 | `objective.minimise` | yes | `compliance` | |

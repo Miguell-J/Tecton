@@ -106,7 +106,7 @@ def main() -> int:
 
         r0, operator = jax.linearize(residual, u_init)
         b = -r0
-        diag = module.preconditioner(rho_eff, {}, pen, u_init)
+        diag = module.jacobi_inverse(rho_eff, {}, pen)  # the diagonal one, whatever the default
         x_cold, cold = krylov_solve(operator, b, krylov, diag)
         theta = tree_norm(tree_sub(b, operator(x0))) / tree_norm(b)
         x_warm, warm = krylov_solve(operator, b, krylov, diag, x0)

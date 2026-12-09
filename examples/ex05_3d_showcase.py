@@ -36,6 +36,7 @@ from common import (
     holes_sdf,
     init_model,
     make_problem,
+    multigrid_setting,
     report_acceptance,
     run_with_checkpoints,
     save_json,
@@ -62,13 +63,18 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
-def build_module(grid: Grid) -> LinearElasticity:
+def build_module(grid: Grid, multigrid: Any = "auto") -> LinearElasticity:
     clamp = np.broadcast_to(
         np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 3)
     )
     load = nodal_point_load(grid, (grid.upper[0], 0.5, 0.0), (0.0, 0.0, -1.0))
     return LinearElasticity(
-        grid, dirichlet=clamp, loads=load, youngs=SIMP(1e-4, 1.0, 3.0), poisson=0.3
+        grid,
+        dirichlet=clamp,
+        loads=load,
+        youngs=SIMP(1e-4, 1.0, 3.0),
+        poisson=0.3,
+        multigrid=multigrid,
     )
 
 
@@ -130,7 +136,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     inner = args.inner or preset["inner"]
     vf = args.volume_fraction
     grid = Grid((2 * res, res, res), (0.0, 0.0, 0.0), (2.0, 1.0, 1.0))
-    module = build_module(grid)
+    module = build_module(grid, multigrid_setting(args))
     h = grid.min_spacing
     model = init_model(
         grid,

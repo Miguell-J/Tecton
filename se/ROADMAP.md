@@ -52,20 +52,18 @@ As of 2026-12-08.
 | Changes accepted | 0001 package `tecton`; 0002 release `v0.2.0`; 0003 study file and command line; 0004 release `v0.3.0`; 0005 multigrid measurement; 0006 optional multigrid for elasticity and diffusion |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
-| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
+| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0004 multigrid preconditioner: measured, recommendation is alternative B; choice of alternative and three points in its section 6 |
+| Decisions waiting for the owner | none. Two questions noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the default after timing on a GPU |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. The
-   record now holds the measurements for elasticity and diffusion, the timing on a processor and
-   the proof of the damping bound. If B is chosen: a change of class M1 makes the option the
-   default for elasticity and for diffusion without advection, the examples are rerun, the
-   validation cases compared, and a new baseline is tagged.
+1. **Close change 0007** (multigrid as the default, class M1). Read its `tasks.md`: CI, the
+   comparison of the example studies with both preconditioners, the new baseline. A test that
+   fails with the new default is a finding to examine, not a test to adjust.
 2. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
    starts.
 3. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its

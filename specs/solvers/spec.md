@@ -2,18 +2,35 @@
 
 ## Purpose
 
-How the linear systems of the physics modules are preconditioned. Written with change 0006; the
-rest of the solver behaviour is described by requirements TEC-ADJ-001 to 006.
+How the linear systems of the physics modules are preconditioned. Written with changes 0006 and
+0007; the rest of the solver behaviour is described by requirements TEC-ADJ-001 to 006.
 
-## Requirement: the diagonal preconditioner is the default (TEC-PRE-001)
+## Requirement: multigrid where it applies, chosen at construction (TEC-PRE-001)
 
-A physics module shall use the diagonal preconditioner unless another one is requested when the
-module is built.
+The elasticity and diffusion modules shall precondition conjugate gradients with the multigrid
+cycle when the grid can be coarsened, the supports survive on a coarser grid and the coarsest level
+fits its size limit, and with the diagonal preconditioner otherwise or when the diagonal one is
+requested; the choice shall be made when the module is built. (Decision DR-0004.)
 
-### Scenario: elasticity without the option
-- Given a `LinearElasticity` module built without the `multigrid` argument
+### Scenario: a grid that can be coarsened
+- Given a module built without the `multigrid` argument on a 16 x 8 grid
+- When it is built
+- Then it holds a multigrid cycle
+
+### Scenario: a grid that cannot
+- Given a module built without the argument on a 15 x 8 grid
+- When it is built
+- Then it holds no cycle and uses the diagonal preconditioner, without an error
+
+### Scenario: the diagonal preconditioner on request
+- Given a module built with `multigrid=False`, or a study file with `preconditioner: diagonal`
 - When its preconditioner is requested
-- Then it is the array of inverse diagonal entries, as before change 0006
+- Then it is the array of inverse diagonal entries
+
+### Scenario: extreme contrast
+- Given a diffusion problem with conductivity contrast 1e9 and a void band across the domain
+- When it is solved with the default preconditioner
+- Then the solve converges
 
 ## Requirement: the multigrid cycle is symmetric positive definite (TEC-PRE-002)
 
