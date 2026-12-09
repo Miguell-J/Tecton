@@ -61,7 +61,8 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Close change 0007** (multigrid as the default, class M1). Read its `tasks.md`: CI, the
+1. **Close change 0007** (multigrid as the default, class M1). It is on `main` and **not yet
+   verified**: work stopped before its CI and validation runs were read. Read its `tasks.md`: CI, the
    comparison of the example studies with both preconditioners, the new baseline. A test that
    fails with the new default is a finding to examine, not a test to adjust.
 2. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study

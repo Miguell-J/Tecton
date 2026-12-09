@@ -29,6 +29,7 @@ from tecton.optim.continuation import ContinuationSchedule
 from tecton.optim.trainer import Trainer, TrainerConfig
 from tecton.physics.materials import SIMP
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
+from tecton.physics.modules.q1_multigrid import MultigridSetting
 from tecton.utils.grid import Grid
 
 FORMAT = 1
@@ -389,6 +390,12 @@ def reference_scales(spec: StudySpec) -> Scales:
     return Scales(min(spec.size), spec.youngs, force, spec.ndim)
 
 
+def _multigrid_setting(preconditioner: str) -> MultigridSetting:
+    if preconditioner == "diagonal":
+        return False
+    return True if preconditioner == "multigrid" else "auto"
+
+
 def build(spec: StudySpec) -> tuple[Grid, LinearElasticity, Scales]:
     """Monta a grade e o módulo físico do problema adimensional."""
     scales = reference_scales(spec)
@@ -425,7 +432,7 @@ def build(spec: StudySpec) -> tuple[Grid, LinearElasticity, Scales]:
         youngs=SIMP(spec.floor, 1.0, spec.exponent[1]),
         poisson=spec.poisson,
         model=spec.model,
-        multigrid={"auto": "auto", "diagonal": False, "multigrid": True}[spec.preconditioner],
+        multigrid=_multigrid_setting(spec.preconditioner),
     )
     return grid, module, scales
 
