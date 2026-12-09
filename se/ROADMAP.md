@@ -47,9 +47,9 @@ As of 2026-12-08.
 | :--- | :--- |
 | Baseline | `v0.1.0-baseline`; 239 fast and 18 slow tests recorded in `se/baseline/` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 39; see the verification matrix of the latest CI run |
+| Requirements | 43; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 package `tecton`; 0002 release `v0.2.0`; 0003 study file and command line; 0004 release `v0.3.0`; 0005 multigrid measurement |
+| Changes accepted | 0001 package `tecton`; 0002 release `v0.2.0`; 0003 study file and command line; 0004 release `v0.3.0`; 0005 multigrid measurement; 0006 optional multigrid for elasticity and diffusion |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B (three sub-points open, section 7 of the record) |
@@ -61,16 +61,20 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Finish the open tasks of change 0006** (the option itself passed CI on commit 4e35d1f, run
-   only by its tests on small grids): a key in the study file that switches the option on
-   (ICD-003, optional key); `tools/measure_solver_time.py`, a script that times the diagonal
-   against the multigrid preconditioner in 2D and 3D on whatever device JAX finds, for the owner
-   to run on a GPU; the same cycle for diffusion.
-2. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. With
-   change 0006 the damping (point 2) has a proven bound, see the design of that change. Making
-   the option the default is the M1 step and needs this decision and a new baseline.
-3. The other items of block 2: failure policy (candidate DR-C03), tolerance (candidate DR-C04),
-   memory estimate before a study starts (M0). Each mathematical item gets its record first.
+1. **Owner decision on DR-0004.** Alternative A, B or C and the points of its section 6. The
+   record now holds the measurements for elasticity and diffusion, the timing on a processor and
+   the proof of the damping bound. If B is chosen: a change of class M1 makes the option the
+   default for elasticity and for diffusion without advection, the examples are rerun, the
+   validation cases compared, and a new baseline is tagged.
+2. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
+   starts; the tool that checks that the engine holds no application names (TEC-ARC-001, the one
+   open requirement).
+3. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
+   tolerance (candidate DR-C03) and tolerance early in the optimisation (candidate DR-C04).
+   Measure first, as for DR-0002 and DR-0004.
+4. Work that may run in parallel and needs no decision: the study file for diffusion studies and
+   the manifest in the example scripts (block 5b); the read-only viewer (block 5a); vectorised
+   persistence pairing, if results stay identical, and the benchmark suite (block 3).
 
 ## To be run by the owner
 
@@ -79,12 +83,14 @@ Nothing here blocks the implementer.
 | What | Why | How |
 | :--- | :--- | :--- |
 | Build the PDFs of DR-0004 (and of DR-0002, DR-0003 as amended) | Never built since they were last edited | `latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`, or the workflow `Decision records` |
-| Time the multigrid option on a GPU | DR-0004 could not measure time | `tools/measure_solver_time.py`, once written (next action 2) |
+| Time the multigrid option on a GPU | DR-0004 has times on a processor only | `python tools/measure_solver_time.py --large --out measurement` on Colab; send back `measurement/solver-time.md` |
+| A full study with the multigrid option | The option was run only by tests and by the timing script | `tecton run` on a study file with `physics.elasticity.solver.preconditioner: multigrid`, and the same file without it, to compare verdict and time |
 | A 3D study at 48 cubed on a 16 GB GPU | Exit criterion of block 2 | `examples/ex05_3d_showcase.py` on Colab |
 | Validation cases TEC-VAL-004 (Navier-Stokes) and TEC-VAL-007 (3D) | Never run in full | `examples/ex03_fluid_obstacle_2d.py --navier-stokes`, `examples/ex05_3d_showcase.py` |
 
-Done on 2026-12-08: block 1 closed and released as `v0.3.0`; DR-0004 written and measured (change
-0005); optional multigrid for elasticity written (change 0006, not yet accepted).
+Done on 2026-12-08 and 09: block 1 closed and released as `v0.3.0`; DR-0004 written and measured
+(change 0005); optional multigrid for elasticity and diffusion, study-file key and timing script
+(change 0006).
 
 ## Blocks
 

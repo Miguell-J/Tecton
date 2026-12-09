@@ -20,7 +20,7 @@ permissions:
 jobs:
   along-a-study:
     if: inputs.what != 'solver-time'
-    name: ${{ inputs.what }} ${{ inputs.what == 'multigrid' && inputs.study || '' }} (${{ matrix.preset }})
+    name: Along a study (${{ matrix.preset }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

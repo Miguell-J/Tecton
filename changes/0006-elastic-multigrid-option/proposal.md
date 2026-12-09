@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 as delivered: the option is off by default and no computed number changes. Switching it on in a study is M1 and is the subject of DR-0004, which is not decided. |
-| Status | in progress: waiting for the CI evidence of the second part (diffusion, study-file key, level rule, timing script) |
+| Status | accepted, 2026-12-09. The option stays off by default; switching the default is DR-0004. |
 | Opened | 2026-12-08 |
 | Decision it serves | [DR-0004](../../se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex), alternative B |
 | Risk addressed | R-01 |

@@ -245,6 +245,56 @@ The mean count on the study grid was 1\,323 in a first run and 1\,327 in a secon
 script on another machine of the same service: the study is not reproduced digit for digit
 across machines.
 
+\subsection*{5.2 Measurements of 2026-12-09: diffusion, three dimensions, and time}
+
+\paragraph{Diffusion.} The same prototype on the thermal sink study
+(\code{examples/ex01_thermal_sink_2d.py}, 41 designs, \code{evidence/multigrid-sink-full.md}),
+with one smoothing sweep before and after:
+
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+  \toprule
+  & \multicolumn{2}{c}{Study grid $80 \times 80$} & \multicolumn{2}{c}{$160 \times 160$} &
+    \multicolumn{2}{c}{$160 \times 160$, sharper} \\
+  Preconditioner & Iterations & Work & Iterations & Work & Iterations & Work \\
+  \midrule
+  Diagonal (today) & 460 & 1.00 & 921 & 1.00 & 902 & 1.00 \\
+  B, rediscretised & 27 & 0.22 & 28 & 0.11 & 30 & 0.12 \\
+  C, Galerkin & 24 & 0.19 & 24 & 0.10 & 26 & 0.10 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+The picture is that of elasticity: the diagonal preconditioner doubles with the resolution, the
+cycles do not move, and C is ahead of B by about a tenth. The cycle here has four levels, not
+five: coarsening stops at $10 \times 10$ cells, where the sink is still present (section 6.1).
+
+\paragraph{Time, and three dimensions, with the engine's own code.} Alternative B was then
+written in the engine as an option (change 0006) and timed with
+\code{tools/measure_solver_time.py} on the processor of the test service, not on a GPU
+(\code{evidence/solver-time-cpu.md}). One evaluation is the compliance with its adjoint gradient,
+that is, one forward and one adjoint solve; the design is a fixed frame of solid bars two cells
+wide in near-void material, harder than the designs of the studies.
+
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  & \multicolumn{2}{c}{Iterations} & \multicolumn{2}{c}{Seconds per evaluation} & \\
+  Case & Diagonal & Multigrid & Diagonal & Multigrid & Faster by \\
+  \midrule
+  Elasticity $120 \times 40$ & 1\,740 & 110 & 0.37 & 0.10 & 3.6 \\
+  Elasticity $240 \times 80$ & 3\,190 & 115 & 3.35 & 0.43 & 7.9 \\
+  Elasticity $48 \times 24 \times 24$ & 2\,280 & 159 & 10.8 & 2.8 & 3.8 \\
+  Diffusion $128 \times 128$ & 663 & 19 & 0.37 & 0.04 & 9.5 \\
+  Diffusion $32 \times 32 \times 32$ & 246 & 22 & 0.47 & 0.16 & 2.9 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+All solves converged and the two preconditioners returned the same compliance. The first call,
+which includes compilation, took between 1.8 and 5.6 seconds with the cycle and between 0.9 and
+12 seconds with the diagonal preconditioner. This is one run on a shared processor: the ratios
+are an indication. On a GPU they are still unknown, and the owner can obtain them with the same
+script.
+
 \drrecommendation
 
 \textbf{Revised after the measurement: alternative B, with one smoothing sweep before and one
@@ -262,6 +312,11 @@ Conditions proposed with it:
   \item a three-dimensional measurement is made with the prototype before the three-dimensional
         implementation is relied on.
 \end{itemize}
+\emph{Status of these conditions on 2026-12-09 (section 5.2).} The diffusion measurement was
+made and gave the same picture, so the recommendation extends to diffusion without advection.
+Three dimensions were measured with the engine's code on one fixed design, not along a study.
+Time was measured on a processor, where the cycle was 3 to 9 times faster; on the target GPU it
+is not yet known, so the first condition stands.
 
 Three points are for the owner:
 \begin{enumerate}
@@ -273,12 +328,53 @@ Three points are for the owner:
   \item \textbf{The damping.} It can be a fixed number, safe for the largest eigenvalue measured
         (for example $1/2$, giving $\omega\lambda_{\max} \le 1.23$), or estimated for each design
         by a few power iterations. The first is simpler and rests on a measurement, not on a
-        proof; the second costs a few operator applications per solve.
+        proof; the second costs a few operator applications per solve. \emph{Added on 2026-12-09:}
+        a third way, with a proof, is given in section 6.1 below and is what the optional
+        implementation of change 0006 uses.
   \item \textbf{Fallback.} Whether a cycle that fails to be positive definite on some design may
         fall back to the diagonal preconditioner automatically. The recommendation is no: the
         solve fails as it does today (requirement TEC-ADJ-005) and the question is taken up with
         the failure policy of candidate DR-C03.
 \end{enumerate}
+
+\subsection*{6.1 Two facts established while writing the optional implementation (2026-12-09)}
+
+Alternative B now exists in the engine as an option that is off by default (change 0006), so
+that it can be timed. Writing it settled two things that this record had left to measurement.
+
+\begin{claim}[a bound for the damping]
+Let $A = \sum_e E_e K_e$ with $E_e > 0$, let $D = \operatorname{diag}(A)$, and let
+$\mu = \lambda_{\max}(D_e^{-1} K_e)$ for the reference element, $D_e = \operatorname{diag}(K_e)$.
+Then $\lambda_{\max}(D^{-1}A) \le \mu$, for any density and any set of prescribed unknowns.
+\end{claim}
+\begin{proof}
+For one element, $\mathbf{x}_e^T K_e \mathbf{x}_e \le \mu\, \mathbf{x}_e^T D_e \mathbf{x}_e$ by
+the definition of $\mu$. Multiply by $E_e > 0$ and sum over the elements: the left side is
+$\mathbf{x}^T A \mathbf{x}$ and the right side is $\mu\,\mathbf{x}^T D \mathbf{x}$, because the
+diagonal of an assembled matrix is the assembly of the diagonals. Prescribing unknowns restricts
+$\mathbf{x}$ to a subspace and keeps the diagonal entries, so the inequality survives.
+\end{proof}
+Every level of alternative B is a rediscretisation with the same element, so the bound holds on
+every level. The damping $\omega = \tfrac{4}{3}/\mu$ is computed once from the reference element
+and guarantees $\omega\lambda_{\max} \le \tfrac43$. For plane stress with $\nu = 0.3$ on square
+cells $\mu = 2.89$ and $\omega = 0.46$, against a measured largest eigenvalue of $2.45$; the bound
+is not sharp. On the synthetic design of the prototype the smaller damping costs about
+$4\,\%$ more iterations (41 to 43 and 73 to 76). The claim does not cover alternative C, whose
+coarse operators are not sums over elements of this form.
+
+\paragraph{The number of levels follows the supports.}
+A coarse unknown is prescribed when the fine one at the same node is, so a support narrower than
+a coarse cell disappears on the coarse grid and can leave a singular coarse problem. With
+$E_e > 0$ everywhere the kernel of the unsupported operator is known: constants for a scalar
+field, rigid motions for a displacement field. The supported problem is non-singular if and only
+if no non-zero element of that kernel vanishes on all prescribed unknowns, that is, if the
+kernel restricted to the prescribed unknowns has full rank. The implementation checks this rank
+for each candidate level and stops coarsening at the last level that passes. The thermal example,
+whose sink is a tenth of an edge, stops at $10 \times 10$ cells.
+
+\paragraph{The coarsest level without a matrix,} by eight smoothing sweeps instead of the exact
+solve, about doubled the iterations on the synthetic design (43 to 94 and 76 to 137). This bears
+on point 1 above.
 
 \drdecision
 
