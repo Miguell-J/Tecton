@@ -34,7 +34,7 @@ EIGEN_MARGIN = 1.05  # Lanczos estimates lambda_max from below
 
 
 def assemble(stiffness: np.ndarray, ke: np.ndarray) -> sp.csr_matrix:
-    """Global matrix over all degrees of freedom; ``stiffness`` is E per cell, ``ke`` is for E = 1.
+    """Global matrix over all unknowns; ``stiffness`` is the coefficient per cell, ``ke`` is for 1.
 
     Degrees of freedom are ordered as the engine orders them: node index in C order, then
     component. Element corners are in lexicographic order of their binary offsets.
@@ -48,14 +48,15 @@ def assemble(stiffness: np.ndarray, ke: np.ndarray) -> sp.csr_matrix:
         for off in itertools.product((0, 1), repeat=ndim)
     ]
     nodes = np.stack(corners, axis=1)  # (cells, 2^d)
-    dofs = (nodes[:, :, None] * ndim + np.arange(ndim)).reshape(nodes.shape[0], -1)
+    ncomp = ke.shape[0] // nodes.shape[1]
+    dofs = (nodes[:, :, None] * ncomp + np.arange(ncomp)).reshape(nodes.shape[0], -1)
     local = dofs.shape[1]
     if ke.shape != (local, local):
         raise ValueError(f"element matrix has shape {ke.shape}, expected {(local, local)}")
     rows = np.repeat(dofs, local, axis=1).ravel()
     cols = np.tile(dofs, (1, local)).ravel()
     vals = (stiffness.reshape(-1, 1) * ke.reshape(1, -1)).ravel()
-    size = math.prod(node_shape) * ndim
+    size = math.prod(node_shape) * ncomp
     return sp.coo_matrix((vals, (rows, cols)), shape=(size, size)).tocsr()
 
 
@@ -72,12 +73,12 @@ def _interp_1d(coarse_cells: int) -> sp.csr_matrix:
     return sp.csr_matrix((vals, (rows, cols)), shape=(2 * coarse_cells + 1, coarse_cells + 1))
 
 
-def prolongation(coarse_shape: tuple[int, ...]) -> sp.csr_matrix:
+def prolongation(coarse_shape: tuple[int, ...], ncomp: int) -> sp.csr_matrix:
     """Linear interpolation of a nodal vector field from the coarse to the fine grid."""
     p = _interp_1d(coarse_shape[0])
     for n in coarse_shape[1:]:
         p = sp.kron(p, _interp_1d(n), format="csr")
-    return sp.kron(p, sp.identity(len(coarse_shape)), format="csr")
+    return sp.kron(p, sp.identity(ncomp), format="csr")
 
 
 def _lambda_max(a: sp.csr_matrix, diagonal: np.ndarray) -> float:
@@ -109,6 +110,7 @@ def build_hierarchy(
     *,
     omega: float | None = None,
     coarse_sweeps: int = 0,
+    max_levels: int | None = None,
 ) -> list[Level]:
     """Levels from fine to coarse. ``free`` marks the degrees of freedom that are not prescribed.
 
@@ -122,11 +124,15 @@ def build_hierarchy(
     mask = free.reshape(-1)
     a = assemble(stiffness, ke)[mask][:, mask].tocsr()
     levels = [Level(a, stiffness.shape)]
-    while all(n % 2 == 0 for n in stiffness.shape) and min(stiffness.shape) >= 4:
+    while (
+        all(n % 2 == 0 for n in stiffness.shape)
+        and min(stiffness.shape) >= 4
+        and (max_levels is None or len(levels) < max_levels)
+    ):
         coarse_shape = tuple(n // 2 for n in stiffness.shape)
         coarse_free = free[(slice(None, None, 2),) * ndim]
         coarse_mask = coarse_free.reshape(-1)
-        p = prolongation(coarse_shape)[mask][:, coarse_mask].tocsr()
+        p = prolongation(coarse_shape, ke.shape[0] // 2**ndim)[mask][:, coarse_mask].tocsr()
         blocks = tuple(x for n in coarse_shape for x in (n, 2))
         stiffness = stiffness.reshape(blocks).mean(axis=tuple(range(1, 2 * ndim, 2)))
         ke = ke * 2.0 ** (ndim - 2)
@@ -228,6 +234,7 @@ def measure(
     sweeps: tuple[int, ...] = (1, 2),
     rtol: float = 1e-10,
     maxiter: int = 20000,
+    max_levels: int | None = None,
 ) -> dict[str, Any]:
     """Iteration counts and work of each preconditioner on one linear system."""
     mask = free.reshape(-1)
@@ -239,7 +246,7 @@ def measure(
     out["jacobi"] = {"iterations": base.iterations, "work": float(base.iterations),
                      "true_residual": base.true_residual, "breakdown": base.breakdown}
     for variant in ("B", "C"):
-        levels = build_hierarchy(stiffness, ke, free, variant)
+        levels = build_hierarchy(stiffness, ke, free, variant, max_levels=max_levels)
         out["levels"] = len(levels)
         for nu in sweeps:
             run = pcg(a, b, lambda r, lv=levels, n=nu: v_cycle(lv, r, n), rtol, maxiter)

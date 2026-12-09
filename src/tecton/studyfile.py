@@ -150,6 +150,7 @@ class StudySpec:
     size: tuple[float, ...]
     cells: tuple[int, ...]
     model: str | None
+    multigrid: bool
     youngs: float
     poisson: float
     exponent: tuple[float, float]
@@ -215,6 +216,9 @@ def parse_study(data: Any) -> StudySpec:
     exponent_step = material.number("exponent_step", 0.25, positive=True)
     floor = material.number("floor", 1.0e-4, positive=True)
     material.done()
+    solver = el.child("solver", optional=True)
+    preconditioner = solver.text("preconditioner", "diagonal", choices=("diagonal", "multigrid"))
+    solver.done()
 
     supports = []
     for node in el.items("supports"):
@@ -308,6 +312,7 @@ def parse_study(data: Any) -> StudySpec:
         size=size,
         cells=tuple(int(c) for c in raw_cells),
         model=model,
+        multigrid=preconditioner == "multigrid",
         youngs=youngs,
         poisson=poisson,
         exponent=(exponent[0], exponent[1]),
@@ -418,6 +423,7 @@ def build(spec: StudySpec) -> tuple[Grid, LinearElasticity, Scales]:
         youngs=SIMP(spec.floor, 1.0, spec.exponent[1]),
         poisson=spec.poisson,
         model=spec.model,
+        multigrid=spec.multigrid,
     )
     return grid, module, scales
 
@@ -432,6 +438,7 @@ def describe(spec: StudySpec) -> str:
             f"domain           {' x '.join(f'{s:g}' for s in spec.size)} m, "
             f"{' x '.join(str(c) for c in spec.cells)} cells, {dof} degrees of freedom",
             f"material         E = {spec.youngs:g} Pa, nu = {spec.poisson:g}",
+            f"preconditioner   {'multigrid' if spec.multigrid else 'diagonal'}",
             f"supports, loads  {len(spec.supports)}, {len(spec.loads)}",
             f"volume fraction  at most {spec.volume_fraction:g}",
             f"optimisation     {spec.outer} outer iterations of {spec.inner} steps, seed {spec.seed}",
@@ -544,6 +551,7 @@ def run_study(
             "compliance_initial_design": c_init,
             "compliance_final": c_final,
         },
+        "preconditioner": "multigrid" if spec.multigrid else "diagonal",
         "volume_target": spec.volume_fraction,
         "volume_violation": violation,
         "grayness": study.grayness(rho),

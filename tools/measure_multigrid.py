@@ -2,13 +2,16 @@
 
 Usage::
 
-    python tools/measure_multigrid.py --preset quick --out measurement
+    python tools/measure_multigrid.py --study mbb --preset quick --out measurement
+    python tools/measure_multigrid.py --study sink --preset quick --out measurement
 
-The MBB study of ``examples/ex02_mbb_beam_2d.py`` runs exactly as the example runs it. At the
-start of every outer iteration, and once at the end, the linear system of the current design is
-handed to the prototype of ``tools/mg_prototype.py``, which solves it with the diagonal
-preconditioner and with four multigrid cycles and counts iterations. The same design is also
-sampled on a grid twice as fine, to see how the counts change with resolution.
+``mbb`` is the elasticity study of ``examples/ex02_mbb_beam_2d.py``; ``sink`` is the diffusion
+study of ``examples/ex01_thermal_sink_2d.py``. The study runs exactly as the example runs it with
+its default arguments. At the start of every outer iteration, and once at the end, the linear
+system of the current design is handed to the prototype of ``tools/mg_prototype.py``, which
+solves it with the diagonal preconditioner and with four multigrid cycles and counts iterations.
+The same design is also sampled on a grid twice as fine, with the interface width of the study
+and with half of it.
 
 Nothing computed here is fed back into the study, so no result of the study changes (class M0).
 The prototype assembles sparse matrices; it is an instrument and not part of the engine.
@@ -20,7 +23,9 @@ import argparse
 import json
 import sys
 import time
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
@@ -32,12 +37,14 @@ import jax.numpy as jnp  # noqa: E402
 import mg_prototype as mg  # noqa: E402
 import numpy as np  # noqa: E402
 
+import ex01_thermal_sink_2d as ex01  # noqa: E402
 import ex02_mbb_beam_2d as ex02  # noqa: E402
 from common import GeometryWeights, density, holes_sdf, init_model, make_problem  # noqa: E402
 from tecton.optim.augmented_lagrangian import ALConfig, update_al_state  # noqa: E402
 from tecton.optim.continuation import ContinuationSchedule  # noqa: E402
 from tecton.optim.trainer import Trainer, TrainerConfig  # noqa: E402
 from tecton.physics.adjoint import krylov_solve  # noqa: E402
+from tecton.physics.modules.q1_multigrid import constrains_kernel, level_shapes  # noqa: E402
 from tecton.utils.grid import Grid  # noqa: E402
 
 KEYS = ("jacobi", "B1", "B2", "C1", "C2")
@@ -49,23 +56,50 @@ NAMES = {
     "C1": "C, Galerkin, 1+1 sweeps",
     "C2": "C, Galerkin, 2+2 sweeps",
 }
+# What differs between the two example studies, with the examples' default arguments.
+STUDIES: dict[str, dict[str, Any]] = {
+    "mbb": dict(example=ex02, title="MBB (elasticity)", cells=(3, 1), upper=(3.0, 1.0), holes=(6, 2),
+                hole_radius=0.35, volume_fraction=0.5, penalised_compliance=True),
+    "sink": dict(example=ex01, title="thermal sink (diffusion)", cells=(1, 1), upper=(1.0, 1.0),
+                 holes=(4, 4), hole_radius=0.45, volume_fraction=0.3, penalised_compliance=False),
+}
+
+
+def usable_levels(module: Any, grid: Grid) -> int:
+    """Levels the engine would use: coarsening stops where the supports would be lost."""
+    fixed = np.asarray(module.dirichlet_mask)
+    if fixed.ndim == grid.ndim:
+        fixed = fixed[..., None]
+    count = 1
+    for _ in level_shapes(grid.shape)[1:]:
+        fixed = fixed[(slice(None, None, 2),) * grid.ndim]
+        if not constrains_kernel(fixed, tuple(h * 2**count for h in grid.spacing)):
+            break
+        count += 1
+    return count
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--preset", choices=sorted(ex02.PRESETS), default="quick")
+    parser.add_argument("--study", choices=sorted(STUDIES), default="mbb")
+    parser.add_argument("--preset", choices=("quick", "full", "smoke"), default="quick")
     parser.add_argument("--out", type=Path, default=Path("measurement"))
     args = parser.parse_args()
-    preset = ex02.PRESETS[args.preset]
+    study = STUDIES[args.study]
+    example = study["example"]
+    preset = example.PRESETS[args.preset]
     res, outer, inner = preset["resolution"], preset["outer"], preset["inner"]
 
-    # --- the study, set up as examples/ex02_mbb_beam_2d.py::run does with its defaults ---------
-    grid = Grid((3 * res, res), (0.0, 0.0), (3.0, 1.0))
-    module = ex02.build_module(grid)
+    # --- the study, set up as the example's run() does with its default arguments --------------
+    def make_grid(factor: int) -> Grid:
+        return Grid(tuple(factor * c * res for c in study["cells"]), (0.0, 0.0), study["upper"])
+
+    grid = make_grid(1)
+    module = example.build_module(grid)
     h = grid.min_spacing
     model = init_model(
         grid,
-        holes_sdf(grid, (6, 2), 0.35),
+        holes_sdf(grid, study["holes"], study["hole_radius"]),
         key=jax.random.PRNGKey(0),
         width=preset["width"],
         num_frequencies=preset["num_frequencies"],
@@ -73,9 +107,14 @@ def main() -> int:
         fit_steps=preset["fit_steps"],
     )
 
+    def compliance(state: jax.Array, rho: jax.Array, penalty: jax.Array) -> jax.Array:
+        if study["penalised_compliance"]:
+            return module.compliance(state, rho, penalty=penalty)
+        return module.compliance(state, rho)
+
     def physics(rho: jax.Array, penalty: jax.Array) -> tuple[jax.Array, dict[str, jax.Array]]:
-        disp, info = module.solve(rho, penalty=penalty)
-        c = module.compliance(disp, rho, penalty=penalty)
+        state, info = module.solve(rho, penalty=penalty)
+        c = compliance(state, rho, penalty)
         return c, {"compliance": c, "krylov_its": info.krylov_iterations.astype(c.dtype)}
 
     schedule = ContinuationSchedule(
@@ -86,7 +125,7 @@ def main() -> int:
     problem = make_problem(
         grid,
         physics,
-        volume_fraction=0.5,
+        volume_fraction=study["volume_fraction"],
         objective_scale=c0,
         geometry=GeometryWeights(0.1, 1e-3, 0.0),
     )
@@ -104,78 +143,64 @@ def main() -> int:
     trainer = Trainer(problem, model, cfg)
 
     # --- the measurement ------------------------------------------------------------------------
-    fine_grid = Grid((6 * res, 2 * res), (0.0, 0.0), (3.0, 1.0))
-    fine_module = ex02.build_module(fine_grid)
+    fine_grid = make_grid(2)
+    fine_module = example.build_module(fine_grid)
     rtol = float(module.krylov.tolerances(np.dtype("float64"))[0])
+    levels = {"study": usable_levels(module, grid), "fine": usable_levels(fine_module, fine_grid)}
 
-    def system(mod, grd):
-        """Stiffness per cell and, for the cross-checks, the engine's operator and CG count."""
+    def system(mod: Any, grd: Grid) -> tuple[Any, Any]:
+        """Coefficient per cell and, from the engine, right-hand side, operator and CG count."""
         u_init = mod.initial_state(jnp.float64)
 
         @eqx.filter_jit
-        def stiffness(m, eps, pen):
+        def coefficient(m: Any, eps: Any, pen: Any) -> tuple[jax.Array, jax.Array]:
             rho = mod.effective_density(density(m, grd, eps)).astype(jnp.float64)
             return rho, mod.material(rho, pen)
 
-        @jax.jit
-        def engine(rho, pen, probe):
+        @partial(jax.jit, static_argnums=(3,))
+        def engine(rho: jax.Array, pen: jax.Array, probe: jax.Array, solve: bool) -> tuple:
             r0, operator = jax.linearize(lambda u: mod.residual(u, rho, {}, pen), u_init)
             diag = mod.preconditioner(rho, {}, pen, u_init)
-            _, info = krylov_solve(operator, -r0, mod.krylov, diag)
-            return operator(probe), info.iterations, info.converged
+            its, ok = jnp.asarray(0), jnp.asarray(True)
+            if solve:
+                _, info = krylov_solve(operator, -r0, mod.krylov, diag)
+                its, ok = info.iterations, info.converged
+            return -r0, operator(probe), its, ok
 
-        return stiffness, engine
+        return coefficient, engine
 
-    stiffness_of, engine_of = system(module, grid)
-    fine_stiffness_of, fine_engine_of = system(fine_module, fine_grid)
+    coefficient_of, engine_of = system(module, grid)
+    fine_coefficient_of, fine_engine_of = system(fine_module, fine_grid)
     rng = np.random.default_rng(0)
-
-    def operator_gap(mod, engine, rho, pen, e_cells) -> tuple[float, int, bool]:
-        """Relative difference between the engine's operator and the prototype's matrix."""
-        free = ~np.asarray(mod.dirichlet_mask)
-        probe = rng.standard_normal(free.shape)
-        applied, its, ok = engine(rho, pen, jnp.asarray(probe))
-        a = mg.assemble(np.asarray(e_cells), np.asarray(mod.stiffness_ref))
-        mine = (a @ (probe * free).reshape(-1)).reshape(free.shape)
-        mine = np.where(free, mine, probe)
-        gap = float(np.linalg.norm(np.asarray(applied) - mine) / np.linalg.norm(mine))
-        return gap, int(its), bool(ok)
-
     records: list[dict] = []
     worst_gap = 0.0
 
-    def sample(label: int, cont) -> None:
+    def measure(mod: Any, engine: Any, rho: jax.Array, pen: jax.Array, coeff: jax.Array,
+                max_levels: int, solve: bool) -> tuple[dict, int, bool]:
+        """Hand one system to the prototype, after checking its matrix against the engine."""
         nonlocal worst_gap
+        free = ~np.asarray(mod.dirichlet_mask)
+        probe = rng.standard_normal(free.shape)
+        load, applied, its, ok = engine(rho, pen, jnp.asarray(probe), solve)
+        ke = np.asarray(mod.stiffness_ref)
+        mine = (mg.assemble(np.asarray(coeff), ke) @ (probe * free).reshape(-1)).reshape(free.shape)
+        mine = np.where(free, mine, probe)
+        worst_gap = max(worst_gap, float(np.linalg.norm(np.asarray(applied) - mine) / np.linalg.norm(mine)))
+        out = mg.measure(np.asarray(coeff), ke, free, np.asarray(load), rtol=rtol, max_levels=max_levels)
+        return out, int(its), bool(ok)
+
+    def sample(label: int, cont: Any) -> None:
         pen = jnp.asarray(cont.penalty, jnp.float64)
         entry: dict = {"outer": label, "penalty": float(cont.penalty), "eps_over_h": float(cont.eps) / h}
-        rho, e_cells = stiffness_of(trainer.model, cont.eps, pen)
-        gap, its, ok = operator_gap(module, engine_of, rho, pen, e_cells)
-        worst_gap = max(worst_gap, gap)
-        entry["engine_jacobi"] = its
-        entry["engine_converged"] = ok
-        entry["study"] = mg.measure(
-            np.asarray(e_cells), np.asarray(module.stiffness_ref),
-            ~np.asarray(module.dirichlet_mask), np.asarray(module.loads), rtol=rtol,
-        )
-        rho2, e2 = fine_stiffness_of(trainer.model, cont.eps, pen)
-        if not records:  # one cross-check of the refined operator is enough: same code path
-            gap2, _, _ = operator_gap(fine_module, fine_engine_of, rho2, pen, e2)
-            worst_gap = max(worst_gap, gap2)
-        entry["refined"] = mg.measure(
-            np.asarray(e2), np.asarray(fine_module.stiffness_ref),
-            ~np.asarray(fine_module.dirichlet_mask), np.asarray(fine_module.loads), rtol=rtol,
-        )
-        _, e3 = fine_stiffness_of(trainer.model, cont.eps / 2, pen)
-        entry["sharp"] = mg.measure(
-            np.asarray(e3),
-            np.asarray(fine_module.stiffness_ref),
-            ~np.asarray(fine_module.dirichlet_mask),
-            np.asarray(fine_module.loads),
-            rtol=rtol,
-        )
+        rho, coeff = coefficient_of(trainer.model, cont.eps, pen)
+        entry["study"], its, ok = measure(module, engine_of, rho, pen, coeff, levels["study"], True)
+        entry["engine_jacobi"], entry["engine_converged"] = its, ok
+        for name, eps in (("refined", cont.eps), ("sharp", cont.eps / 2)):
+            rho2, coeff2 = fine_coefficient_of(trainer.model, eps, pen)
+            entry[name], _, _ = measure(fine_module, fine_engine_of, rho2, pen, coeff2, levels["fine"], False)
         records.append(entry)
-        row = "  ".join(f"{k} {entry['study'][k]['iterations']}/{entry['refined'][k]['iterations']}" for k in KEYS)
-        print(f"outer {label:2d}  engine {its}  study/refined  {row}", flush=True)
+        row = "  ".join("/".join(str(entry[w][k]["iterations"]) for w in WHERE) for k in KEYS)
+        print(f"outer {label:2d}  engine {its}  study/refined/sharp  {row}", flush=True)
 
     started = time.perf_counter()
     completed = outer
@@ -234,13 +259,17 @@ def main() -> int:
             rows.append(f"| {r['outer']} | {r['penalty']:.2f} | {r['eps_over_h']:.2f} | {its} |")
         return rows
 
-    first, second = records[0]["study"], records[0]["refined"]
+    def size(where: str) -> str:
+        first = records[0][where]
+        cells = " x ".join(str(c) for c in first["cells"])
+        return f"{cells} cells, {first['unknowns']} unknowns, {first['levels']} levels"
+
     engine = [r["engine_jacobi"] for r in records]
     mine = [r["study"]["jacobi"]["iterations"] for r in records]
     worst_true = max(r[w][k]["true_residual"] for r in records for w in WHERE for k in KEYS)
     lam = {k: max(max(r[w][k]["lambda_max"]) for r in records for w in WHERE) for k in KEYS[1:]}
     report = [
-        f"# Multigrid measurement, MBB study, preset `{args.preset}`",
+        f"# Multigrid measurement, {study['title']} study, preset `{args.preset}`",
         "",
         f"{completed} outer iterations of {inner} steps, seed 0, relative tolerance {rtol:.0e}. "
         f"{len(records)} designs sampled, one at the start of each outer iteration and the final one. "
@@ -250,14 +279,13 @@ def main() -> int:
         "preconditioner changes. Work is counted in applications of the fine operator: one per",
         "iteration, plus those inside a multigrid cycle weighted by the size of each level.",
         "Transfers between levels and the exact solve on the coarsest level are not counted.",
+        "Coarsening stops at the last level on which the supports still hold the problem.",
         "",
-        f"## Study grid, {first['cells'][0]} x {first['cells'][1]} cells, {first['unknowns']} unknowns, "
-        f"{first['levels']} levels",
+        f"## Study grid, {size('study')}",
         "",
         *table("study"),
         "",
-        f"## The same designs on a grid twice as fine, {second['cells'][0]} x {second['cells'][1]} cells, "
-        f"{second['unknowns']} unknowns, {second['levels']} levels",
+        f"## The same designs on a grid twice as fine, {size('refined')}",
         "",
         "The density is the same field sampled on the finer grid, with the interface width of the",
         "study. A study run at this resolution would have a sharper interface.",
@@ -275,7 +303,7 @@ def main() -> int:
         "## Checks",
         "",
         f"- The prototype's matrix and the engine's matrix-free operator agree to {worst_gap:.1e} "
-        "(relative, on random vectors).",
+        "(relative, on random vectors, every system).",
         f"- Diagonal preconditioner, engine against prototype, on the study grid: mean {np.mean(engine):.0f} "
         f"against {np.mean(mine):.0f} iterations. All engine solves converged: "
         f"{all(r['engine_converged'] for r in records)}.",
@@ -298,11 +326,12 @@ def main() -> int:
         "",
     ]
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / f"multigrid-{args.preset}.md").write_text("\n".join(report), encoding="utf-8")
-    (args.out / f"multigrid-{args.preset}.json").write_text(
-        json.dumps({"preset": args.preset, "records": records}), encoding="utf-8"
+    name = f"multigrid-{args.study}-{args.preset}"
+    (args.out / f"{name}.md").write_text("\n".join(report), encoding="utf-8")
+    (args.out / f"{name}.json").write_text(
+        json.dumps({"study": args.study, "preset": args.preset, "records": records}), encoding="utf-8"
     )
-    print("\n".join(report[:30]))
+    print("\n".join(report[:40]))
     return 0
 
 

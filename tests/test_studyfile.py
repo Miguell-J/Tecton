@@ -87,6 +87,19 @@ def test_a_key_that_yaml_reads_as_a_boolean_is_explained() -> None:
         parse_study(data)
 
 
+def test_preconditioner_key_switches_the_multigrid_option() -> None:
+    data = _data()
+    assert parse_study(data).multigrid is False
+    assert build(parse_study(data))[1].multigrid is None
+    data["physics"]["elasticity"]["solver"] = {"preconditioner": "multigrid"}
+    spec = parse_study(data)
+    assert spec.multigrid is True
+    assert build(spec)[1].multigrid is not None
+    data["physics"]["elasticity"]["solver"] = {"preconditioner": "magic"}
+    with pytest.raises(StudyFileError, match=r"solver\.preconditioner"):
+        parse_study(data)
+
+
 def test_reference_scales_follow_the_decision_record() -> None:
     scales = reference_scales(parse_study(_data()))
     assert scales.length == 1.0 and scales.stiffness == 68.9e9 and scales.force == 1000.0

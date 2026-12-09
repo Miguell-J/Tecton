@@ -9,9 +9,11 @@ the problem being solved.
 
 ### Added
 
-- Optional geometric multigrid preconditioner for linear elasticity:
-  `LinearElasticity(..., multigrid=True)`. Off by default; no existing result changes. (Change 0006,
-  decision record DR-0004, not yet decided.)
+- Optional geometric multigrid preconditioner for linear elasticity and for diffusion:
+  `LinearElasticity(..., multigrid=True)`, `Diffusion(..., multigrid=True)`, or
+  `physics.elasticity.solver.preconditioner: multigrid` in a study file. Off by default; no
+  existing result changes. (Change 0006, decision record DR-0004, not yet decided.)
+- `tools/measure_solver_time.py`: times the two preconditioners on the device at hand.
 - `tools/mg_prototype.py` and `tools/measure_multigrid.py`: reference prototype and measurement of
   multigrid preconditioners. (Change 0005.)
 

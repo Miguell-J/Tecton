@@ -6,15 +6,21 @@ on:
       what:
         description: Which measurement to run
         type: choice
-        options: [multigrid, warm-start]
+        options: [multigrid, solver-time, warm-start]
         default: multigrid
+      study:
+        description: Study for the multigrid measurement (mbb = elasticity, sink = diffusion)
+        type: choice
+        options: [mbb, sink]
+        default: mbb
 
 permissions:
   contents: read
 
 jobs:
-  measure:
-    name: ${{ inputs.what }} (${{ matrix.preset }})
+  along-a-study:
+    if: inputs.what != 'solver-time'
+    name: ${{ inputs.what }} ${{ inputs.what == 'multigrid' && inputs.study || '' }} (${{ matrix.preset }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -31,15 +37,40 @@ jobs:
       - name: Self-test of the multigrid prototype
         if: inputs.what == 'multigrid'
         run: python tools/mg_prototype.py
-      - name: Measure along the MBB study
-        run: >
-          python tools/measure_${{ inputs.what == 'multigrid' && 'multigrid' || 'warm_start' }}.py
-          --preset ${{ matrix.preset }} --out measurement
+      - name: Measure along the study
+        run: |
+          if [ "${{ inputs.what }}" = "multigrid" ]; then
+            python tools/measure_multigrid.py --study ${{ inputs.study }} --preset ${{ matrix.preset }} --out measurement
+          else
+            python tools/measure_warm_start.py --preset ${{ matrix.preset }} --out measurement
+          fi
       - name: Publish the report in the run summary
         if: always()
         run: cat measurement/*.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ inputs.what }}-${{ matrix.preset }}
+          name: ${{ inputs.what }}-${{ inputs.study }}-${{ matrix.preset }}
+          path: measurement/
+
+  solver-time:
+    if: inputs.what == 'solver-time'
+    name: Solver time on the CI processor
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" -c constraints.txt
+      - run: python tools/measure_solver_time.py --out measurement
+      - name: Publish the report in the run summary
+        if: always()
+        run: cat measurement/*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solver-time
           path: measurement/

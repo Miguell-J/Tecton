@@ -17,11 +17,12 @@ module is built.
 
 ## Requirement: the multigrid cycle is symmetric positive definite (TEC-PRE-002)
 
-The multigrid cycle of the elasticity module shall be a symmetric positive definite operator for
-every density, and its smoother damping shall keep the damped largest eigenvalue below 2.
+The multigrid cycle of the elasticity and diffusion modules shall be a symmetric positive definite
+operator for every density, and its smoother damping shall keep the damped largest eigenvalue
+below 2.
 
 ### Scenario: random material of contrast 1e4
-- Given a density of zeros and ones with no structure, in 2D and in 3D
+- Given a density of zeros and ones with no structure, in 2D and in 3D, for elasticity and for diffusion
 - When the cycle is applied to two random vectors u and v
 - Then v.M(u) equals u.M(v) to a relative 1e-9, and u.M(u) is positive
 
@@ -42,7 +43,23 @@ with the reference prototype `tools/mg_prototype.py`.
 - Then the displacements agree to a relative 1e-6, the gradients of the compliance to 1e-5,
   and the multigrid solve takes fewer than half the iterations
 
+### Scenario: diffusion with advection
+- Given a diffusion module built with the option and an advection velocity coupled to it
+- When its preconditioner is requested
+- Then it is the diagonal one, because the operator is then not symmetric
+
+## Requirement: coarsening follows the supports (TEC-PRE-004)
+
+The multigrid cycle shall coarsen the grid only while the supports, transferred to the coarser
+grid, still make the problem non-singular, and construction shall fail with a stated reason when no
+coarser grid qualifies.
+
+### Scenario: a support that survives one coarsening
+- Given a point support at a node of even index 2
+- When the module is built with the option on a 16 x 8 grid
+- Then the cycle has two levels, not three
+
 ### Scenario: a grid or supports that cannot be coarsened
-- Given a grid with an odd number of cells, or a point support that no coarse node carries
+- Given a grid with an odd number of cells, or a point support at a node of odd index
 - When the module is built with the option
 - Then construction fails with a message that says why

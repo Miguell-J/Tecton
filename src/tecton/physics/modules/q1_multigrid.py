@@ -1,12 +1,18 @@
-"""Ciclo V geométrico para a elasticidade Q1 — pré-condicionador opcional do gradiente conjugado.
+"""Ciclo V geométrico para problemas Q1 em grade estruturada (elasticidade e difusão) —
+pré-condicionador opcional do gradiente conjugado.
 
 Ref: se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex (alternativa B).
 Protótipo de referência, com matrizes esparsas: ``tools/mg_prototype.py``.
 
+O mesmo ciclo serve a um campo vetorial (elasticidade, ``(*nós, d)``) e a um campo escalar
+(difusão, ``(*nós,)``): o número de componentes por nó vem da máscara de Dirichlet.
+
 * níveis por engrossamento 2:1 enquanto todos os lados forem pares e houver ao menos 4 células;
-* problema grosso rediscretizado: :math:`E` de uma célula grossa é a média aritmética das finas;
+* problema grosso rediscretizado: o coeficiente :math:`E` (ou :math:`k`) de uma célula grossa é
+  a média aritmética das finas;
 * interpolação linear :math:`P`, restrição :math:`P^T`; um grau de liberdade grosso é prescrito
-  quando o fino no mesmo nó o é;
+  quando o fino no mesmo nó o é; o engrossamento para no último nível em que os apoios assim
+  transferidos ainda tornam o problema não singular (``constrains_kernel``);
 * suavização por Jacobi amortecido, simétrica (mesmas varreduras antes e depois);
 * nível mais grosso: solve exato por Cholesky de uma matriz densa pequena (tamanho limitado por
   ``max_coarse_unknowns``) ou, com ``coarse_solver="jacobi"``, apenas varreduras de Jacobi.
@@ -95,31 +101,45 @@ def _coarsen(stiffness: jax.Array) -> jax.Array:
 def _apply(stiffness: jax.Array, ke: jax.Array, free: jax.Array, x: jax.Array) -> jax.Array:
     """:math:`K(E)\\,\\mathbf x` restrito aos graus livres (``x`` nulo nos prescritos)."""
     ndim = stiffness.ndim
+    ncomp = x.shape[-1]
     xe = fem.gather_corners(x, ndim).reshape(*stiffness.shape, -1)
     fe = jnp.einsum("...j,ij->...i", xe, ke) * stiffness[..., None]
-    out = fem.scatter_corners(fe.reshape(*stiffness.shape, 2**ndim, ndim), ndim)
+    out = fem.scatter_corners(fe.reshape(*stiffness.shape, 2**ndim, ncomp), ndim)
     return jnp.where(free, out, 0.0)
 
 
-def _unit_matrix(shape: tuple[int, ...], ke: np.ndarray, free: np.ndarray) -> np.ndarray:
-    """Matriz densa do nível com :math:`E = 1`, só graus livres (checagem na construção)."""
-    ndim = len(shape)
-    node_shape = tuple(n + 1 for n in shape)
-    index = np.arange(math.prod(node_shape)).reshape(node_shape)
-    corners = [
-        index[tuple(slice(int(o), int(o) + n) for o, n in zip(off, shape, strict=True))].ravel()
-        for off in fem.corner_offsets(ndim)
-    ]
-    dofs = (np.stack(corners, axis=1)[:, :, None] * ndim + np.arange(ndim)).reshape(len(corners[0]), -1)
-    size = math.prod(node_shape) * ndim
-    dense = np.zeros((size, size))
-    for cell in dofs:
-        dense[np.ix_(cell, cell)] += ke
-    mask = free.reshape(-1)
-    return dense[mask][:, mask]
+def constrains_kernel(fixed: np.ndarray, spacing: tuple[float, ...]) -> bool:
+    """Os graus prescritos ``fixed`` ``(*nós, n_comp)`` tornam o operador não singular?
+
+    Com coeficiente positivo em todas as células, o núcleo do operador sem apoios é conhecido: as
+    constantes (campo escalar) ou os movimentos de corpo rígido (campo vetorial). O problema com
+    apoios é não singular se, e só se, nenhum elemento não nulo desse núcleo se anula em todos os
+    graus prescritos — isto é, se a restrição do núcleo a esses graus tem posto completo.
+    """
+    ndim = len(spacing)
+    ncomp = fixed.shape[-1]
+    if not fixed.any():
+        return False
+    if ncomp == 1:
+        return True
+    axes = [np.arange(n) * h for n, h in zip(fixed.shape[:ndim], spacing, strict=True)]
+    coords = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1)
+    modes = []
+    for a in range(ndim):
+        mode = np.zeros(fixed.shape)
+        mode[..., a] = 1.0
+        modes.append(mode)
+    for a in range(ndim):
+        for b in range(a + 1, ndim):
+            mode = np.zeros(fixed.shape)
+            mode[..., a] = -coords[..., b]
+            mode[..., b] = coords[..., a]
+            modes.append(mode)
+    restricted = np.stack(modes, axis=-1)[fixed]  # (graus prescritos, modos)
+    return bool(np.linalg.matrix_rank(restricted) == len(modes))
 
 
-class ElasticCycle(eqx.Module):
+class Q1Cycle(eqx.Module):
     """Ciclo V montado para uma densidade: ``cycle(r)`` aplica :math:`M^{-1}\\mathbf r`."""
 
     stiffness: tuple[jax.Array, ...]
@@ -131,6 +151,7 @@ class ElasticCycle(eqx.Module):
     omega: float = eqx.field(static=True)
     sweeps: int = eqx.field(static=True)
     coarse_sweeps: int = eqx.field(static=True)
+    scalar: bool = eqx.field(static=True)
 
     def _matvec(self, level: int, x: jax.Array) -> jax.Array:
         ke = self.stiffness_ref * self.scales[level]
@@ -166,10 +187,13 @@ class ElasticCycle(eqx.Module):
 
     def __call__(self, r: jax.Array) -> jax.Array:
         free = self.free[0]
-        return jnp.where(free, self._cycle(0, jnp.where(free, r, 0.0)), r)
+        if self.scalar:
+            r = r[..., None]
+        out = jnp.where(free, self._cycle(0, jnp.where(free, r, 0.0)), r)
+        return out[..., 0] if self.scalar else out
 
 
-class ElasticMultigrid(eqx.Module):
+class Q1Multigrid(eqx.Module):
     """Dados estáticos do ciclo (máscaras por nível, elemento de referência, amortecimento)."""
 
     free: tuple[jax.Array, ...]
@@ -177,25 +201,46 @@ class ElasticMultigrid(eqx.Module):
     scales: tuple[float, ...] = eqx.field(static=True)
     omega: float = eqx.field(static=True)
     options: MultigridOptions = eqx.field(static=True)
+    scalar: bool = eqx.field(static=True)
+    shapes: tuple[tuple[int, ...], ...] = eqx.field(static=True)
 
     def __init__(
         self,
         shape: tuple[int, ...],
+        spacing: tuple[float, ...],
         dirichlet_mask: np.ndarray,
         stiffness_ref: np.ndarray,
         options: MultigridOptions | None = None,
     ):
         self.options = options if options is not None else MultigridOptions()
         ndim = len(shape)
-        shapes = level_shapes(tuple(shape), self.options.levels)
+        fixed = np.asarray(dirichlet_mask, dtype=bool)
+        self.scalar = fixed.ndim == ndim
+        if self.scalar:
+            fixed = fixed[..., None]
+        ncomp = fixed.shape[-1]
+        if np.asarray(stiffness_ref).shape != (2**ndim * ncomp,) * 2:
+            raise ValueError("multigrid: elemento de referência incompatível com a máscara")
+        # Engrossa enquanto a grade permitir e os apoios, transferidos ao nível grosso,
+        # continuarem a tornar o problema não singular.
+        shapes = [tuple(shape)]
+        masks = [fixed]
+        for coarse in level_shapes(tuple(shape), self.options.levels)[1:]:
+            mask = masks[-1][(slice(None, None, 2),) * ndim]
+            step = tuple(h * 2 ** len(shapes) for h in spacing)
+            if not constrains_kernel(mask, step):
+                break
+            shapes.append(coarse)
+            masks.append(mask)
         if len(shapes) < 2:
             raise ValueError(
-                f"multigrid: a grade {tuple(shape)} não pode ser engrossada (todos os lados "
-                "precisam ser pares e ter ao menos 4 células)"
+                f"multigrid: a grade {tuple(shape)} não pode ser engrossada: todos os lados "
+                "precisam ser pares e ter ao menos 4 células, e os apoios precisam continuar a "
+                "prender o corpo na grade com metade das células (um apoio pontual num nó de "
+                "índice ímpar se perde)"
             )
-        free = [~np.asarray(dirichlet_mask, dtype=bool)]
-        for _ in shapes[1:]:
-            free.append(free[-1][(slice(None, None, 2),) * ndim])
+        free = [~m for m in masks]
+        self.shapes = tuple(shapes)
         self.scales = tuple(2.0 ** (level * (ndim - 2)) for level in range(len(shapes)))
         self.omega = SMOOTHING_TARGET / smoothing_bound(np.asarray(stiffness_ref))
         if self.options.coarse_solver == "exact":
@@ -206,19 +251,13 @@ class ElasticMultigrid(eqx.Module):
                     f"de max_coarse_unknowns={self.options.max_coarse_unknowns}; use uma grade com "
                     "mais fatores de 2 ou coarse_solver='jacobi'"
                 )
-            eig = np.linalg.eigvalsh(_unit_matrix(shapes[-1], np.asarray(stiffness_ref), free[-1]))
-            if not eig[0] > 1e-10 * eig[-1]:
-                raise ValueError(
-                    "multigrid: os apoios não impedem movimento de corpo rígido no nível mais "
-                    f"grosso {shapes[-1]} (um apoio pontual fora dos nós grossos se perde); reduza "
-                    "'levels' ou use coarse_solver='jacobi'"
-                )
         self.free = tuple(jnp.asarray(f) for f in free)
         self.stiffness_ref = jnp.asarray(stiffness_ref)
 
-    def build(self, stiffness: jax.Array) -> ElasticCycle:
+    def build(self, stiffness: jax.Array) -> Q1Cycle:
         """Monta o ciclo para o campo :math:`E` por célula do nível fino."""
         ndim = stiffness.ndim
+        ncomp = self.free[0].shape[-1]
         ke = self.stiffness_ref.astype(stiffness.dtype)
         levels = [stiffness]
         for _ in self.free[1:]:
@@ -226,7 +265,7 @@ class ElasticMultigrid(eqx.Module):
         diag_ref = jnp.diag(ke)
         inverse = []
         for e, free, scale in zip(levels, self.free, self.scales, strict=True):
-            de = (e[..., None] * (scale * diag_ref)).reshape(*e.shape, 2**ndim, ndim)
+            de = (e[..., None] * (scale * diag_ref)).reshape(*e.shape, 2**ndim, ncomp)
             diagonal = fem.scatter_corners(de, ndim)
             inverse.append(jnp.where(free, 1.0 / jnp.where(free, diagonal, 1.0), 0.0))
         factor = None
@@ -240,7 +279,7 @@ class ElasticMultigrid(eqx.Module):
                 return _apply(e, ke * scale, free, jnp.where(free, v, 0.0)) + jnp.where(free, 0.0, v)
 
             factor = jsl.cholesky(jax.vmap(column)(basis).reshape(size, size), lower=True)
-        return ElasticCycle(
+        return Q1Cycle(
             stiffness=tuple(levels),
             inverse_diagonal=tuple(inverse),
             free=self.free,
@@ -250,4 +289,5 @@ class ElasticMultigrid(eqx.Module):
             omega=self.omega,
             sweeps=self.options.sweeps,
             coarse_sweeps=self.options.coarse_sweeps,
+            scalar=self.scalar,
         )

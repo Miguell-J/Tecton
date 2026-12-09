@@ -36,6 +36,7 @@ from tecton.geom.projection import DesignMask
 from tecton.physics.adjoint import KrylovConfig, PyTree, SolverConfig
 from tecton.physics.base import Coupled, PhysicsModule, p_norm, require_dirichlet
 from tecton.physics.materials import SIMP, Constant, MaterialLaw
+from tecton.physics.modules.q1_multigrid import MultigridOptions, Q1Multigrid
 from tecton.utils import fem
 from tecton.utils.grid import Grid, default_float_dtype
 
@@ -110,6 +111,7 @@ class Diffusion(PhysicsModule):
     corner_weight: float = eqx.field(static=True)
     advection_capacity: float = eqx.field(static=True)
     krylov: KrylovConfig = eqx.field(static=True)
+    multigrid: Q1Multigrid | None  # ciclo V opcional (DR-0004); None ⇒ Jacobi
 
     def __init__(
         self,
@@ -123,6 +125,7 @@ class Diffusion(PhysicsModule):
         advection_capacity: float = 1.0,
         design_mask: DesignMask | None = None,
         krylov: KrylovConfig | None = None,
+        multigrid: bool | MultigridOptions = False,
         dtype: Any = None,
     ):
         self.grid = grid
@@ -148,6 +151,17 @@ class Diffusion(PhysicsModule):
         self.corner_weight = fem.corner_weight(grid.spacing)
         self.advection_capacity = float(advection_capacity)
         self.krylov = krylov if krylov is not None else KrylovConfig(method="cg")
+        self.multigrid = (
+            Q1Multigrid(
+                grid.shape,
+                grid.spacing,
+                mask,
+                fem.scalar_stiffness_matrix(grid.spacing),
+                multigrid if isinstance(multigrid, MultigridOptions) else None,
+            )
+            if multigrid
+            else None
+        )
         if design_mask is not None and design_mask.solid.shape != grid.shape:
             raise ValueError("design_mask deve ter a forma das células da grade")
 
@@ -221,6 +235,18 @@ class Diffusion(PhysicsModule):
         diag = jnp.where(self.dirichlet_mask, 1.0, diag)
         mag = jnp.abs(diag)
         return jnp.where(mag > 0, 1.0 / jnp.where(mag > 0, diag, 1.0), 1.0)
+
+    def preconditioner(
+        self, rho: jax.Array, coupled: Coupled, penalty: jax.Array | None, state: Any
+    ) -> Any:
+        """Jacobi por padrão; com ``multigrid`` ativo, o ciclo V montado para ``rho``.
+
+        Com advecção acoplada o operador não é simétrico e o ciclo, construído só com a parte
+        difusiva, não foi medido: nesse caso o pré-condicionador continua sendo o diagonal.
+        """
+        if self.multigrid is None or "advection_velocity" in coupled:
+            return super().preconditioner(rho, coupled, penalty, state)
+        return self.multigrid.build(self.material(rho, penalty).astype(state.dtype))
 
     # ---------------------------------------------------------------- funcionais
     def compliance(

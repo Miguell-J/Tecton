@@ -68,6 +68,7 @@ error whose message names the key by its path, for example `domain.cells`.
 | `physics.elasticity.material.exponent` | no | Start and end of the exponent continuation | `[1.0, 3.0]` |
 | `physics.elasticity.material.exponent_step` | no | Increase of the exponent per outer iteration | `0.25` |
 | `physics.elasticity.material.floor` | no | Stiffness of the void relative to the solid | `1.0e-4` |
+| `physics.elasticity.solver.preconditioner` | no | `diagonal` or `multigrid` (the optional cycle of decision record DR-0004; it changes the last digits of the results of that run) | `diagonal` |
 | `physics.elasticity.supports[]` | yes | `at` and `fix`, see below | |
 | `physics.elasticity.loads[]` | yes | `at: {point: [...]}` and `force: [...]` | |
 | `objective.minimise` | yes | `compliance` | |

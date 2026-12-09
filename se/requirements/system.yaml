@@ -513,19 +513,20 @@
   source: "se/SEMP.md, section 5.5; changes/0006-elastic-multigrid-option/proposal.md"
   method: test
   evidence:
-    - tests/test_elastic_multigrid.py::test_default_keeps_the_diagonal_preconditioner
+    - tests/test_q1_multigrid.py::test_default_keeps_the_diagonal_preconditioner
   status: linked
 
 - id: TEC-PRE-002
   text: >-
-    The multigrid cycle of the elasticity module shall be a symmetric positive definite operator
-    for every density, and its smoother damping shall keep the damped largest eigenvalue below 2.
+    The multigrid cycle of the elasticity and diffusion modules shall be a symmetric positive
+    definite operator for every density, and its smoother damping shall keep the damped largest
+    eigenvalue below 2.
   rationale: Conjugate gradients stops, and the study with it, on a preconditioner that is not positive definite.
   source: "se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex, section 4.2"
   method: test
   evidence:
-    - tests/test_elastic_multigrid.py::test_cycle_is_symmetric_and_positive
-    - tests/test_elastic_multigrid.py::test_reference_element_bounds_the_smoother
+    - tests/test_q1_multigrid.py::test_cycle_is_symmetric_and_positive
+    - tests/test_q1_multigrid.py::test_reference_element_bounds_the_smoother
   status: linked
 
 - id: TEC-PRE-003
@@ -537,7 +538,22 @@
   source: "se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex, section 8"
   method: test
   evidence:
-    - tests/test_elastic_multigrid.py::test_solve_and_gradient_agree_with_the_diagonal_preconditioner
-    - tests/test_elastic_multigrid.py::test_cycle_equals_the_reference_prototype
-    - tests/test_elastic_multigrid.py::test_grids_and_supports_that_cannot_be_coarsened_are_rejected
+    - tests/test_q1_multigrid.py::test_solve_and_gradient_agree_with_the_diagonal_preconditioner
+    - tests/test_q1_multigrid.py::test_cycle_equals_the_reference_prototype
+    - tests/test_q1_multigrid.py::test_diffusion_with_advection_keeps_the_diagonal_preconditioner
+  status: linked
+
+- id: TEC-PRE-004
+  text: >-
+    The multigrid cycle shall coarsen the grid only while the supports, transferred to the
+    coarser grid, still make the problem non-singular, and construction shall fail with a
+    stated reason when no coarser grid qualifies.
+  rationale: >-
+    A support smaller than a coarse cell disappears on the coarse grid; the coarse problem is
+    then singular and its exact solve fails without warning.
+  source: "changes/0006-elastic-multigrid-option/design.md"
+  method: test
+  evidence:
+    - tests/test_q1_multigrid.py::test_kernel_rule_decides_whether_supports_hold_the_body
+    - tests/test_q1_multigrid.py::test_coarsening_stops_where_supports_would_be_lost
   status: linked
