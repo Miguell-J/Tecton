@@ -61,16 +61,14 @@ As of 2026-12-08.
 
 In order. Each is one change unless stated.
 
-1. **Close change 0007** (multigrid as the default, class M1). It is on `main` and **not yet
-   verified**: work stopped before its CI and validation runs were read. Read its `tasks.md`: CI, the
-   comparison of the example studies with both preconditioners, the new baseline. A test that
-   fails with the new default is a finding to examine, not a test to adjust.
-2. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
+Change 0007 is accepted. See the [validation and baseline evidence](../changes/0007-multigrid-default/tasks.md).
+
+1. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
    starts.
-3. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
+2. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
    tolerance (candidate DR-C03) and tolerance early in the optimisation (candidate DR-C04).
    Measure first, as for DR-0002 and DR-0004.
-4. Work that may run in parallel and needs no decision: the study file for diffusion studies and
+3. Work that may run in parallel and needs no decision: the study file for diffusion studies and
    the manifest in the example scripts (block 5b); the read-only viewer (block 5a); vectorised
    persistence pairing, if results stay identical, and the benchmark suite (block 3).
 

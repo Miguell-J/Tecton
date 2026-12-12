@@ -23,7 +23,6 @@ mdurl==0.1.2
 ml_dtypes==0.7.0
 mypy==2.4.1
 mypy_extensions==1.2.0
--e git+https://github.com/Miguell-J/Tecton@74919b77e9ba73f2a3c2bf16f567d77910d6869c#egg=neural_geom_opt
 numpy==2.5.5
 opt_einsum==3.4.0
 optax==0.2.9
@@ -39,12 +38,14 @@ pytest==9.2.0
 python-dateutil==4.0.0
 pyvista==0.49.3
 pyvista-validation==0.2.2
+PyYAML==6.0.4
 requests==2.34.2
 rich==15.0.0
 rich-rst==2.2.0
 ruff==0.17.6
 scipy==1.18.1
 scooby==0.12.1
+-e git+https://github.com/Miguell-J/Tecton@58e1e2c7a15871f16aed6c844f10d22b5cae2205#egg=tecton_engine
 typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0

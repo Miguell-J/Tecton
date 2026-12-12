@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M1 (numerical)**: same equations, different arithmetic; the last digits of every elasticity and diffusion result change |
-| Status | in progress |
+| Status | accepted |
 | Opened | 2026-12-09 |
 | Decision | [DR-0004](../../se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex), alternative B, approved by the project owner on 2026-12-09 |
 | Risk addressed | R-01 |
@@ -23,8 +23,8 @@ engine's code on a processor one physics evaluation is 3 to 9 times faster.
 
 ## What changes for a user
 
-- Results of existing studies move in their last digits. Accepted or rejected verdicts are
-  expected to stay; this is checked, see the tasks.
+- Solver arithmetic changes and optimisation can produce different topologies. The
+  [six validation studies](comparison.md) retained every acceptance criterion and verdict.
 - A study on a grid that cannot be coarsened (an odd number of cells, or supports that vanish on
   the coarser grid) runs as before, with the diagonal preconditioner.
 - `multigrid=False`, `--preconditioner diagonal` or `preconditioner: diagonal` give the earlier

@@ -4,20 +4,20 @@
 - [x] `multigrid="auto"` as default in `LinearElasticity` and `Diffusion`
 - [x] `--preconditioner` in the examples; `auto` in the study file
 - [x] Requirement TEC-PRE-001 reworded; spec; ICD-003; deviation noted in TEC-ADJ-004
-- [ ] CI green; every test that fails with the new default examined
-- [ ] Example studies run with both preconditioners and compared
-- [ ] New baseline recorded and tagged
-- [ ] Status set to accepted
+- [x] CI green; every test that fails with the new default examined
+- [x] Example studies run with both preconditioners and compared
+- [x] New baseline recorded and tagged
+- [x] Status set to accepted
 
 ## Evidence
 
-State when work stopped on 2026-12-09, at the owner's request. Nothing below is complete.
-
-- Commit 1fc0d13 (the default change): CI run 48335659002. Slow tests passed (19). Type check
-  failed on one line of `studyfile.py`, corrected in the next commit. The fast tests had not
-  finished and their result was not read; the next push cancels that run, so read the CI run of
-  the latest commit instead.
-- Workflow `Validation`, run 48335678495, started on commit 1fc0d13: twelve jobs (six studies, each
-  with `auto` and with `diagonal`) were in progress. Not read. To compare:
-  `gh run download 48335678495 -D artefacts` then `python tools/compare_validation.py artefacts`.
-- No new baseline has been recorded or tagged. `se/baseline/` still describes `v0.1.0-baseline`.
+- [CI 48338627164](https://github.com/Miguell-J/Tecton/actions/runs/48338627164) passed
+  lint and type checks, both test suites, and the requirements verification matrix at
+  `58e1e2c`. The CI outcomes and dependency versions are recorded in `se/baseline/`.
+- [Validation 48335678495](https://github.com/Miguell-J/Tecton/actions/runs/48335678495)
+  produced all 12 summaries at `1fc0d13`. The subsequent code change at `58e1e2c`
+  types the study-file preconditioner mapping and preserves the three valid mappings.
+  The validation workflow runs the example scripts directly.
+- [Study comparison](comparison.md) records the verdicts, acceptance criteria, timing,
+  and numerical differences. Every verdict and every acceptance criterion agreed.
+- Baseline tag: `v0.3.0-multigrid-baseline`.
