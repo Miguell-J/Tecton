@@ -34,4 +34,4 @@ as history.
 | [0005](0005-multigrid-measurement/proposal.md) | Measurement of multigrid preconditioners | M0 | accepted |
 | [0006](0006-elastic-multigrid-option/proposal.md) | Multigrid preconditioner for elasticity and diffusion, as an option | M0 as delivered | accepted |
 | [0007](0007-multigrid-default/proposal.md) | Multigrid as the default preconditioner | **M1** | accepted |
-| [0008](0008-memory-estimate/proposal.md) | Memory estimate before a study starts | M0 | in progress |
+| [0008](0008-memory-estimate/proposal.md) | Memory estimate before a study starts | M0 | accepted |

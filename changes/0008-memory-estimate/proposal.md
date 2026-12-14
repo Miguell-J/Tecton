@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): nothing computed by a study changes |
-| Status | in progress |
+| Status | accepted, 2026-12-14 |
 | Opened | 2026-12-14 |
 | Risk addressed | R-06 |
 | Requirements | TEC-OPS-001 (new) |

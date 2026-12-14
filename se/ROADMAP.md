@@ -49,7 +49,7 @@ As of 2026-12-14.
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
 | Requirements | 44; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 to 0007: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, multigrid option, multigrid as the default (M1) |
+| Changes accepted | 0001 to 0008: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
@@ -61,32 +61,42 @@ As of 2026-12-14.
 
 In order. Each is one change unless stated.
 
-Change 0007 is accepted. See the [validation and baseline evidence](../changes/0007-multigrid-default/tasks.md).
-
-1. **Items of block 2 that need no decision** (M0): a memory and time estimate before a study
-   starts.
-2. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
+1. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
    tolerance (candidate DR-C03) and tolerance early in the optimisation (candidate DR-C04).
-   Measure first, as for DR-0002 and DR-0004.
-3. Work that may run in parallel and needs no decision: the study file for diffusion studies and
+   Measure first, as for DR-0002 and DR-0004, and compare on one machine (risk R-12).
+2. Work that needs no decision and may run in any order: the study file for diffusion studies and
    the manifest in the example scripts (block 5b); the read-only viewer (block 5a); vectorised
    persistence pairing, if results stay identical, and the benchmark suite (block 3).
+3. **Block 2 closes** when the owner has run the Colab notebook below and its results are read:
+   then write the gate review of the block. The implementer does not wait for it.
 
 ## To be run by the owner
 
-Nothing here blocks the implementer.
+Nothing here blocks the implementer. Everything is one notebook:
+**`notebooks/colab_gpu_pesados.ipynb`**, opened in Google Colab with a GPU. With its default
+options (`CASOS = bloco2`) it runs the tasks below in this order, resumes after a disconnection,
+and writes an index, the logs and a ZIP to Google Drive. `MODO = smoke` runs the whole path in
+miniature first. The runner is `notebooks/rodar_gpu.py`.
 
-| What | Why | How |
+| Task | Why | Where to look afterwards |
 | :--- | :--- | :--- |
-| Build the PDFs of DR-0004 (and of DR-0002, DR-0003 as amended) | Never built since they were last edited | `latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`, or the workflow `Decision records` |
-| Time the multigrid option on a GPU | DR-0004 has times on a processor only | `python tools/measure_solver_time.py --large --out measurement` on Colab; send back `measurement/solver-time.md` |
-| A full study with the multigrid option | The option was run only by tests and by the timing script | `tecton run` on a study file with `physics.elasticity.solver.preconditioner: multigrid`, and the same file without it, to compare verdict and time |
-| A 3D study at 48 cubed on a 16 GB GPU | Exit criterion of block 2 | `examples/ex05_3d_showcase.py` on Colab |
-| Validation cases TEC-VAL-004 (Navier-Stokes) and TEC-VAL-007 (3D) | Never run in full | `examples/ex03_fluid_obstacle_2d.py --navier-stokes`, `examples/ex05_3d_showcase.py` |
+| `tempo_solver` | DR-0004 has times on a processor only; its default was switched on that evidence | `tarefas/tempo_solver/*/solver-time.md` |
+| `ex02`, `ex02_diagonal` | A full study with each preconditioner on one machine: verdict and time | `comparacao-precondicionador.md` |
+| `ex05`, `ex05_diagonal` | The 3D study with each preconditioner; validation case TEC-VAL-007 was never run in full | same file; `tarefas/ex05/*/ex05_summary.json` |
+| slow tests | The slow suite on a GPU | the index |
+| `ex05_48` | A 3D study at 96 x 48 x 48 cells on a 16 GB GPU: exit criterion of block 2 | state of `ex05_48` in the index |
+| `ex03_ns` | Validation case TEC-VAL-004 (Navier-Stokes) was never run in full | `tarefas/ex03_ns/*/ex03_summary.json` |
 
-Done on 2026-12-08 and 09: block 1 closed and released as `v0.3.0`; DR-0004 written and measured
-(change 0005); optional multigrid for elasticity and diffusion, study-file key and timing script
-(change 0006).
+Separately, on any machine with LaTeX: build the PDFs of the decision records
+(`latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`, or the workflow
+`Decision records`). DR-0004 has never been built since it was written.
+
+The runner was checked without a GPU only as far as the commands it builds; it has not been run
+since it was extended on 2026-12-14.
+
+Done since 2026-12-08: block 1 closed and released as `v0.3.0`; in block 2, the multigrid
+preconditioner measured (0005), written (0006) and made the default (0007, M1), and the memory
+estimate before a study (0008).
 
 ## Blocks
 
