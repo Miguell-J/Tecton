@@ -11,12 +11,16 @@ the problem being solved.
 
 - **Class M1, decision DR-0004.** The default preconditioner of linear elasticity and of diffusion
   is now the geometric multigrid cycle wherever the grid and the supports allow it
-  (`multigrid="auto"`). Results change in their last digits. `multigrid=False`,
+  (`multigrid="auto"`). Each solve changes within its tolerance; a complete study then follows another
+  path and can end on a visibly different design of comparable quality (six studies compared: every
+  verdict equal, final objectives within 1.4 %, number of pieces different in two of them). `multigrid=False`,
   `--preconditioner diagonal` in the examples or `preconditioner: diagonal` in a study file give
   the earlier arithmetic. (Change 0007.)
 
 ### Added
 
+- `tecton run` prints a memory estimate before it starts and does not start a study that exceeds
+  the memory the device reports; `tecton check --estimate`. (Change 0008.)
 - Optional geometric multigrid preconditioner for linear elasticity and for diffusion:
   `q1_multigrid`, with the study-file key `physics.elasticity.solver.preconditioner`. (Change 0006.)
 - `tools/measure_solver_time.py`: times the two preconditioners on the device at hand.

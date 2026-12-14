@@ -567,3 +567,15 @@
     - tests/test_q1_multigrid.py::test_kernel_rule_decides_whether_supports_hold_the_body
     - tests/test_q1_multigrid.py::test_coarsening_stops_where_supports_would_be_lost
   status: linked
+
+- id: TEC-OPS-001
+  text: >-
+    The command tecton run shall print, before the study starts, an estimate of the memory needed
+    by one physics evaluation with its gradient, and shall not start the study when that estimate
+    exceeds the memory limit reported by the device, unless it is told to.
+  rationale: A study that does not fit is otherwise killed part-way without a message.
+  source: "se/CONOPS.md, section 6.2; se/risks.md, R-06"
+  method: test
+  evidence:
+    - tests/test_studyfile.py::test_memory_estimate_before_a_study
+  status: linked

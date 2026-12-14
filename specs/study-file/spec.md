@@ -62,3 +62,19 @@ reason on the error stream.
 - Given a study file whose `domain.cells` has the wrong length
 - When `tecton check` runs on it
 - Then the exit status is 2 and the error stream names `domain.cells`
+
+## Requirement: memory estimate before a study starts (TEC-OPS-001)
+
+`tecton run` shall print, before the study starts, an estimate of the memory needed by one physics
+evaluation with its gradient, and shall not start the study when that estimate exceeds the memory
+limit reported by the device, unless it is told to.
+
+### Scenario: a device that is too small
+- Given a study file and a device that reports a limit of 1 KiB
+- When `tecton run` is called without `--force`
+- Then the exit status is 3, the error stream says the study was not started, and no output is written
+
+### Scenario: the estimate grows with the grid
+- Given the same study on a 24 x 8 and on a 48 x 16 grid
+- When the estimate is computed for each
+- Then the second is larger

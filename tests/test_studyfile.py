@@ -131,6 +131,32 @@ def test_dimensionless_problem_ignores_the_physical_scale() -> None:
     assert scales_b.length == 1000.0
 
 
+def test_memory_estimate_before_a_study(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEC-OPS-001: estimativa antes de executar; o estudo não começa se ela excede o dispositivo."""
+    import tecton.estimate as estimate_module
+    from tecton.studyfile import estimate_study
+
+    small = estimate_study(parse_study(_data()))
+    larger = _data()
+    larger["domain"]["cells"] = [48, 16]
+    large = estimate_study(parse_study(larger))
+    if small.evaluation_bytes is None:
+        pytest.skip("memory_analysis indisponível neste backend")
+    assert 0 < small.evaluation_bytes < large.evaluation_bytes
+    assert large.unknowns > small.unknowns > 0 and not small.exceeds
+
+    path = tmp_path / "study.yaml"
+    path.write_text(MINIATURE, encoding="utf-8")
+    assert cli.main(["check", str(path), "--estimate"]) == 0
+    assert "memory estimate" in capsys.readouterr().out
+    monkeypatch.setattr(estimate_module, "device_limit", lambda: 1024)  # um dispositivo de 1 KiB
+    assert cli.main(["run", str(path), "--out", str(tmp_path / "out"), "--quiet"]) == 3
+    assert "not started" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
 def test_command_line_checks_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     good = tmp_path / "study.yaml"
     good.write_text(MINIATURE, encoding="utf-8")

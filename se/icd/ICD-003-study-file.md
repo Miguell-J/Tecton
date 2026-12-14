@@ -21,7 +21,8 @@ Decision record DR-0003 (units) takes precedence over this document.
 Adding an optional key is class M0. Changing the meaning of an existing key, or of a default,
 changes what existing files compute and needs a new format version. One exception has been made:
 decision DR-0004 (class M1, 2026-12-09) changed the default preconditioner from `diagonal` to
-`auto` within format version 1. It alters the last digits of results, not their meaning; a file
+`auto` within format version 1. It moves each solve within its tolerance, not the meaning of a result (a complete study can end
+on a visibly different design; see `changes/0007-multigrid-default/findings.md`); a file
 that needs the earlier arithmetic states `preconditioner: diagonal`. A result is tied to the code
 version by its manifest.
 
@@ -96,8 +97,8 @@ Command line:
 
 | Command | Behaviour | Exit status |
 | :--- | :--- | :--- |
-| `tecton check FILE` | Validates the file and prints the study and its reference scales. | 0 valid, 2 invalid |
-| `tecton run FILE [--out DIR] [--quiet]` | Validates, runs, writes the results to `DIR` (default `outputs/<name>`). | 0 accepted, 1 not accepted, 2 invalid file |
+| `tecton check FILE [--estimate]` | Validates the file and prints the study and its reference scales; with `--estimate`, also the memory estimate. | 0 valid, 2 invalid |
+| `tecton run FILE [--out DIR] [--quiet] [--no-estimate] [--force]` | Validates, prints the memory estimate of one physics evaluation with its gradient, runs, writes the results to `DIR` (default `outputs/<name>`). Does not start when the estimate exceeds the memory limit the device reports, unless `--force`. | 0 accepted, 1 not accepted, 2 invalid file, 3 not started (memory) |
 
 Result files: `<name>_summary.json`, `<name>_history.json` and, in two dimensions,
 `<name>_result.png`. The summary holds `format`, `accepted`, `acceptance`, `reference_scales`,

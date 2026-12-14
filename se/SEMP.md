@@ -150,7 +150,7 @@ Every change declares one class.
 | Class | Definition | What it needs before merging |
 | :--- | :--- | :--- |
 | M0, neutral | No computed number changes. Renames, documents, CI, packaging. | CI green and no regression against the baseline. |
-| M1, numerical | Same mathematics, different arithmetic. Results move in their last digits. | A decision record approved by the project owner. |
+| M1, numerical | Same mathematics, different arithmetic. Each solve moves within its tolerance. A complete study amplifies any such perturbation, as it amplifies the difference between two machines: the optimisation follows another path and can end on a visibly different design of comparable quality (change 0007, `findings.md`). | A decision record approved by the project owner. |
 | M2, formulation | The problem being solved changes: a tolerance policy, a constraint, a discretisation, an objective. | A decision record approved by the project owner, and an entry in `docs/ERRATA.md` if the baseline specification is affected. |
 
 A decision record explains the options and their consequences in plain language before any

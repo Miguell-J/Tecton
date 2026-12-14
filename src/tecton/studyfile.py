@@ -23,6 +23,7 @@ import numpy as np
 import yaml
 
 from tecton import study
+from tecton.estimate import Estimate, estimate_physics
 from tecton.manifest import collect
 from tecton.optim.augmented_lagrangian import ALConfig
 from tecton.optim.continuation import ContinuationSchedule
@@ -435,6 +436,18 @@ def build(spec: StudySpec) -> tuple[Grid, LinearElasticity, Scales]:
         multigrid=_multigrid_setting(spec.preconditioner),
     )
     return grid, module, scales
+
+
+def estimate_study(spec: StudySpec) -> Estimate:
+    """Memória de uma avaliação da física deste estudo, antes de executá-lo (TEC-OPS-001)."""
+    _, module, _ = build(spec)
+    penalty = spec.exponent[1]
+
+    def objective(rho: jax.Array) -> jax.Array:
+        disp, _ = module.solve(rho, penalty=penalty)
+        return module.compliance(disp, rho, penalty=penalty)
+
+    return estimate_physics(module, objective, spec.volume_fraction)
 
 
 def describe(spec: StudySpec) -> str:

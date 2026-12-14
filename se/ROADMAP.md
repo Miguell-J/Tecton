@@ -41,15 +41,15 @@ Standing constraints:
 
 ## State
 
-As of 2026-12-08.
+As of 2026-12-14.
 
 | Item | State |
 | :--- | :--- |
-| Baseline | `v0.1.0-baseline`; 239 fast and 18 slow tests recorded in `se/baseline/` |
+| Baseline | `v0.3.0-multigrid-baseline` (after the M1 change 0007); outcomes in `se/baseline/`. The first baseline was `v0.1.0-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 43; see the verification matrix of the latest CI run |
+| Requirements | 44; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 package `tecton`; 0002 release `v0.2.0`; 0003 study file and command line; 0004 release `v0.3.0`; 0005 multigrid measurement; 0006 optional multigrid for elasticity and diffusion |
+| Changes accepted | 0001 to 0007: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, multigrid option, multigrid as the default (M1) |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
