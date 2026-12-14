@@ -48,6 +48,7 @@ from tecton.utils.grid import Grid  # noqa: E402
 TOLERANCES = (1e-4, 1e-6, 1e-8, 1e-10, 1e-12)
 TODAY = 1e-10
 FLOOR_ITERATIONS = 1500
+FLOOR_ITERATIONS_DIAGONAL = 8000
 STUDIES: dict[str, dict[str, Any]] = {
     "mbb": dict(example=ex02, title="MBB (elasticity)", cells=(3, 1), upper=(3.0, 1.0), holes=(6, 2),
                 hole_radius=0.35, volume_fraction=0.5, penalised_compliance=True),
@@ -139,13 +140,20 @@ def main() -> int:
     evaluators = {rtol: evaluator(rtol) for rtol in TOLERANCES}
     u_init = module.initial_state(jnp.float64)
     probe = KrylovConfig(method=base.method, rtol=1e-30, maxiter=FLOOR_ITERATIONS)
+    probe_diagonal = KrylovConfig(method=base.method, rtol=1e-30, maxiter=FLOOR_ITERATIONS_DIAGONAL)
 
     @jax.jit
-    def floor(rho: jax.Array, pen: jax.Array) -> jax.Array:
-        """Smallest true relative residual reached when the tolerance cannot be met."""
+    def floor(rho: jax.Array, pen: jax.Array) -> tuple[jax.Array, jax.Array]:
+        """True relative residual reached when the tolerance cannot be met, with the module's
+        preconditioner and with the diagonal one."""
         r0, operator = jax.linearize(lambda u: module.residual(u, rho, {}, pen), u_init)
+        scale = jnp.linalg.norm(r0.reshape(-1))
         x, _ = krylov_solve(operator, -r0, probe, module.preconditioner(rho, {}, pen, u_init))
-        return jnp.linalg.norm((r0 + operator(x)).reshape(-1)) / jnp.linalg.norm(r0.reshape(-1))
+        y, _ = krylov_solve(operator, -r0, probe_diagonal, module.jacobi_inverse(rho, {}, pen))
+        return (
+            jnp.linalg.norm((r0 + operator(x)).reshape(-1)) / scale,
+            jnp.linalg.norm((r0 + operator(y)).reshape(-1)) / scale,
+        )
 
     @eqx.filter_jit
     def design(m: Any, eps: Any) -> jax.Array:
@@ -156,15 +164,24 @@ def main() -> int:
     def sample(label: int, cont: Any) -> None:
         pen = jnp.asarray(cont.penalty, jnp.float64)
         rho = design(trainer.model, cont.eps)
-        entry: dict = {"outer": label, "penalty": float(cont.penalty), "floor": float(floor(rho, pen))}
+        own, diagonal = floor(rho, pen)
+        entry: dict = {
+            "outer": label,
+            "penalty": float(cont.penalty),
+            "floor": float(own),
+            "floor_diagonal": float(diagonal),
+        }
         results = {}
         for rtol, fn in evaluators.items():
             (value, (its, ok)), grad = fn(rho, pen)
             results[rtol] = (float(value), np.asarray(grad), int(its), bool(ok))
-        reference = next((results[r] for r in reversed(TOLERANCES) if results[r][3]), None)
+        # The reference needs a finite gradient too: the adjoint solve can fail where the
+        # forward one was accepted.
+        usable = {r: v for r, v in results.items() if v[3] and bool(np.all(np.isfinite(v[1])))}
+        reference = next((usable[r] for r in reversed(TOLERANCES) if r in usable), None)
         for rtol, (value, grad, its, ok) in results.items():
-            row: dict = {"iterations": its, "converged": ok}
-            if ok and reference is not None:
+            row: dict = {"iterations": its, "converged": ok, "gradient_finite": rtol in usable}
+            if rtol in usable and reference is not None:
                 row["objective_error"] = abs(value - reference[0]) / abs(reference[0])
                 row["gradient_error"] = float(np.linalg.norm(grad - reference[1]) / np.linalg.norm(reference[1]))
             entry[f"{rtol:.0e}"] = row
@@ -204,30 +221,35 @@ def main() -> int:
         return [r[key][field] for r in records if field in r[key]]
 
     rows = [
-        "| Relative tolerance | Mean iterations | Not converged | Objective error, largest "
-        "| Gradient error, median | Gradient error, largest |",
-        "| ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Relative tolerance | Mean iterations | Forward solve failed | Gradient not finite "
+        "| Objective error, largest | Gradient error, median | Gradient error, largest |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for rtol in TOLERANCES:
         key = f"{rtol:.0e}"
         its = stat(key, "iterations")
         bad = sum(not r[key]["converged"] for r in records)
+        lost_gradient = sum(not r[key]["gradient_finite"] for r in records)
         obj, grad = stat(key, "objective_error"), stat(key, "gradient_error")
         mark = " (today)" if rtol == TODAY else ""
         rows.append(
-            f"| {key}{mark} | {np.mean(its):.0f} | {bad} | "
+            f"| {key}{mark} | {np.mean(its):.0f} | {bad} | {lost_gradient} | "
             + (f"{max(obj):.1e} | {np.median(grad):.1e} | {max(grad):.1e} |" if grad else "| | |")
         )
-    floors = [r["floor"] for r in records if np.isfinite(r["floor"]) and r["floor"] > 0]
-    lost = len(records) - len(floors)
-    floors = floors or [float("nan")]
+    def finite(key: str) -> list[float]:
+        return [r[key] for r in records if np.isfinite(r[key]) and r[key] > 0] or [float("nan")]
+
+    floors, floors_diagonal = finite("floor"), finite("floor_diagonal")
+    lost = sum(not (np.isfinite(r["floor"]) and r["floor"] > 0) for r in records)
     along = [
-        "| Outer | p | Floor | " + " | ".join(f"{t:.0e}" for t in TOLERANCES) + " |",
-        "| ---: | ---: | ---: | " + " | ".join("---:" for _ in TOLERANCES) + " |",
+        "| Outer | p | Floor | Floor, diagonal | " + " | ".join(f"{t:.0e}" for t in TOLERANCES) + " |",
+        "| ---: | ---: | ---: | ---: | " + " | ".join("---:" for _ in TOLERANCES) + " |",
     ]
     for r in records:
         its = " | ".join(str(r[f"{t:.0e}"]["iterations"]) for t in TOLERANCES)
-        along.append(f"| {r['outer']} | {r['penalty']:.2f} | {r['floor']:.1e} | {its} |")
+        along.append(
+            f"| {r['outer']} | {r['penalty']:.2f} | {r['floor']:.1e} | {r['floor_diagonal']:.1e} | {its} |"
+        )
     report = [
         f"# Solver tolerance measurement, {study['title']} study, preset `{args.preset}`",
         "",
@@ -248,6 +270,11 @@ def main() -> int:
         f"{np.median(floors):.1e}, largest {max(floors):.1e}. Today's tolerance is {TODAY:.0e}: the "
         f"margin between it and the worst floor is a factor {TODAY / max(floors):.0f}."
         + (f" On {lost} designs the probe did not return a finite residual." if lost else ""),
+        "",
+        f"With the diagonal preconditioner, stopped after {FLOOR_ITERATIONS_DIAGONAL} iterations: smallest "
+        f"{min(floors_diagonal):.1e}, median {np.median(floors_diagonal):.1e}, largest "
+        f"{max(floors_diagonal):.1e}; margin to today's tolerance, a factor "
+        f"{TODAY / max(floors_diagonal):.1f}.",
         "",
         "## Iterations along the optimisation",
         "",
