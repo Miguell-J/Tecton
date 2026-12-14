@@ -8,6 +8,8 @@
 
 ## Evidence
 
-To be filled in with the CI run.
+Not read yet. The CI runs of commits 582058c and 9a1725e were cancelled by later pushes while their
+fast tests were still running; lint, type check and slow tests had passed in both. Read the CI run
+of the latest commit on `main`.
 
 No `design.md`: the change is one function and five call sites, described in the proposal.

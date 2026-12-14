@@ -61,13 +61,32 @@ As of 2026-12-14.
 
 In order. Each is one change unless stated.
 
-1. **Decision records to prepare** for the rest of block 2: failure policy when a solve misses its
-   tolerance (candidate DR-C03) and tolerance early in the optimisation (candidate DR-C04).
-   Measure first, as for DR-0002 and DR-0004, and compare on one machine (risk R-12).
-2. Work that needs no decision and may run in any order: the study file for diffusion studies and
-   the manifest in the example scripts (block 5b); the read-only viewer (block 5a); vectorised
-   persistence pairing, if results stay identical, and the benchmark suite (block 3).
-3. **Block 2 closes** when the owner has run the Colab notebook below and its results are read:
+1. **Close change 0009** (manifest in the example scripts): read the CI run of the latest commit
+   on `main`; if green, tick its tasks and set it to accepted. Its CI runs were cancelled twice by
+   later pushes and its result was never read.
+2. **Write the two decision records of block 2**, in `se/decisions/math/C-solvers/C4-tolerances/`.
+   The measurement is done (`tools/measure_tolerance.py`, workflow `Measurements`, runs
+   49350796552 and 49350805197 on 2026-12-14); the tables are in the `evidence/` folder there.
+   What they show, for the MBB study at 120 x 40 with the default (multigrid) preconditioner:
+   - **Tolerance (candidate DR-C04).** Iterations per solve: 26 at 1e-4, 36 at 1e-6, 44 at 1e-8,
+     53 at 1e-10 (today). The relative error of the adjoint gradient is about a tenth of the
+     tolerance (1.3e-7 at 1e-6, 1.6e-5 at 1e-4); the objective is accurate to 1e-9 or better at
+     every tolerance. Loosening to 1e-6 would save a third of the iterations. Diffusion: 13, 19,
+     22, 26 iterations, same picture. The question for the owner is how much gradient error the
+     optimisation tolerates, and whether a third of the solver work is worth a second arithmetic;
+     the gain is modest now that multigrid has cut the iterations.
+   - **Failure (candidate DR-C03).** The residual at which rounding stops the solver (the floor)
+     is at worst 1.9e-12 with multigrid and 1.5e-11 with the diagonal preconditioner, against a
+     tolerance of 1e-10: a margin of 51 with multigrid and of 7 with the diagonal one. The
+     failures recorded in `docs/RESIDUO_CG.md` happened with the diagonal preconditioner. In no
+     study run since has a solve failed. A finding to put in the record: when asked for 1e-12
+     the forward solve was reported as converged on all 41 designs, yet the gradient was not
+     finite on 15 of them. The forward and the adjoint solve do not fail together.
+   Compare on one machine (risk R-12). Do not implement before the owner decides.
+3. Work that needs no decision and may run in any order: the study file for diffusion studies
+   (block 5b); the read-only viewer (block 5a); vectorised persistence pairing, if results stay
+   identical, and the benchmark suite (block 3).
+4. **Block 2 closes** when the owner has run the Colab notebook below and its results are read:
    then write the gate review of the block. The implementer does not wait for it.
 
 ## To be run by the owner
