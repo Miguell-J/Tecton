@@ -46,6 +46,7 @@ from common import (
     plot_result,
     report_acceptance,
     save_json,
+    save_summary,
     sdf_on_cells,
     spectral_acceptance,
 )
@@ -211,7 +212,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         f"Árvore condutora — grade {grid.shape}, V* = {vf}",
         pyvista_field="temperature" if getattr(args, "pyvista", False) else None,
     )
-    save_json(out / "ex01_summary.json", summary)
+    save_summary(out / "ex01_summary.json", summary, args)
     save_json(out / "ex01_history.json", result.history)
     if verbose:
         print(f"[ex01] figuras e resumo em {out.resolve()}")

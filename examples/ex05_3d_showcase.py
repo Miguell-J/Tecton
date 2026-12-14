@@ -40,6 +40,7 @@ from common import (
     report_acceptance,
     run_with_checkpoints,
     save_json,
+    save_summary,
     spectral_acceptance,
 )
 from tecton.geom.export import (
@@ -272,7 +273,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         f"Viga em balanço 3D — grade {grid.shape}",
         mesh_info,
     )
-    save_json(out / "ex05_summary.json", summary)
+    save_summary(out / "ex05_summary.json", summary, args)
     save_json(out / "ex05_history.json", result.history)
     if verbose:
         print(f"[ex05] STL, figuras e resumo em {out.resolve()}")

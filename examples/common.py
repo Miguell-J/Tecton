@@ -40,6 +40,7 @@ from tecton.study import (  # noqa: E402
     report_acceptance,
     run_with_checkpoints,
     save_json,
+    save_summary,
     sdf_on_cells,
     spectral_acceptance,
 )
@@ -61,6 +62,7 @@ __all__ = [
     "report_acceptance",
     "run_with_checkpoints",
     "save_json",
+    "save_summary",
     "sdf_on_cells",
     "spectral_acceptance",
 ]

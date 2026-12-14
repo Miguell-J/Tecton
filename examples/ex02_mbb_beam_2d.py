@@ -45,6 +45,7 @@ from common import (
     plot_result,
     report_acceptance,
     save_json,
+    save_summary,
     sdf_on_cells,
     spectral_acceptance,
 )
@@ -200,7 +201,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         f"Viga MBB — grade {grid.shape}, V* = {vf}",
         pyvista_field="von_mises" if getattr(args, "pyvista", False) else None,
     )
-    save_json(out / "ex02_summary.json", summary)
+    save_summary(out / "ex02_summary.json", summary, args)
     save_json(out / "ex02_history.json", result.history)
     if verbose:
         print(f"[ex02] figuras e resumo em {out.resolve()}")

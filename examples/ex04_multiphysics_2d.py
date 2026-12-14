@@ -45,6 +45,7 @@ from common import (
     plot_result,
     report_acceptance,
     save_json,
+    save_summary,
     sdf_on_cells,
     spectral_acceptance,
 )
@@ -295,7 +296,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         if getattr(args, "pyvista", False)
         else None,
     )
-    save_json(out / f"ex04_{args.case}_summary.json", summary)
+    save_summary(out / f"ex04_{args.case}_summary.json", summary, args)
     save_json(out / f"ex04_{args.case}_history.json", result.history)
     if verbose:
         print(f"[ex04] figuras e resumo em {out.resolve()}")

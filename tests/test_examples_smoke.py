@@ -65,6 +65,8 @@ def test_example_smoke_pipeline(
         assert (tmp_path / f"{prefix}{suffix}").stat().st_size > 0
     saved = json.loads((tmp_path / f"{prefix}_summary.json").read_text())
     assert set(saved["acceptance"]) and isinstance(saved["accepted"], bool)
+    assert saved["format"] == 1 and saved["manifest"]["tecton"] and saved["manifest"]["packages"]["jax"]
+    assert saved["manifest"]["seed"] == 0 and saved["preconditioner"] == "auto"
     assert math.isfinite(summary["final_constraint_violation"])
     history = json.loads((tmp_path / f"{prefix}_history.json").read_text())
     assert len(history["violation"]) == ex.PRESETS["smoke"]["outer"]

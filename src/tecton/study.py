@@ -30,6 +30,7 @@ from tecton.geom.differential import geometric_regularization
 from tecton.geom.projection import heaviside
 from tecton.geom.sdf import NeuralSDF, ScalarField, evaluate, fit_sdf
 from tecton.geom.spectral import relaxed_gap, solid_gap
+from tecton.manifest import collect
 from tecton.optim.continuation import ContinuationParams
 from tecton.optim.trainer import Evaluation, Trainer, TrainResult
 from tecton.utils.grid import Grid
@@ -277,6 +278,17 @@ def connected_components(mask: np.ndarray) -> int:
 def save_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, default=lambda o: np.asarray(o).tolist()))
+
+
+def save_summary(path: Path, summary: dict[str, Any], args: Any) -> None:
+    """Grava o resumo de um estudo com versão do formato e manifesto de reprodução (ICD-002)."""
+    record = {
+        **summary,
+        "format": 1,
+        "preconditioner": getattr(args, "preconditioner", "auto"),
+        "manifest": collect(getattr(args, "seed", None)),
+    }
+    save_json(path, record)
 
 
 def sdf_on_cells(model: NeuralSDF, grid: Grid) -> np.ndarray:

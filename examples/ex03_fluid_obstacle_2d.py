@@ -43,6 +43,7 @@ from common import (
     report_acceptance,
     run_with_checkpoints,
     save_json,
+    save_summary,
     sdf_on_cells,
     spectral_acceptance,
 )
@@ -239,7 +240,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         f"{'Navier–Stokes' if args.navier_stokes else 'Stokes'}, ν = {args.viscosity}",
         pyvista_field="speed" if getattr(args, "pyvista", False) else None,
     )
-    save_json(out / "ex03_summary.json", summary)
+    save_summary(out / "ex03_summary.json", summary, args)
     save_json(out / "ex03_history.json", result.history)
     if verbose:
         print(f"[ex03] figuras e resumo em {out.resolve()}")

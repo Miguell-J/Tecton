@@ -19,6 +19,7 @@ the problem being solved.
 
 ### Added
 
+- The summaries of the example scripts record a reproduction manifest. (Change 0009.)
 - `tecton run` prints a memory estimate before it starts and does not start a study that exceeds
   the memory the device reports; `tecton check --estimate`. (Change 0008.)
 - Optional geometric multigrid preconditioner for linear elasticity and for diffusion:

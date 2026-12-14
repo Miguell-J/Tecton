@@ -579,3 +579,16 @@
   evidence:
     - tests/test_studyfile.py::test_memory_estimate_before_a_study
   status: linked
+
+- id: TEC-OPS-002
+  text: >-
+    The summary written by an example study shall record the format version, the code version,
+    the dependency versions, the platform, the seed and the command.
+  rationale: >-
+    Two runs of one study on two machines end on different designs (risk R-12); a result that
+    does not say what produced it cannot be compared with another.
+  source: "se/icd/ICD-002-run-artifacts.md, known gaps; changes/0007-multigrid-default/findings.md"
+  method: test
+  evidence:
+    - tests/test_examples_smoke.py::test_example_smoke_pipeline
+  status: linked
