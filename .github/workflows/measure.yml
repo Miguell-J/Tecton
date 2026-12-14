@@ -6,10 +6,10 @@ on:
       what:
         description: Which measurement to run
         type: choice
-        options: [multigrid, solver-time, warm-start]
+        options: [multigrid, tolerance, solver-time, warm-start]
         default: multigrid
       study:
-        description: Study for the multigrid measurement (mbb = elasticity, sink = diffusion)
+        description: Study for the multigrid and tolerance measurements (mbb = elasticity, sink = diffusion)
         type: choice
         options: [mbb, sink]
         default: mbb
@@ -41,6 +41,8 @@ jobs:
         run: |
           if [ "${{ inputs.what }}" = "multigrid" ]; then
             python tools/measure_multigrid.py --study ${{ inputs.study }} --preset ${{ matrix.preset }} --out measurement
+          elif [ "${{ inputs.what }}" = "tolerance" ]; then
+            python tools/measure_tolerance.py --study ${{ inputs.study }} --preset ${{ matrix.preset }} --out measurement
           else
             python tools/measure_warm_start.py --preset ${{ matrix.preset }} --out measurement
           fi
