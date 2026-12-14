@@ -6,6 +6,11 @@ name: Validation
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Run a single study (its id, for example ex04-fsi); empty runs all
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,19 +33,27 @@ jobs:
           - { id: ex05-quick, script: ex05_3d_showcase.py, args: "--quick" }
     steps:
       - uses: actions/checkout@v4
+        if: inputs.only == '' || inputs.only == matrix.case.id
       - uses: actions/setup-python@v5
+        if: inputs.only == '' || inputs.only == matrix.case.id
         with:
           python-version: "3.13"
           cache: pip
       - run: python -m pip install -e ".[dev]" -c constraints.txt
+        if: inputs.only == '' || inputs.only == matrix.case.id
+      - name: Record the processor of this runner
+        if: inputs.only == '' || inputs.only == matrix.case.id
+        run: mkdir -p out && grep -m1 'model name' /proc/cpuinfo | tee out/processor.txt && nproc | tee -a out/processor.txt
       - name: Run the study
+        if: inputs.only == '' || inputs.only == matrix.case.id
         run: >
           python examples/${{ matrix.case.script }} ${{ matrix.case.args }}
           --preconditioner ${{ matrix.preconditioner }} --out out
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (inputs.only == '' || inputs.only == matrix.case.id)
         with:
           name: ${{ matrix.case.id }}--${{ matrix.preconditioner }}
           path: |
             out/*.json
             out/*.png
+            out/processor.txt
