@@ -15,6 +15,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.coupler import Coupling, MultiPhysics
 from tecton.physics.materials import SIMP, Brinkman, Linear
 from tecton.physics.modules.diffusion import Diffusion
@@ -423,8 +424,7 @@ def test_coupled_cascade_lorentz_force_gradient(convection: bool) -> None:
     check_gradient_fd(objective, _rho(grid, 61), key=61, rtol=RTOL_COUPLED)
 
 
-def test_coupled_natural_convection_navier_stokes_gradient() -> None:
-    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq."""
+def _natural_convection_navier_stokes(adjoint: KrylovConfig | None):  # type: ignore[no-untyped-def]
     fluid = _uniform_flow_module(8, 4, True)
     grid = fluid.grid
     thermal = Diffusion(
@@ -440,6 +440,7 @@ def test_coupled_natural_convection_navier_stokes_gradient() -> None:
                 "thermal", "fluid", "body_force", lambda t, rho: buoyancy_force(t, (0.0, -1.0), 0.5)
             ),
         ],
+        adjoint=adjoint,
     )
 
     def objective(rho: jax.Array) -> jax.Array:
@@ -448,4 +449,37 @@ def test_coupled_natural_convection_navier_stokes_gradient() -> None:
             states["fluid"], rho
         )
 
-    check_gradient_fd(objective, _rho(grid, 63), key=63, rtol=RTOL_COUPLED)
+    return grid, system, objective
+
+
+def test_coupled_natural_convection_navier_stokes_gradient() -> None:
+    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq.
+
+    O sistema adjunto acoplado é resolvido por GMRES sem reinício efetivo (reinício maior que o
+    número de incógnitas desta grade). Com o reinício padrão do acoplador o gradiente não sai
+    finito: ver o teste seguinte."""
+    grid, system, objective = _natural_convection_navier_stokes(
+        KrylovConfig("gmres", maxiter=20000, restart=400)
+    )
+    rho = _rho(grid, 63)
+    _, infos = system.solve(rho)
+    assert all(bool(info.converged) for info in infos.values()), "o ponto fixo direto não convergiu"
+    check_gradient_fd(objective, rho, key=63, rtol=RTOL_COUPLED)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Limitação conhecida (risco R-08): com o GMRES reiniciado padrão do acoplador (m = 100) o "
+        "sistema adjunto acoplado de Navier–Stokes com calor não converge e o gradiente é NaN. "
+        "Quando um pré-condicionador melhor resolver isto, este teste passa a falhar por 'XPASS' e "
+        "deve ser convertido num teste comum."
+    ),
+)
+def test_coupled_natural_convection_navier_stokes_default_adjoint() -> None:
+    grid, system, objective = _natural_convection_navier_stokes(None)
+    rho = _rho(grid, 63)
+    _, infos = system.solve(rho)
+    assert all(bool(info.converged) for info in infos.values()), "o ponto fixo direto não convergiu"
+    grad = jax.jit(jax.grad(objective))(rho)
+    assert bool(jnp.all(jnp.isfinite(grad)))

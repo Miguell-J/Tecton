@@ -47,7 +47,7 @@ As of 2026-12-16.
 | :--- | :--- |
 | Baseline | `v0.3.0-multigrid-baseline` (after the M1 change 0007); outcomes in `se/baseline/`. The first baseline was `v0.1.0-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 45; see the verification matrix of the latest CI run |
+| Requirements | 48; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 to 0009: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples |
 | Release | `v0.3.0` (block 1 closed) |
@@ -61,15 +61,23 @@ As of 2026-12-16.
 
 In order. Each is one change unless stated.
 
-1. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
+1. **Close change 0010** (flow with coupled forces). Its tests were written without being run:
+   read the CI run of its commit; a failing test is a finding about the flow module or about the
+   test, to be examined and reported. Then tick its tasks.
+2. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
    Both are written and measured. DR-0005: judge the adjoint solve by the acceptance rule of the
    forward solve. DR-0006: relative tolerance 1e-8 in place of 1e-10. Each is class M2; implement
    only what the owner chooses, as one change per record, with the verification its section 8
    lists. They are the last mathematical items of block 2.
-2. Work that needs no decision and may run in any order: the study file for diffusion studies
-   (block 5b); the read-only viewer (block 5a); vectorised persistence pairing, if results stay
-   identical, and the benchmark suite (block 3).
-3. **Block 2 closes** when the two records are decided and implemented and the owner has run the
+3. Work that needs no decision and may run in any order:
+   - the study file for diffusion, flow and coupled studies (block 5b), so that a thermal,
+     electrically driven or natural-convection study can be stated in YAML; today these need a
+     Python script on `tecton.study` and `tecton.physics.modules.transfers`;
+   - an example study for each coupling verified in change 0010 (an electromagnetic pump, a
+     natural-convection cell), at a size that runs on the Colab queue;
+   - the read-only viewer (block 5a); vectorised persistence pairing, if results stay identical,
+     and the benchmark suite (block 3).
+4. **Block 2 closes** when the two records are decided and implemented and the owner has run the
    Colab notebook below; then write the gate review of the block. The implementer does not wait
    for the notebook.
 

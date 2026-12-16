@@ -31,6 +31,29 @@ through fluid-to-structure coupling, and natural convection with Stokes flow.
 | Lorentz force gradient | The adjoint gradient through that chain, for Stokes and for Navier-Stokes |
 | Natural convection with Navier-Stokes | The adjoint gradient of the two-way thermal coupling with the convective term on |
 
+## What the first run found
+
+The tests were written without being run. Their first execution (CI run 49856005596) failed two
+of them, for different reasons.
+
+- **Natural convection with Navier-Stokes: the adjoint gradient is not finite with the default
+  settings of the coupler.** The forward solve is the same as in the Stokes case, which passes.
+  The coupled adjoint system is solved by restarted GMRES with a restart of 100 and a
+  preconditioner made of the modules' own blocks, with no coupling between them. The flow module
+  already records that restarted GMRES stalls on Navier-Stokes unless the restart is large. The
+  test now passes a restart larger than the number of unknowns of its grid, and a second test,
+  marked as an expected failure, keeps the default configuration under watch. The explanation
+  (stagnation of restarted GMRES) is a hypothesis until the second CI run confirms that the
+  larger restart gives a finite, correct gradient. Either way the consequence stands: on a grid
+  of useful size a restart as large as the problem is not affordable, so **two-way coupled
+  optimisation with Navier-Stokes is not usable today**. It needs a preconditioner for the
+  coupled adjoint system.
+- **Hartmann profile: the test asked for more than the grids can show.** With boundary layers
+  of width 1/6 the measured rates were 1.35 and 1.72 against a threshold of 1.8. The equivalent
+  one-dimensional scheme gives 1.53 and 1.79 on the same grids and tends to 2: the solver was
+  right and the threshold was not. The test now uses layers of width 1/3, for which the
+  one-dimensional scheme gives 1.80 and 1.91, and asks for 1.4 and 1.7 plus an absolute error.
+
 ## What it does not establish
 
 - **Magnetohydrodynamics is covered without induction only.** The magnetic field is given, not

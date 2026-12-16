@@ -636,3 +636,8 @@
     - tests/test_adjoint_gradients.py::test_coupled_bidirectional_fluid_thermal_gradient
     - tests/test_transfers.py::test_buoyancy_lifts_warm_fluid
   status: linked
+  note: >-
+    Holds only with a GMRES restart larger than the number of unknowns. With the coupler's default
+    restart the gradient is not finite (risk R-08); the test
+    test_coupled_natural_convection_navier_stokes_default_adjoint is an expected failure that
+    watches this.
