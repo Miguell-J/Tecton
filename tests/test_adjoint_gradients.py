@@ -452,34 +452,18 @@ def _natural_convection_navier_stokes(adjoint: KrylovConfig | None):  # type: ig
     return grid, system, objective
 
 
-def test_coupled_natural_convection_navier_stokes_gradient() -> None:
-    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq.
-
-    O sistema adjunto acoplado é resolvido por GMRES sem reinício efetivo (reinício maior que o
-    número de incógnitas desta grade). Com o reinício padrão do acoplador o gradiente não sai
-    finito: ver o teste seguinte."""
-    grid, system, objective = _natural_convection_navier_stokes(
-        KrylovConfig("gmres", maxiter=20000, restart=400)
-    )
-    rho = _rho(grid, 63)
-    _, infos = system.solve(rho)
-    assert all(bool(info.converged) for info in infos.values()), "o ponto fixo direto não convergiu"
-    check_gradient_fd(objective, rho, key=63, rtol=RTOL_COUPLED)
-
-
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "Limitação conhecida (risco R-08): com o GMRES reiniciado padrão do acoplador (m = 100) o "
-        "sistema adjunto acoplado de Navier–Stokes com calor não converge e o gradiente é NaN. "
-        "Quando um pré-condicionador melhor resolver isto, este teste passa a falhar por 'XPASS' e "
-        "deve ser convertido num teste comum."
+        "Limitação conhecida (risco R-08, mudança 0010): com o termo convectivo ativo o ponto fixo "
+        "do acoplamento fluido–calor não converge com as configurações padrão do acoplador. "
+        "Quando isto for resolvido, este teste passa a falhar por XPASS e deve virar um teste comum."
     ),
 )
-def test_coupled_natural_convection_navier_stokes_default_adjoint() -> None:
+def test_coupled_natural_convection_navier_stokes_gradient() -> None:
+    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq."""
     grid, system, objective = _natural_convection_navier_stokes(None)
     rho = _rho(grid, 63)
     _, infos = system.solve(rho)
     assert all(bool(info.converged) for info in infos.values()), "o ponto fixo direto não convergiu"
-    grad = jax.jit(jax.grad(objective))(rho)
-    assert bool(jnp.all(jnp.isfinite(grad)))
+    check_gradient_fd(objective, rho, key=63, rtol=RTOL_COUPLED)

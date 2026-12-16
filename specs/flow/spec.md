@@ -50,7 +50,7 @@ buoyancy on the fluid, shall have an adjoint gradient that agrees with finite di
 relative 1e-3 with the convective term of the momentum equation on.
 
 ### Scenario: gradient of the coupled problem
-- Given a random density, Navier-Stokes flow and a heated domain, and a GMRES restart larger than the number of unknowns
+- Given a random density, Navier-Stokes flow and a heated domain
 - When the gradient of mean temperature plus dissipated power is computed by the adjoint method
 - Then it agrees with central finite differences on 12 cells
 
@@ -59,9 +59,8 @@ relative 1e-3 with the convective term of the momentum equation on.
 Magnetohydrodynamics without induction only; the braking force enters as a uniform drag.
 Navier-Stokes is verified on small grids. No turbulence and no time dependence.
 
-**Two-way coupling with Navier-Stokes.** With the default settings of the coupler the adjoint
-gradient of natural convection with the convective term is not finite: restarted GMRES does not
-solve the coupled adjoint system. The scenario above passes only with a restart larger than the
-number of unknowns, which a grid of useful size cannot afford. A test marked as an expected
-failure watches the default configuration. One-way coupling into Navier-Stokes (the Lorentz force
-chain) is not affected.
+**Two-way coupling with Navier-Stokes is not available.** With the convective term on, the fixed
+point that couples flow and heat does not converge with the default settings of the coupler, on a
+problem that converges with Stokes flow. Requirement TEC-FLW-003 is recorded as not met and a test
+marked as an expected failure watches it. One-way coupling into Navier-Stokes (the Lorentz force
+chain) works, and so does two-way coupling with Stokes flow.

@@ -245,7 +245,11 @@ def test_hartmann_channel_profile_second_order() -> None:
     assert rates[-1] > 1.7 and np.all(rates > 1.4), f"taxas {rates}, erros {errors}"
     assert errors[-1] < 2e-3, f"erros {errors}"
 
-    # Escoamento plenamente desenvolvido: o termo convectivo é nulo ⇒ Navier–Stokes = Stokes.
+    # No contínuo o escoamento é plenamente desenvolvido e o termo convectivo é nulo. No
+    # discreto, a entrada e a saída impõem o perfil exato e o interior tem o perfil discreto,
+    # que difere em O(h²): há uma pequena região de desenvolvimento, e Navier–Stokes e Stokes
+    # diferem nessa ordem (4,8e-4 medido nesta grade), não ao nível do solver. (No teste de
+    # Couette o perfil é linear, exato no discreto, e os dois coincidem.)
     grid = Grid((16, 8), (0.0, 0.0), (2.0, 1.0))
     rho = jnp.zeros(grid.shape)
     pair = []
@@ -256,8 +260,8 @@ def test_hartmann_channel_profile_second_order() -> None:
         state, info = mod.solve(rho)
         assert bool(info.converged)
         pair.append(state)
-    np.testing.assert_allclose(pair[1].velocity[0], pair[0].velocity[0], atol=1e-6)
-    np.testing.assert_allclose(pair[1].velocity[1], pair[0].velocity[1], atol=1e-6)
+    np.testing.assert_allclose(pair[1].velocity[0], pair[0].velocity[0], atol=3e-3)
+    np.testing.assert_allclose(pair[1].velocity[1], pair[0].velocity[1], atol=3e-3)
 
 
 def test_gradient_body_force_is_balanced_by_pressure() -> None:
