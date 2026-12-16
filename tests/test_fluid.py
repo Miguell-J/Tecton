@@ -201,3 +201,91 @@ def test_3d_lid_driven_cavity_solves_and_is_divergence_free() -> None:
     assert bool(info.converged)
     assert float(jnp.max(jnp.abs(mod.divergence(state)))) < 1e-6
     assert float(mod.dissipated_power(state, jnp.zeros(grid.shape))) > 0
+
+
+def test_hartmann_channel_profile_second_order() -> None:
+    """Arrasto uniforme :math:`\\alpha\\mathbf v` num canal: :math:`\\nu u'' - \\alpha u = p_x` tem
+    o perfil :math:`u = U\\,(1 - \\cosh(m(y - \\tfrac12))/\\cosh(m/2))`, :math:`m = \\sqrt{\\alpha/\\nu}`.
+
+    É o perfil de Hartmann (escoamento entre placas com campo magnético transversal, em que a
+    força :math:`\\sigma(\\mathbf v\\times\\mathbf B)\\times\\mathbf B = -\\sigma B^2 u` freia o fluido)
+    e o de Brinkman num meio poroso. Verifica o termo de arrasto contra uma solução exata."""
+    from tecton.physics.materials import Constant
+
+    m = 6.0
+    alpha = m * m * NU
+
+    def profile(y: np.ndarray) -> np.ndarray:
+        return 1.0 - np.cosh(m * (y - 0.5)) / np.cosh(m / 2.0)
+
+    def bc(x: np.ndarray) -> np.ndarray:
+        u = profile(x[..., 1])
+        return np.stack([u, np.zeros_like(u)], axis=-1)
+
+    errors = []
+    for n in (8, 16, 32):
+        grid = Grid((2 * n, n), (0.0, 0.0), (2.0, 1.0))
+        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=bc, brinkman=Constant(alpha))
+        state, info = mod.solve(jnp.zeros(grid.shape))
+        assert bool(info.converged)
+        exact = profile(grid.face_centers_np(0)[..., 1])
+        errors.append(
+            max(
+                float(jnp.max(jnp.abs(state.velocity[0] - exact))),
+                float(jnp.max(jnp.abs(state.velocity[1]))),
+            )
+        )
+        dpdx = jnp.diff(state.pressure, axis=0) / grid.spacing[0]
+    # ν u'' − α u = −α U em todo o canal: gradiente de pressão constante
+    np.testing.assert_allclose(jnp.mean(dpdx[2:-2]), -alpha, rtol=2e-2)
+    rates = np.log2(np.array(errors[:-1]) / np.array(errors[1:]))
+    assert rates[-1] > 1.8 and np.all(rates > 1.5), f"taxas {rates}, erros {errors}"
+
+    # Escoamento plenamente desenvolvido: o termo convectivo é nulo ⇒ Navier–Stokes = Stokes.
+    grid = Grid((16, 8), (0.0, 0.0), (2.0, 1.0))
+    rho = jnp.zeros(grid.shape)
+    pair = []
+    for convection in (False, True):
+        mod = BrinkmanFlow(
+            grid, viscosity=NU, boundary_velocity=bc, brinkman=Constant(alpha), convection=convection
+        )
+        state, info = mod.solve(rho)
+        assert bool(info.converged)
+        pair.append(state)
+    np.testing.assert_allclose(pair[1].velocity[0], pair[0].velocity[0], atol=1e-6)
+    np.testing.assert_allclose(pair[1].velocity[1], pair[0].velocity[1], atol=1e-6)
+
+
+def test_gradient_body_force_is_balanced_by_pressure() -> None:
+    """Força de corpo irrotacional numa cavidade fechada não move o fluido: a pressão a equilibra.
+
+    Uniforme: equilíbrio exato (pressão linear). Não uniforme, dada nos centros das células: o
+    desequilíbrio discreto é :math:`O(h^2)`."""
+
+    def still(x: np.ndarray) -> np.ndarray:
+        return np.zeros(x.shape)
+
+    grid = Grid((12, 8), (0.0, 0.0), (1.5, 1.0))
+    mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=still, body_force=(0.3, -1.0))
+    state, info = mod.solve(jnp.zeros(grid.shape))
+    assert bool(info.converged)
+    np.testing.assert_allclose(state.velocity[0], 0.0, atol=1e-9)
+    np.testing.assert_allclose(state.velocity[1], 0.0, atol=1e-9)
+    np.testing.assert_allclose(jnp.diff(state.pressure, axis=0) / grid.spacing[0], 0.3, atol=1e-6)
+    np.testing.assert_allclose(jnp.diff(state.pressure, axis=1) / grid.spacing[1], -1.0, atol=1e-6)
+
+    speeds = []
+    for n in (8, 16, 32):
+        grid = Grid((n, n), (0.0, 0.0), (1.0, 1.0))
+        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=still)
+        xc = np.asarray(grid.cell_centers())
+        x, y = xc[..., 0], xc[..., 1]
+        force = np.stack(  # ∇(sin πx · cos πy)
+            [np.pi * np.cos(np.pi * x) * np.cos(np.pi * y), -np.pi * np.sin(np.pi * x) * np.sin(np.pi * y)],
+            axis=-1,
+        )
+        state, info = mod.solve(jnp.zeros(grid.shape), {"body_force": jnp.asarray(force)})
+        assert bool(info.converged)
+        speeds.append(max(float(jnp.max(jnp.abs(v))) for v in state.velocity))
+    rates = np.log2(np.array(speeds[:-1]) / np.maximum(np.array(speeds[1:]), 1e-300))
+    assert speeds[-1] < 1e-9 or np.all(rates > 1.5), f"velocidades {speeds}, taxas {rates}"

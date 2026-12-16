@@ -592,3 +592,47 @@
   evidence:
     - tests/test_examples_smoke.py::test_example_smoke_pipeline
   status: linked
+
+- id: TEC-FLW-001
+  text: >-
+    The flow module shall reproduce the Hartmann profile of a channel with uniform drag at second
+    order, with and without the convective term, and shall keep a fluid at rest under a curl-free
+    body force in a closed cavity, exactly for a uniform force and to second order otherwise.
+  rationale: The drag term and the body force carry every coupling into the flow.
+  source: "changes/0010-flow-coupled-forces/proposal.md"
+  method: test
+  evidence:
+    - tests/test_fluid.py::test_hartmann_channel_profile_second_order
+    - tests/test_fluid.py::test_gradient_body_force_is_balanced_by_pressure
+  status: linked
+
+- id: TEC-FLW-002
+  text: >-
+    The coupling of electric conduction to flow through the Lorentz force, with a prescribed
+    magnetic field, shall give no flow for a uniform current in a closed cavity, and its adjoint
+    gradient shall agree with central finite differences with relative error below 1e-3, for
+    Stokes and for Navier-Stokes flow.
+  rationale: Electrically driven flow, requested by the project owner on 2026-12-16.
+  source: "changes/0010-flow-coupled-forces/proposal.md; CLAUDE.md, section 4.2"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_uniform_current_drives_no_flow_in_a_closed_cavity
+    - tests/test_adjoint_gradients.py::test_coupled_cascade_lorentz_force_gradient
+    - tests/test_transfers.py::test_lorentz_force_is_the_cross_product
+    - tests/test_transfers.py::test_cell_gradient_is_exact_for_linear_fields
+    - tests/test_transfers.py::test_cell_flux_of_a_uniform_conductor
+  status: linked
+
+- id: TEC-FLW-003
+  text: >-
+    The two-way coupling of flow and heat, by advection of temperature and by Boussinesq
+    buoyancy, shall have an adjoint gradient that agrees with central finite differences with
+    relative error below 1e-3 when the convective term of the momentum equation is active.
+  rationale: Natural convection, requested by the project owner on 2026-12-16.
+  source: "changes/0010-flow-coupled-forces/proposal.md; CLAUDE.md, section 4.2"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_coupled_natural_convection_navier_stokes_gradient
+    - tests/test_adjoint_gradients.py::test_coupled_bidirectional_fluid_thermal_gradient
+    - tests/test_transfers.py::test_buoyancy_lifts_warm_fluid
+  status: linked

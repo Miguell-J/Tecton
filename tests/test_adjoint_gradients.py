@@ -20,6 +20,7 @@ from tecton.physics.materials import SIMP, Brinkman, Linear
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.physics.modules.transfers import buoyancy_force, lorentz_force
 from tecton.utils import fem
 from tecton.utils.grid import Grid
 
@@ -351,3 +352,100 @@ def test_coupled_bidirectional_fluid_thermal_gradient() -> None:
 
 def test_rtol_constants_follow_guardrail() -> None:
     assert RTOL_MODULE == 1e-4 and RTOL_COUPLED == 1e-3 and N_CELLS >= 10
+
+
+# --------------------------------------------------------------------------- #
+# Escoamento com forças acopladas: Lorentz (condução elétrica → fluido) e empuxo com convecção
+# --------------------------------------------------------------------------- #
+def _electrodes(grid: Grid) -> Diffusion:
+    """Condução elétrica entre dois eletrodos: potencial 1 em x = 0 e 0 em x = L."""
+    right = grid.upper[0]
+    return Diffusion(
+        grid,
+        dirichlet=lambda x: (x[..., 0] < 1e-12) | (x[..., 0] > right - 1e-12),
+        dirichlet_value=lambda x: np.where(x[..., 0] < 1e-12, 1.0, 0.0),
+        source=0.0,
+        conductivity=SIMP(1e-2, 1.0, 1.0),
+    )
+
+
+def test_uniform_current_drives_no_flow_in_a_closed_cavity() -> None:
+    """Corrente uniforme num campo uniforme: a força de Lorentz é irrotacional e a pressão a
+    equilibra. Verifica a cadeia potencial → corrente → força → escoamento num caso exato."""
+    grid = Grid((10, 6), (0.0, 0.0), (2.0, 1.0))
+    electric = _electrodes(grid)
+    fluid = BrinkmanFlow(grid, viscosity=0.2, boundary_velocity=lambda x: np.zeros(x.shape))
+    system = MultiPhysics(
+        {"electric": electric, "fluid": fluid},
+        [
+            Coupling(
+                "electric",
+                "fluid",
+                "body_force",
+                lambda t, rho: lorentz_force(electric.cell_flux(t, rho), 2.0),
+            )
+        ],
+    )
+    rho = jnp.zeros(grid.shape)
+    states, _ = system.solve(rho)
+    current = electric.cell_flux(states["electric"], rho)
+    np.testing.assert_allclose(current[..., 0], 1e-2 * 1.0 / 2.0, rtol=1e-8)  # J = σ ΔV / L
+    np.testing.assert_allclose(current[..., 1], 0.0, atol=1e-12)
+    for v in states["fluid"].velocity:
+        np.testing.assert_allclose(v, 0.0, atol=1e-8)
+    # f = J × B = (0, −J_x B_z) ⇒ ∂p/∂y = −J_x B_z
+    dpdy = jnp.diff(states["fluid"].pressure, axis=1) / grid.spacing[1]
+    np.testing.assert_allclose(dpdy, -(1e-2 / 2.0) * 2.0, atol=1e-6)
+
+
+@pytest.mark.parametrize("convection", [False, True], ids=["stokes", "navier-stokes"])
+def test_coupled_cascade_lorentz_force_gradient(convection: bool) -> None:
+    """Gradiente adjunto através de potencial elétrico → corrente → J × B → escoamento."""
+    fluid = _uniform_flow_module(8, 4, convection)
+    grid = fluid.grid
+    electric = _electrodes(grid)
+    system = MultiPhysics(
+        {"electric": electric, "fluid": fluid},
+        [
+            Coupling(
+                "electric",
+                "fluid",
+                "body_force",
+                lambda t, rho: lorentz_force(electric.cell_flux(t, rho), 3.0),
+            )
+        ],
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        return fluid.dissipated_power(states["fluid"], rho) + electric.energy(states["electric"], rho)
+
+    check_gradient_fd(objective, _rho(grid, 61), key=61, rtol=RTOL_COUPLED)
+
+
+def test_coupled_natural_convection_navier_stokes_gradient() -> None:
+    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq."""
+    fluid = _uniform_flow_module(8, 4, True)
+    grid = fluid.grid
+    thermal = Diffusion(
+        grid, dirichlet=lambda x: x[..., 1] < 1e-12, source=1.0, conductivity=SIMP(1e-1, 1.0, 1.0)
+    )
+    system = MultiPhysics(
+        {"fluid": fluid, "thermal": thermal},
+        [
+            Coupling(
+                "fluid", "thermal", "advection_velocity", lambda s, rho: fluid.cell_velocity(s)
+            ),
+            Coupling(
+                "thermal", "fluid", "body_force", lambda t, rho: buoyancy_force(t, (0.0, -1.0), 0.5)
+            ),
+        ],
+    )
+
+    def objective(rho: jax.Array) -> jax.Array:
+        states, _ = system.solve(rho)
+        return thermal.mean_value(states["thermal"]) + 0.1 * fluid.dissipated_power(
+            states["fluid"], rho
+        )
+
+    check_gradient_fd(objective, _rho(grid, 63), key=63, rtol=RTOL_COUPLED)

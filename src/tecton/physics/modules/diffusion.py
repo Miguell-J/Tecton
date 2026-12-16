@@ -37,6 +37,7 @@ from tecton.physics.adjoint import KrylovConfig, PyTree, SolverConfig
 from tecton.physics.base import Coupled, PhysicsModule, p_norm, require_dirichlet
 from tecton.physics.materials import SIMP, Constant, MaterialLaw
 from tecton.physics.modules.q1_multigrid import MultigridSetting, Q1Multigrid, make_multigrid
+from tecton.physics.modules.transfers import cell_gradient
 from tecton.utils import fem
 from tecton.utils.grid import Grid, default_float_dtype
 
@@ -253,6 +254,17 @@ class Diffusion(PhysicsModule):
     ) -> jax.Array:
         """:math:`\\int k(\\rho)|\\nabla T|^2 = \\mathbf T^T K\\mathbf T` (dissipação)."""
         return jnp.sum(temp * self.operator(temp, self.effective_density(rho), {}, penalty))
+
+    def cell_flux(
+        self, temp: jax.Array, rho: jax.Array, penalty: jax.Array | float | None = None
+    ) -> jax.Array:
+        """Fluxo :math:`-k(\\rho)\\nabla T` nos centros das células, ``(*cells, d)``.
+
+        Para a condução elétrica (:math:`T` = potencial, :math:`k` = condutividade) é a
+        densidade de corrente :math:`\\mathbf J`, usada no acoplamento de Lorentz.
+        """
+        field = jnp.where(self.dirichlet_mask, self.dirichlet_values, temp)
+        return -self.material(rho, penalty)[..., None] * cell_gradient(field, self.grid.spacing)
 
     def mean_value(self, temp: jax.Array) -> jax.Array:
         """:math:`|\\Omega|^{-1}\\int_\\Omega T` (exato para o interpolante Q1)."""

@@ -19,6 +19,9 @@ the problem being solved.
 
 ### Added
 
+- Coupling transfers `cell_gradient`, `lorentz_force`, `buoyancy_force` and `Diffusion.cell_flux`,
+  with verification of the flow module under drag, body forces, Lorentz force and natural
+  convection. (Change 0010.)
 - The summaries of the example scripts record a reproduction manifest. (Change 0009.)
 - `tecton run` prints a memory estimate before it starts and does not start a study that exceeds
   the memory the device reports; `tecton check --estimate`. (Change 0008.)
