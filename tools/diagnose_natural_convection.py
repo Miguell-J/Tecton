@@ -101,10 +101,19 @@ def main() -> int:
         print(rows[-1], flush=True)
         if convection and beta == 0.0 and relaxation == 1.0:
             # the flow alone, without the coupling: does Navier-Stokes itself converge here?
-            _, alone = fluid.solve(rho)
+            first, alone = fluid.solve(rho)
             rows.append(
                 f"| Navier-Stokes alone, no coupling | | | | {bool(alone.converged)} | {int(alone.newton_iterations)} "
                 f"| {int(alone.krylov_iterations)} | {float(alone.residual_norm):.1e} | |"
+            )
+            print(rows[-1], flush=True)
+            # ... and the same solve started from its own converged solution, which is what the
+            # second sweep of the fixed point does
+            _, again = fluid.solve(rho, u0=first)
+            rows.append(
+                f"| Navier-Stokes alone, started from its own solution | | | | {bool(again.converged)} "
+                f"| {int(again.newton_iterations)} | {int(again.krylov_iterations)} "
+                f"| {float(again.residual_norm):.1e} | |"
             )
             print(rows[-1], flush=True)
     report = [
