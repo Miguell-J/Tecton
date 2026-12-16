@@ -1,0 +1,185 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0006}
+\drtitle{How accurately each solve is made}
+\drsector{C. Linear and nonlinear solvers}
+\drsubsector{C4. Tolerances and failure}
+\drclass{M2 (formulation) for alternatives B, C and D}
+\drstatus{proposed}
+\drdate{2026-12-16}
+\drrequirements{TEC-ADJ-002, TEC-ADJ-003, TEC-ADJ-005}
+
+\begin{document}
+\drheader
+
+\drplain
+
+Every solve of the equations is pushed until its error has fallen ten billion times. That number
+was chosen once, as the safe default of double precision, and has never been questioned. This
+record asks what it buys.
+
+The measurement gives three facts. The gradient that drives the optimisation is accurate to
+about a tenth of the tolerance asked: eleven digits today. The same study, run on two
+processors, ends on designs whose objectives differ by two percent. And each factor of a hundred
+of tolerance costs about nine solver iterations out of fifty.
+
+So the last several digits of every solve are paid for and then lost in an optimisation that
+cannot reproduce its own third digit. On the other side, the saving is small now that the
+multigrid preconditioner has cut the iterations: a tolerance a hundred times looser saves a
+sixth of the solver work. The stronger reason to loosen is another one. The point where rounding
+stops the solver rises with the size of the grid, and today's tolerance sits fifty times above
+it at $120 \times 40$. On much finer grids it will not be reachable at all.
+
+\drcontext
+
+\begin{itemize}
+  \item The relative tolerance of a Krylov solve is $\rtol = 10^{-10}$ in double precision and
+        $10^{-5}$ in single precision, for the forward and the adjoint solve, at every step of
+        every study (\code{KrylovConfig.tolerances}).
+  \item The tests compare the adjoint gradient with finite differences to a relative $10^{-4}$
+        for one module and $10^{-3}$ for coupled modules (requirements TEC-ADJ-002, TEC-ADJ-003).
+  \item Two runs of one study on two processors gave final objectives $1.9\,\%$ apart (risk R-12).
+  \item The geometric regularisation is integrated with a random quadrature that changes at every
+        step, so the loss the optimiser sees is itself noisy.
+\end{itemize}
+
+\subsection*{2.1 Measurement of 2026-12-14}
+
+Made with \code{tools/measure_tolerance.py}, default preconditioner (multigrid), 41 designs of
+each study; tables in \code{evidence/}. Errors are relative to the evaluation with the tightest
+tolerance that gave a finite gradient on the same design. The gradient is the adjoint gradient
+of the compliance, so its error includes that of the adjoint solve.
+
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+  \toprule
+  & \multicolumn{3}{c}{MBB, $120 \times 40$} & \multicolumn{3}{c}{Thermal sink, $80 \times 80$} \\
+  Tolerance & Iterations & Gradient error & Objective error & Iterations & Gradient error & Objective error \\
+  \midrule
+  $10^{-4}$ & 26 & $1.6 \times 10^{-5}$ & $6 \times 10^{-10}$ & 13 & $2.2 \times 10^{-6}$ & $5 \times 10^{-12}$ \\
+  $10^{-6}$ & 36 & $1.3 \times 10^{-7}$ & $9 \times 10^{-13}$ & 19 & $1.2 \times 10^{-8}$ & $8 \times 10^{-13}$ \\
+  $10^{-8}$ & 44 & $1.3 \times 10^{-9}$ & $6 \times 10^{-12}$ & 22 & $1.5 \times 10^{-10}$ & $2 \times 10^{-12}$ \\
+  $10^{-10}$ (today) & 53 & $2.0 \times 10^{-11}$ & $1 \times 10^{-12}$ & 26 & $2.1 \times 10^{-12}$ & $6 \times 10^{-13}$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Iterations are the mean over the designs, forward solve; gradient errors are medians, and the
+largest was at most about four times the median; objective errors are the largest seen.
+
+\dralternatives
+
+\alternative{A}{Keep $10^{-10}$ everywhere}
+Nothing changes.
+
+\alternative{B}{One looser tolerance, the same at every step}
+For example $10^{-8}$: 44 iterations in place of 53, a gradient accurate to nine digits, and a
+hundred times more room above the rounding floor.
+
+\alternative{C}{Loose at the start, tight at the end}
+For example $10^{-6}$ while the interface is still being sharpened and $10^{-10}$ for the last
+outer iterations. The early steps, whose designs are discarded, cost a third less.
+
+\alternative{D}{A tolerance that follows the optimisation}
+Each solve is made as accurate as the current size of the gradient, or of the constraint
+violation, requires. This is the practice of inexact Newton methods.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+  \toprule
+  & Effect on results & Saving in solver iterations & What could go wrong \\
+  \midrule
+  A & None & None & The tolerance becomes unreachable on fine grids (DR-0005, section 4.3) \\
+  B, $10^{-8}$ & Gradient error $10^{-9}$; a study follows another path, as between two
+     machines & $17\,\%$ (MBB), $15\,\%$ (thermal) & Nothing measured \\
+  B, $10^{-6}$ & Gradient error $10^{-7}$ & $32\,\%$, $27\,\%$ &
+     Tests that compare two gradients to $10^{-5}$ or tighter must be reviewed \\
+  C & As B early, as A at the end & Up to a third, early only &
+     Two arithmetics in one study; one more schedule to tune \\
+  D & Varies from step to step & Not measured & A rule to design, justify and test \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\drmathematics
+
+\subsection*{4.1 Why the objective is so much more accurate than the gradient}
+
+For the compliance $J = \mathbf{f}^{T}\state$ with $A$ symmetric positive definite, an
+approximate state $\tilde{\state}$ gives
+$J - \tilde{J} = \mathbf{f}^{T}(\state - \tilde{\state})$. Conjugate gradients started from zero
+makes the error $\state - \tilde{\state}$ orthogonal, in the energy inner product, to
+$\tilde{\state}$ itself, so
+\[
+  J - \tilde{J} = \state^{T} A (\state - \tilde{\state})
+  = (\state - \tilde{\state})^{T} A (\state - \tilde{\state}) \ge 0,
+\]
+the square of the energy norm of the error. The objective is second order in the error of the
+state; this is why it is accurate to $10^{-9}$ even at a tolerance of $10^{-4}$. The gradient is
+first order, and the measurement shows it at about a tenth of the tolerance.
+
+\subsection*{4.2 How much accuracy the optimisation can use}
+
+Adam divides each component of the gradient by a running estimate of its size, so a relative
+perturbation $\delta$ of the gradient changes a step by a relative amount of order $\delta$.
+After a thousand steps a perturbation of $10^{-9}$ per step, if it only added up, would be
+$10^{-6}$. In practice the optimisation amplifies perturbations far beyond adding them: a
+difference in the last bits between two processors grew to $2\,\%$ of the objective. A study is
+therefore not made more reproducible by tighter solves. It is expected to be as sensitive at
+$10^{-10}$ as at $10^{-8}$, both being far below the noise of the random quadrature; this is an
+argument, not a measurement (section 5). What a tolerance
+must guarantee is that the gradient points the right way and that the acceptance criteria are
+evaluated correctly. The criteria are evaluated on the final design with quantities that are
+second order in the solve error (4.1) or do not depend on it (volume, connectivity).
+
+\subsection*{4.3 Why iterations fall slowly with the tolerance}
+
+With a preconditioner that makes the condition number $\kappa$ independent of the grid,
+conjugate gradients gains a fixed factor per iteration, about
+$(\sqrt{\kappa}-1)/(\sqrt{\kappa}+1)$. Each decade of tolerance then costs a fixed number of
+iterations: 4.5 for the MBB study and 2 for the thermal one, in the table above. The saving of a
+looser tolerance is therefore proportional to the number of decades given up, and it does not
+grow with the size of the problem.
+
+\drunknowns
+
+\begin{itemize}
+  \item What share of the time of a study the solves take. If it is small, even a third of the
+        iterations is a few percent of the run. It can be read from one profiled study.
+  \item The effect on a complete study. Two runs differing only in tolerance will differ as two
+        machines do, so a comparison of designs says nothing (risk R-12); only verdicts over
+        several seeds and machines would, which is the statistic of candidate DR-C07.
+  \item Three dimensions, single precision and the flow module were not measured.
+\end{itemize}
+
+\drrecommendation
+
+\textbf{Alternative B with $\rtol = 10^{-8}$ in double precision}, for the forward and the
+adjoint solve, with the acceptance window of DR-0005 moved with it to $10^{-7}$.
+
+The reason is the floor more than the speed. It keeps nine digits in the gradient, five more
+than the tests demand, puts two more decades between the tolerance and the point where rounding
+stops the solver, and keeps one arithmetic from the first step of a study to the last. The
+saving, a sixth of the iterations, is a by-product.
+
+Not recommended: $10^{-6}$ now, because it would require revisiting the gradient tests for a
+gain that is still modest; and alternatives C and D, which add a schedule or a rule to justify
+for at most a third of a cost that multigrid has already cut by twenty-five.
+
+If the owner prefers to change nothing, alternative A is sound on every grid run so far.
+
+\drdecision
+
+\emph{To be filled in by the project owner.}
+
+\drverification
+
+\begin{itemize}
+  \item The adjoint-against-finite-difference tests of TEC-ADJ-002 and TEC-ADJ-003 pass at the
+        new tolerance without loosening their thresholds.
+  \item Tests that compare two solves or two gradients to a tolerance tighter than the new
+        accuracy are listed and each is either kept at an explicit tight tolerance or restated.
+  \item The validation studies give the same verdicts; a new baseline is tagged.
+\end{itemize}
+
+\end{document}

@@ -30,7 +30,10 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-None.
+| Record | Title | Sector | Class | Recommendation |
+| :--- | :--- | :--- | :--- | :--- |
+| [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | Judge the adjoint solve by the rule of the forward solve; otherwise keep stopping. No result obtained so far changes. |
+| [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | Relative tolerance 1e-8 in place of 1e-10, the same at every step. |
 
 ## Decided
 
@@ -49,8 +52,6 @@ with the plain-language explanation, when its turn comes.
 
 | Candidate | Question | In one sentence | Class |
 | :--- | :--- | :--- | :--- |
-| DR-C03 | What happens when a solve misses its tolerance? | Today the study stops. Accepting a slightly less accurate solve keeps it alive but lets a less accurate gradient into the optimisation. | M2 |
-| DR-C04 | Loosen the solver tolerance early in the optimisation? | Early designs are thrown away anyway, so exact solves are wasted on them; but the gradient becomes approximate there. | M2 |
 | DR-C05 | Replace the CPU eigenvalue computation of the spectral constraint? | An iterative method on the GPU returns an approximation of the same eigenvalue, with its own tolerance. | M1 or M2 |
 | DR-C06 | Which connectivity constraint is the default? | The two existing constraints gave 1 and 11 components on the same study; the default decides what "connected" means in practice. | M2 |
 | DR-C07 | Which acceptance statistic over several seeds? | Whether a study passes on the median seed, on every seed, or on a stated fraction. | M2 |

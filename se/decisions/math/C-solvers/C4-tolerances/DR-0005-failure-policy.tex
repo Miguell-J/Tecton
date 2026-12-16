@@ -1,0 +1,182 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0005}
+\drtitle{What happens when a solve misses its tolerance}
+\drsector{C. Linear and nonlinear solvers}
+\drsubsector{C4. Tolerances and failure}
+\drclass{M2 (formulation) for alternatives B, C and D}
+\drstatus{proposed}
+\drdate{2026-12-16}
+\drrequirements{TEC-ADJ-005, TEC-OPT-004}
+
+\begin{document}
+\drheader
+
+\drplain
+
+Every optimisation step solves the equations twice: once for the physical field, once for the
+adjoint field that gives the gradient. Each solve is asked to reduce its error ten billion
+times. Floating point cannot always deliver that: below a certain error, rounding stops the
+solver. When a solve does not arrive, Tecton replaces the result by ``not a number'' and the
+study stops, keeping the last good design.
+
+Stopping is the safe reaction, and three full studies were lost to it in the past for missing
+the target by less than one percent. Two things have changed since. The multigrid
+preconditioner moved the point where rounding stops the solver well away from the target: the
+margin is now a factor 50 where it was 7. And no solve has failed in any study run since.
+
+The measurement also found an inconsistency. The two solves are not judged by the same rule.
+The physical solve is accepted if it comes within ten times the target; the adjoint solve is
+accepted only if it reaches the target exactly. So there are situations in which the physical
+field is accepted and the gradient is thrown away. This record proposes to judge both by the
+same rule, and to leave everything else as it is.
+
+\drcontext
+
+\begin{itemize}
+  \item A linear solve asks conjugate gradients for a relative residual
+        $\rtol = 10^{-10}$ (double precision).
+  \item \textbf{Forward solve.} The state is accepted if the Krylov method converged, or if the
+        true residual is below $10^{-9}\norm{\mathbf{r}_0}$. Otherwise it is replaced by NaN
+        (\code{tecton/physics/adjoint.py}, \code{newton_krylov} and \code{_poison}).
+  \item \textbf{Adjoint solve.} The adjoint vector is accepted only if the Krylov method
+        converged at $\rtol$. There is no second criterion. Otherwise it is replaced by NaN, and
+        the gradient with it (\code{_implicit_bwd}). Its iteration count and residual are not
+        reported anywhere.
+  \item A NaN in the loss or in the gradient stops the training loop with a message and keeps
+        the last finite model (requirement TEC-OPT-004).
+  \item History: with the diagonal preconditioner three full studies stopped because the true
+        residual stalled $0.1\,\%$ and $0.9\,\%$ above the target (\code{docs/RESIDUO_CG.md}).
+  \item Since the multigrid preconditioner became the default (change 0007), six full studies
+        and three repeats ran to the end, about two thousand steps each, with no failed solve.
+\end{itemize}
+
+\subsection*{2.1 Measurement of 2026-12-14}
+
+Made with \code{tools/measure_tolerance.py} on 41 designs of each study; tables in
+\code{evidence/}. The \emph{floor} is the relative residual at which the solver stops improving
+when asked for a tolerance it cannot meet.
+
+\begin{center}
+\begin{tabular}{@{}llrr@{}}
+  \toprule
+  Study & Preconditioner & Worst floor & Margin to $10^{-10}$ \\
+  \midrule
+  MBB, $60 \times 20$ & multigrid & $7.8 \times 10^{-13}$ & 128 \\
+  MBB, $60 \times 20$ & diagonal & $5.1 \times 10^{-12}$ & 20 \\
+  MBB, $120 \times 40$ & multigrid & $1.9 \times 10^{-12}$ & 51 \\
+  MBB, $120 \times 40$ & diagonal & $1.5 \times 10^{-11}$ & 7 \\
+  Thermal sink, $80 \times 80$ & multigrid & $1.3 \times 10^{-12}$ & 79 \\
+  Thermal sink, $80 \times 80$ & diagonal & $5.5 \times 10^{-12}$ & 18 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+When the solver was asked for $10^{-12}$, below the floor of many designs, the forward solve was
+reported as converged on all 41 designs of the MBB study, through its second criterion, and the
+gradient was not finite on 15 of them. On the thermal study, on 1 of 41.
+
+\dralternatives
+
+\alternative{A}{Keep the present rules}
+Nothing changes. The asymmetry stays: a design can have an accepted state and a rejected
+gradient.
+
+\alternative{B}{One rule for both solves}
+The adjoint solve is accepted under the criterion of the forward solve: converged, or true
+residual below $10^{-9}$ of its right-hand side. Beyond that, NaN and stop, as today. In every
+run made so far the adjoint solve converged, so no result of those runs changes.
+
+\alternative{C}{A wider window, with a count}
+Both solves are accepted up to a residual of, say, $10^{-6}$; each acceptance outside the target
+is counted and reported with the study. Beyond the window, stop.
+
+\alternative{D}{Try again before giving up}
+A failed solve is repeated with the diagonal preconditioner, or from the point reached, before
+the result is declared lost.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+  \toprule
+  & Effect on results & Cost & What could go wrong \\
+  \midrule
+  A & None & None & A study stops although its state was acceptable \\
+  B & None in any run made so far; a gradient error of order $10^{-10}$ where it applies &
+      A few lines & Nothing measured \\
+  C & Gradient error up to about $10^{-7}$ on the counted steps & A counter that must travel
+      out of the compiled solve & A solver that is failing for a real reason keeps running \\
+  D & Depends on which solve is kept & Every solve is compiled twice & A repeat cannot get
+      below the floor, which is the failure that was observed \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\drmathematics
+
+\subsection*{4.1 What an inexact adjoint costs}
+
+Let $\boldsymbol{\psi}$ solve $A^{T}\boldsymbol{\psi} = -\mathbf{g}$ and let
+$\tilde{\boldsymbol{\psi}}$ have residual $\mathbf{s} = -\mathbf{g} - A^{T}\tilde{\boldsymbol{\psi}}$.
+The gradient is $\boldsymbol{\psi}^{T}\,\partial\Res/\partial\rho$, linear in $\boldsymbol{\psi}$,
+so its error is $(A^{-T}\mathbf{s})^{T}\,\partial\Res/\partial\rho$ and its relative size is
+bounded by $\kappa(A)\,\norm{\mathbf{s}}/\norm{\mathbf{g}}$. The bound is pessimistic. Measured
+(DR-0006, section 2): the relative error of the gradient was about a tenth of the relative
+tolerance of the two solves, at every tolerance from $10^{-4}$ to $10^{-10}$. Under alternative B
+the worst accepted adjoint has residual $10^{-9}$, hence a gradient error of order $10^{-10}$.
+
+\subsection*{4.2 Why the forward solve has a second criterion and the adjoint has none}
+
+The forward solve is written as a Newton iteration, of which a linear problem is the one-step
+case. The Krylov method works to $\rtol$; the Newton iteration accepts the state at a residual
+of $10^{-9}$. The adjoint is a single linear solve outside that iteration and inherited only the
+Krylov test. Nothing in the specification asks for the difference.
+
+\subsection*{4.3 The floor grows with the grid}
+
+Rounding limits the residual to about $\epsilon_{\mathrm{mach}}\,\norm{A}\,\norm{\state}$
+relative to $\norm{\mathbf{f}}$, which grows with the condition number. From $60 \times 20$ to
+$120 \times 40$ the worst floor rose by $2.4$ with multigrid and by $2.9$ with the diagonal
+preconditioner. Two points do not make a law; if the trend held, a relative tolerance of
+$10^{-10}$ would stop being reachable with multigrid after four or five more doublings of the
+grid, and with the diagonal preconditioner after two.
+No window repairs that. It is an argument about the tolerance itself, taken up in DR-0006.
+
+\drunknowns
+
+\begin{itemize}
+  \item The floor in three dimensions, in single precision, and for the flow module, whose
+        solver is GMRES. None was measured.
+  \item How the floor grows beyond $120 \times 40$.
+  \item Whether a failure has causes other than the floor in practice. None was observed.
+\end{itemize}
+
+\drrecommendation
+
+\textbf{Alternative B.} It removes an inconsistency that the measurement exposed, changes no
+result obtained so far, and keeps the rule that a solve which is really lost stops the study.
+
+Alternatives C and D are machinery against a failure that has not occurred since the
+preconditioner changed, and D cannot help with the one failure that was observed. If failures
+return on larger grids, the place to act is the tolerance (DR-0006), not the reaction.
+
+Independently of the choice, and without changing any result: the adjoint solve should report
+its iterations and its residual, as the forward solve does, so that a lost gradient can be told
+from a lost state. Today both arrive as the same NaN.
+
+\drdecision
+
+\emph{To be filled in by the project owner.}
+
+\drverification
+
+\begin{itemize}
+  \item A test in which the adjoint residual stalls between the target and the window: the
+        gradient is finite under B and matches the gradient of a tighter solve to the expected
+        accuracy.
+  \item A test in which it stalls beyond the window: NaN, and the training loop stops with its
+        message.
+  \item The baseline tests pass unchanged; the validation studies give the same verdicts.
+\end{itemize}
+
+\end{document}

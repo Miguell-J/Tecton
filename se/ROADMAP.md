@@ -41,53 +41,37 @@ Standing constraints:
 
 ## State
 
-As of 2026-12-14.
+As of 2026-12-16.
 
 | Item | State |
 | :--- | :--- |
 | Baseline | `v0.3.0-multigrid-baseline` (after the M1 change 0007); outcomes in `se/baseline/`. The first baseline was `v0.1.0-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 44; see the verification matrix of the latest CI run |
+| Requirements | 45; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 to 0008: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate |
+| Changes accepted | 0001 to 0009: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | none. Two questions noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the default after timing on a GPU |
+| Decisions waiting for the owner | DR-0005 (failure policy) and DR-0006 (solver tolerance), both proposed on 2026-12-16. Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Close change 0009** (manifest in the example scripts): read the CI run of the latest commit
-   on `main`; if green, tick its tasks and set it to accepted. Its CI runs were cancelled twice by
-   later pushes and its result was never read.
-2. **Write the two decision records of block 2**, in `se/decisions/math/C-solvers/C4-tolerances/`.
-   The measurement is done (`tools/measure_tolerance.py`, workflow `Measurements`, runs
-   49350796552 and 49350805197 on 2026-12-14); the tables are in the `evidence/` folder there.
-   What they show, for the MBB study at 120 x 40 with the default (multigrid) preconditioner:
-   - **Tolerance (candidate DR-C04).** Iterations per solve: 26 at 1e-4, 36 at 1e-6, 44 at 1e-8,
-     53 at 1e-10 (today). The relative error of the adjoint gradient is about a tenth of the
-     tolerance (1.3e-7 at 1e-6, 1.6e-5 at 1e-4); the objective is accurate to 1e-9 or better at
-     every tolerance. Loosening to 1e-6 would save a third of the iterations. Diffusion: 13, 19,
-     22, 26 iterations, same picture. The question for the owner is how much gradient error the
-     optimisation tolerates, and whether a third of the solver work is worth a second arithmetic;
-     the gain is modest now that multigrid has cut the iterations.
-   - **Failure (candidate DR-C03).** The residual at which rounding stops the solver (the floor)
-     is at worst 1.9e-12 with multigrid and 1.5e-11 with the diagonal preconditioner, against a
-     tolerance of 1e-10: a margin of 51 with multigrid and of 7 with the diagonal one. The
-     failures recorded in `docs/RESIDUO_CG.md` happened with the diagonal preconditioner. In no
-     study run since has a solve failed. A finding to put in the record: when asked for 1e-12
-     the forward solve was reported as converged on all 41 designs, yet the gradient was not
-     finite on 15 of them. The forward and the adjoint solve do not fail together.
-   Compare on one machine (risk R-12). Do not implement before the owner decides.
-3. Work that needs no decision and may run in any order: the study file for diffusion studies
+1. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
+   Both are written and measured. DR-0005: judge the adjoint solve by the acceptance rule of the
+   forward solve. DR-0006: relative tolerance 1e-8 in place of 1e-10. Each is class M2; implement
+   only what the owner chooses, as one change per record, with the verification its section 8
+   lists. They are the last mathematical items of block 2.
+2. Work that needs no decision and may run in any order: the study file for diffusion studies
    (block 5b); the read-only viewer (block 5a); vectorised persistence pairing, if results stay
    identical, and the benchmark suite (block 3).
-4. **Block 2 closes** when the owner has run the Colab notebook below and its results are read:
-   then write the gate review of the block. The implementer does not wait for it.
+3. **Block 2 closes** when the two records are decided and implemented and the owner has run the
+   Colab notebook below; then write the gate review of the block. The implementer does not wait
+   for the notebook.
 
 ## To be run by the owner
 

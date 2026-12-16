@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): only the summary file gains keys |
-| Status | in progress |
+| Status | accepted, 2026-12-16 |
 | Opened | 2026-12-14 |
 | Requirements | TEC-OPS-002 (new) |
 

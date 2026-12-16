@@ -35,4 +35,4 @@ as history.
 | [0006](0006-elastic-multigrid-option/proposal.md) | Multigrid preconditioner for elasticity and diffusion, as an option | M0 as delivered | accepted |
 | [0007](0007-multigrid-default/proposal.md) | Multigrid as the default preconditioner | **M1** | accepted |
 | [0008](0008-memory-estimate/proposal.md) | Memory estimate before a study starts | M0 | accepted |
-| [0009](0009-manifest-in-examples/proposal.md) | Reproduction manifest in the example scripts | M0 | in progress |
+| [0009](0009-manifest-in-examples/proposal.md) | Reproduction manifest in the example scripts | M0 | accepted |
