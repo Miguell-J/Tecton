@@ -61,23 +61,38 @@ As of 2026-12-16.
 
 In order. Each is one change unless stated.
 
-1. **Close change 0010** (flow with coupled forces). Its tests were written without being run:
-   read the CI run of its commit; a failing test is a finding about the flow module or about the
-   test, to be examined and reported. Then tick its tasks.
+1. **Close change 0010** (flow with coupled forces). State when work stopped on 2026-12-16:
+   - Its tests are on `main`. The CI run of the latest commit was not read; read it first. Two
+     tests were corrected after the first runs (see the proposal); if they still fail, examine.
+   - **Finding, cause not yet confirmed.** Flow and heat coupled both ways do not converge when
+     the convective term is on. `changes/0010-flow-coupled-forces/evidence/natural-convection-first-run.md`
+     shows: Navier-Stokes alone converges; coupled, it fails on the second sweep even with zero
+     buoyancy; Stokes converges in every setting. The likely cause is the stopping rule of the
+     Newton iteration, which is relative to the residual of the starting point: on the second
+     sweep the flow solve starts from a state that has already converged, so the target is below
+     what rounding allows. DR-0002, section 4.2, described this trap. The direct check (the flow
+     solved again from its own solution) was added to `tools/diagnose_natural_convection.py` and
+     started as workflow run 49863920117, which was not read. Read it:
+     `gh run download 49863920117 -n natural-convection`.
+   - If the check confirms it, the remedy is a stopping rule tied to a fixed reference. That is a
+     tolerance policy, class M2: add it to DR-0005 (still proposed) as a second inconsistency and
+     let the owner decide. Do not change the rule before that.
 2. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
    Both are written and measured. DR-0005: judge the adjoint solve by the acceptance rule of the
    forward solve. DR-0006: relative tolerance 1e-8 in place of 1e-10. Each is class M2; implement
    only what the owner chooses, as one change per record, with the verification its section 8
-   lists. They are the last mathematical items of block 2.
+   lists.
 3. Work that needs no decision and may run in any order:
    - the study file for diffusion, flow and coupled studies (block 5b), so that a thermal,
      electrically driven or natural-convection study can be stated in YAML; today these need a
      Python script on `tecton.study` and `tecton.physics.modules.transfers`;
-   - an example study for each coupling verified in change 0010 (an electromagnetic pump, a
-     natural-convection cell), at a size that runs on the Colab queue;
+   - an example study for each coupling verified in change 0010 (an electromagnetic pump; a
+     natural-convection cell once item 1 is resolved), at a size that runs on the Colab queue;
    - the read-only viewer (block 5a); vectorised persistence pairing, if results stay identical,
      and the benchmark suite (block 3).
-4. **Block 2 closes** when the two records are decided and implemented and the owner has run the
+   - `tools/render_design.py` and the workflow `Gallery` render the exported mesh of the 3D
+     example to images; the workflow has not been run.
+4. **Block 2 closes** when the records are decided and implemented and the owner has run the
    Colab notebook below; then write the gate review of the block. The implementer does not wait
    for the notebook.
 
