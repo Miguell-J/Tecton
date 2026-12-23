@@ -55,7 +55,7 @@ the damping value the user typed, and that value is rarely known well.
 
 \subsection*{2.1 Measurement of 2026-12-23}
 
-Made with \code{tools/damping_prototype.py}, a prototype outside the engine; full tables in
+Made with \code{tools/damping_prototype.py}, a prototype outside the engine. The full tables are in
 \code{evidence/damping.md}. The designs were drawn by hand; no optimisation was run. ``Ratio'' is the
 fraction of critical damping, the usual way to state how damped a mode is.
 
@@ -173,7 +173,7 @@ For a force $\mathbf f\cos\omega t$ the motion is the real part of $\state\, e^{
   \qquad \state = \state_r + i\,\state_i .
 \]
 $|\state|^{2} = |\state_r|^{2} + |\state_i|^{2}$ is the squared amplitude. The objectives of change 0017 use it
-in place of $|\state|^{2}$ and need no other change. With $C = 0$ and a real force $\state_i = 0$ and the present
+where they now square a real displacement, and need no other change. With $C = 0$ and a real force $\state_i = 0$ and the present
 problem is recovered.
 
 \subsection*{4.2 The two laws}
@@ -192,7 +192,7 @@ B at no further cost, in the frequency domain only.
 
 $M$ includes the fixed mass of the study. If $\alpha M$ left it out, the damping would not be
 proportional and section 4.5 would not hold. The term $\alpha M$ brakes the motion against the ground and not
-within the material; $\alpha = 0$ is available to who does not want it.
+within the material; $\alpha = 0$ is available to those who do not want it.
 
 \subsection*{4.3 Why damping matters only near a resonance}
 
@@ -277,7 +277,8 @@ be valid when time is computed (stage 7b). B can be offered through the same ope
 frequency domain, if the owner wants it. E is the natural next step once a design with a real damping layer
 is asked for; nothing in A stands in its way.
 
-\textbf{H} because its cost was the same in every case measured, resonances included, and because in 3D the
+\textbf{H} because its cost varied little over the cases measured (34 to 49 iterations, resonances included)
+and because in 3D the
 memory of G would weigh. G is the choice if the owner prefers no new method in the core: it is already
 there and never failed here. In either case the tests would compare the two.
 
