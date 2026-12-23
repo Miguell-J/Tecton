@@ -5,10 +5,10 @@
 - [x] Mass law, eigenvalue solver, module
 - [x] Tests listed in `design.md`
 - [x] Selected tests green on the work branch
-- [ ] CI green, no regression against the baseline, verification matrix without gaps
+- [x] CI green, no regression against the baseline, verification matrix without gaps
 - [x] Iterations, residuals and void share along the SIMP continuation measured with the engine
 - [x] Assessment corrected after the measurement: leftover material denser than 0.1
-- [ ] Status set to accepted
+- [x] Status set to accepted
 
 ## Evidence
 
@@ -27,4 +27,6 @@ Measurement with the engine, run 51359960702, table in `evidence/modal.md`:
 - The first measurement (`evidence/modal-first-run.md`) marked the triangle with 12 % left as valid. That
   was wrong and led to the second check; see `design.md`.
 
-Pending: CI on `main`.
+CI run 51361281340 on commit 8a3d107: lint and type check; 350 fast tests (44 new) and 19 slow passed; no
+regression against the baseline (306 and 19). Verification matrix: 60 requirements, 59 hold, 1 recorded
+deviation (TEC-ADJ-004).
