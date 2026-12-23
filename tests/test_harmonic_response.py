@@ -112,6 +112,22 @@ def test_derivatives_in_frequency_and_force() -> None:
     np.testing.assert_allclose(by_force, 2 * u, atol=1e-6 * float(jnp.abs(u).max()))
 
 
+def test_gradient_over_several_frequencies() -> None:
+    """Uma função de várias frequências, avaliada com ``lax.map``: o gradiente é a média dos de cada
+    uma, dos dois lados da primeira ressonância."""
+    response = _clamped((8, 4))
+    rho = jnp.asarray(_design((8, 4)))
+    lam = Problem(np.asarray(rho), response.grid.spacing, LAW).lowest(2)[0]
+    omegas = jnp.sqrt(jnp.asarray([0.3 * lam[0], 0.7 * lam[0], 0.5 * (lam[0] + lam[1])]))
+
+    def one(r: jax.Array, w: jax.Array) -> jax.Array:
+        return response.mean_square(response.solve(r, {"angular_frequency": w})[0])
+
+    together = jax.grad(lambda r: jnp.mean(jax.lax.map(lambda w: one(r, w), omegas)))(rho)
+    apart = jnp.mean(jnp.stack([jax.grad(one)(rho, w) for w in omegas]), axis=0)
+    np.testing.assert_allclose(together, apart, atol=1e-10 * float(jnp.abs(apart).max()))
+
+
 def test_distance_to_a_resonance_is_reported() -> None:
     """Longe, perto e além dos modos conhecidos. Perto, o solve converge, com a parte do modo
     ressonante mil vezes a estática: só a distância às frequências naturais acusa o problema."""

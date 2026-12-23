@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: Run a single study (its id, for example ex04-fsi); empty runs all
+        description: Run a single study (its id, for example ex04-fsi, or ex06 for all of vibration); empty runs all
         type: string
         default: ""
       extra:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   vibration:
-    if: inputs.only == '' || inputs.only == 'ex06'
+    if: inputs.only == '' || startsWith(inputs.only, 'ex06')
     name: ${{ matrix.case.id }}, seed ${{ matrix.seed }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -32,28 +32,34 @@ jobs:
           - { id: ex06-2d, args: "--dim 2" }
           - { id: ex06-3d, args: "--dim 3" }
           - { id: ex06-response, args: "--dim 2 --objective response" }
+          - { id: ex06-material, args: "--dim 2 --objective material --drive 0.05 0.08" }
         seed: [0, 1, 2]
     env:
       EXTRA: ${{ inputs.extra }}
+      CHOSEN: ${{ inputs.only == '' || startsWith(matrix.case.id, inputs.only) }}
     steps:
       - uses: actions/checkout@v4
+        if: env.CHOSEN == 'true'
       - uses: actions/setup-python@v5
+        if: env.CHOSEN == 'true'
         with:
           python-version: "3.13"
           cache: pip
       - run: python -m pip install -e ".[dev]" -c constraints.txt
+        if: env.CHOSEN == 'true'
       - name: Run the study
+        if: env.CHOSEN == 'true'
         run: >
           echo "$EXTRA" | xargs python examples/ex06_vibration.py
           ${{ matrix.case.args }} --seed ${{ matrix.seed }} --out out
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.CHOSEN == 'true'
         with:
           name: ${{ matrix.case.id }}--seed${{ matrix.seed }}
           path: out/
 
   study:
-    if: inputs.only != 'ex06'
+    if: ${{ !startsWith(inputs.only, 'ex06') }}
     name: ${{ matrix.case.id }} (${{ matrix.preconditioner }})
     runs-on: ubuntu-latest
     timeout-minutes: 240

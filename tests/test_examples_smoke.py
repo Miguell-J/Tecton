@@ -19,7 +19,12 @@ from tecton.utils.viz import solid_quads
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
-VIBRATION: dict[str, Any] = {"fixed_mass": 0.5, "objective": "frequency", "drive": 0.05}
+VIBRATION: dict[str, Any] = {
+    "fixed_mass": 0.5,
+    "objective": "frequency",
+    "drive": [0.03, 0.05],
+    "limit": 1e3,
+}
 CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
     # (módulo, prefixo das saídas, defaults comuns, argumentos extras)
     ("ex01_thermal_sink_2d", "ex01", {"volume_fraction": 0.3}, {}),
@@ -45,18 +50,14 @@ CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
     ("ex05_3d_showcase", "ex05", {"volume_fraction": 0.25}, {}),
     ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, **VIBRATION}),
     ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 3, **VIBRATION}),
-    (
-        "ex06_vibration",
-        "ex06",
-        {"volume_fraction": 0.4},
-        {"dim": 2, **VIBRATION, "objective": "response"},
+    *(
+        ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, **VIBRATION, **goal})
+        for goal in ({"objective": "response"}, {"objective": "material"})
     ),
 ]
 
 
-IDS = [
-    c[1] + (f"_{c[3]['dim']}d_{c[3]['objective']}" if "dim" in c[3] else "") for c in CASES
-]
+IDS = [c[1] + (f"_{c[3]['dim']}d_{c[3]['objective']}" if "dim" in c[3] else "") for c in CASES]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -82,7 +83,11 @@ def test_example_smoke_pipeline(
         assert (tmp_path / f"{prefix}{suffix}").stat().st_size > 0
     saved = json.loads((tmp_path / f"{prefix}_summary.json").read_text())
     assert set(saved["acceptance"]) and isinstance(saved["accepted"], bool)
-    assert saved["format"] == 1 and saved["manifest"]["tecton"] and saved["manifest"]["packages"]["jax"]
+    assert (
+        saved["format"] == 1
+        and saved["manifest"]["tecton"]
+        and saved["manifest"]["packages"]["jax"]
+    )
     assert saved["manifest"]["seed"] == 0 and saved["preconditioner"] == "auto"
     assert math.isfinite(summary["final_constraint_violation"])
     history = json.loads((tmp_path / f"{prefix}_history.json").read_text())
