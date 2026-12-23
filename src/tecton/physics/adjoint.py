@@ -585,7 +585,7 @@ def _report_lost_forward(info: SolveInfo, coupled: bool, cfg: SolverConfig) -> N
         jax.debug.print(text, **values)
 
     jax.lax.cond(
-        ~info.converged,
+        jnp.logical_not(info.converged),
         warn,
         lambda krylov, outer, residual: None,
         info.krylov_iterations,
