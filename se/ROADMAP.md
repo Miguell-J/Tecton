@@ -47,12 +47,12 @@ As of 2026-12-23.
 | :--- | :--- |
 | Baseline | `v0.3.0-tolerance-baseline` (after the M2 changes 0011 and 0012); outcomes in `se/baseline/`. Before it: `v0.1.0-baseline`, `v0.3.0-multigrid-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 60, one of them a recorded deviation (TEC-ADJ-004, whose exception for the coarse level of the multigrid is now written; what is left is the spectral constraint); see the verification matrix of the latest CI run |
-| Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
+| Requirements | 66, one of them a recorded deviation (TEC-ADJ-004, whose exception for the coarse level of the multigrid is now written; what is left is the spectral constraint); see the verification matrix of the latest CI run |
+| Validation cases | 11; 7 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 to 0015: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces, acceptance rules (M2), tolerance (M2), measurement for vibration, revision of the decisions, modal analysis (M2) |
-| Changes in progress | 0016 (vibration studies, M0) |
+| Changes in progress | 0016 to 0019 (vibration studies, harmonic response, reduced response, measurements): written, tested and studied; wait for CI on `main` |
 | Release | `v0.3.0` (block 1 closed) |
-| Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, approved and next to be implemented |
+| Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, implemented |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9); DR-0008 absolute tolerances stay zero (alternative A). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
 | Decisions waiting for the owner | None now. Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
@@ -62,8 +62,8 @@ As of 2026-12-23.
 
 In order. Each is one change unless stated.
 
-1. **Stage 7a, vibration** (DR-0007, approved with conditions). Five changes, each opened when the
-   one before it is accepted:
+1. **Stage 7a, vibration** (DR-0007, approved with conditions). Five changes; 0017 and 0018 were opened
+   after the 2D studies of 0016 were accepted for three seeds, as the owner's condition asks:
 
    | Change | Content | Class | Closes when |
    | :--- | :--- | :--- | :--- |
@@ -73,10 +73,16 @@ In order. Each is one change unless stated.
    | 0018 | Order reduction: natural modes and the static state (stage 9) | M2, in DR-0007 | Residual in the full system for every reduced response; trusted range reported; gradient from the full system only |
    | 0019 | Measurements on CPU and GPU (stage 10); multigrid with high contrast and thin members; warm start again | M0 | Compile time, run time, memory and iterations reported apart |
 
-   Main risks: false modes that the mass law does not remove (measured in 0015: 3 % of leftover material
-   is enough in one drawn structure; the result is marked as not valid. If real studies leave that much,
-   alternative G is studied, with the evidence, and the owner decides); a group of close frequencies cut by the end of the block;
-   the cost of the solver on a GPU, not measured.
+   What is left of the stage:
+
+   - the measurements on a GPU, run by the owner (group `vibracao` of the notebook);
+   - decisions of the owner, none urgent: how many seeds make a study accepted (block 3); whether the 1 %
+     tolerance of the reduced response is the right one; whether the next step is damping, a constraint on
+     the distance to a resonance along the study, or stage 7b.
+
+   Known limits: no damping; the studies are of one problem, at one resolution per dimension, and those of
+   the harmonic response in 2D only; the distance to a resonance is checked at the end of a study, not
+   along it; float32 and GPU not tried; the study file does not know vibration.
    Meanwhile, prepare the record of stage 7b (time).
 2. Work that needs no decision and may run in any order:
    - the study file for diffusion, then for flow (block 5b), so that such a study can be stated in
@@ -109,6 +115,14 @@ miniature first. The runner is `notebooks/rodar_gpu.py`.
 | slow tests | The slow suite on a GPU | the index |
 | `ex05_48` | A 3D study at 96 x 48 x 48 cells on a 16 GB GPU: exit criterion of block 2 | state of `ex05_48` in the index |
 | `ex03_ns` | Validation case TEC-VAL-004 (Navier-Stokes) was never run in full | `tarefas/ex03_ns/*/ex03_summary.json` |
+
+The group `CASOS = vibracao` is a separate round of the same notebook:
+
+| Task | Why | Where to look afterwards |
+| :--- | :--- | :--- |
+| `tempo_vibracao` | Stage 10 of DR-0007: time, memory and iterations of the static, modal and harmonic analyses up to 96 x 48 x 48 cells; so far on a processor only | `tarefas/tempo_vibracao/*/vibration-cost.md` |
+| `robustez` | DR-0004, section 9: thin members and high contrast up to 96 x 48 x 48 cells | `tarefas/robustez/*/robustness.md` |
+| `ex06_32` | A vibration study at twice the resolution of the one accepted, 64 x 32 x 32 cells | `tarefas/ex06_32/*/ex06_summary.json` |
 
 The PDFs of the decision records need no action: the workflow `Decision records` builds all of them
 on every push that touches `se/decisions/math/` (artefact `decision-records`). To build them on a

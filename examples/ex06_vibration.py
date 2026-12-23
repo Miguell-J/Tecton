@@ -291,7 +291,8 @@ def response_curve(
             f"ω{i + 1}",
             (w, 1.0),
             xycoords=("data", "axes fraction"),
-            xytext=(3, -12),
+            xytext=(0, 3),
+            ha="center",
             textcoords="offset points",
             fontsize=9,
             color="#5A5A66",
@@ -315,9 +316,10 @@ def response_curve(
         "Resposta harmônica sem amortecimento: nas ressonâncias a amplitude não tem limite",
         loc="left",
         fontsize=11,
+        pad=20,
     )
     ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(frameon=False, fontsize=9)
+    ax.legend(facecolor="white", edgecolor="none", framealpha=0.9, fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
