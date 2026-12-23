@@ -456,7 +456,9 @@ def _natural_convection_navier_stokes(adjoint: KrylovConfig | None):  # type: ig
     strict=True,
     reason=(
         "Limitação conhecida (risco R-08, mudança 0010): com o termo convectivo ativo o ponto fixo "
-        "do acoplamento fluido–calor não converge com as configurações padrão do acoplador. "
+        "do acoplamento fluido–calor não converge. O alvo do Newton é relativo ao resíduo do ponto "
+        "de partida; a partir da segunda varredura a partida já está quase convergida e o alvo fica "
+        "abaixo do arredondamento. A correção depende da decisão DR-0005. "
         "Quando isto for resolvido, este teste passa a falhar por XPASS e deve virar um teste comum."
     ),
 )

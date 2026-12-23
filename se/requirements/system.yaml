@@ -267,8 +267,8 @@
     - tests/test_multiphysics.py::test_divergent_coupling_is_flagged_not_masked
   status: linked
   note: >-
-    The present policy aborts the whole run. A graded policy is a mathematical decision
-    (candidate DR-C03).
+    The present policy aborts the whole run. Whether to change it is a mathematical decision
+    (DR-0005, proposed).
 
 - id: TEC-ADJ-006
   text: >-
@@ -638,6 +638,7 @@
   status: deviation
   note: >-
     Not met. With Stokes flow the requirement holds (second evidence item). With the convective
-    term active the coupled forward solve does not converge with the default settings of the
-    coupler, so there is no state to differentiate; the first evidence item is an expected failure
-    that watches this (risk R-08, change 0010).
+    term active the coupled forward solve does not converge, so there is no state to
+    differentiate; the first evidence item is an expected failure that watches this. The cause is
+    the stopping rule of the Newton iteration (change 0010); the remedy waits for decision DR-0005
+    (risk R-08).

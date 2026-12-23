@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): new functions and new tests; nothing that existed computes differently |
-| Status | in progress |
+| Status | accepted, 2026-12-23, with TEC-FLW-003 recorded as a deviation |
 | Opened | 2026-12-16 |
 | Requested by | Project owner, 2026-12-16: make sure Navier-Stokes and its variants, with a Lorentz force or with heat, work well |
 | Requirements | TEC-FLW-001 to TEC-FLW-003 (new) |
@@ -41,9 +41,20 @@ The tests were written without being run. Two CI runs followed (49856005596 and 
   state to differentiate, and the gradient is not finite. A first reading blamed the adjoint
   solver; the second run, which checks the forward solve before the gradient, showed that reading
   to be wrong. The test is kept as an expected failure that watches the default configuration,
-  and requirement TEC-FLW-003 is recorded as not met. `tools/diagnose_natural_convection.py`
-  maps the settings under which the coupling converges; its result is in the evidence of this
-  change once run.
+  and requirement TEC-FLW-003 is recorded as not met.
+- **The cause is the stopping rule of the Newton iteration, not the physics.**
+  `tools/diagnose_natural_convection.py` tried 15 settings of buoyancy, relaxation and sweep limit
+  (`evidence/natural-convection-second-run.md`). Stokes converges in all of them and Navier-Stokes
+  in none, not even with zero buoyancy, where the flow does not depend on the temperature at all.
+  Navier-Stokes alone converges in 3 Newton iterations to a residual of 2.6e-11. Solved again from
+  that solution, it reaches 1.4e-13, which is better, and is declared not converged after 30
+  iterations. The target of the iteration is 1e-9 times the residual of the starting point
+  (`newton_krylov` in `src/tecton/physics/adjoint.py`); from a converged start it lies below what
+  rounding allows. The second sweep of the fixed point starts exactly there. DR-0002, section
+  4.2, had described this trap for the linear solver.
+- **What this does not show.** That the coupling with buoyancy converges, and that its gradient is
+  right, once the rule is changed. Only the test of TEC-FLW-003 can show it. The remedy is a
+  tolerance policy, class M2, and waits for the owner in DR-0005.
 - **Hartmann profile, first threshold.** With boundary layers of width 1/6 the measured rates
   were 1.35 and 1.72 against a threshold of 1.8. The equivalent one-dimensional scheme gives 1.53
   and 1.79 on the same grids and tends to 2: the solver was right and the threshold was not. The
