@@ -15,8 +15,11 @@ undamped structure under a force that oscillates at a given frequency, with the 
 density, in the frequency and in the force. It measures the distance to the nearest known resonance and
 says when a frequency is too close to one, or beyond the modes that were computed.
 
+Two studies use it, under a unit force on the fixed mass of change 0016: the least amplitude at one
+frequency, and the least material with the amplitude limited at two frequencies.
+
 ## What it does not do
 
 - No damping: at a resonance the amplitude has no limit.
-- No study optimises a response yet; see the tasks.
-- The study file and the command line do not know it.
+- A study checks the distance to a resonance at the end, not at every step.
+- The study file and the command line do not know it; the studies are in `examples/ex06_vibration.py`.
