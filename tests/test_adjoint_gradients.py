@@ -452,18 +452,10 @@ def _natural_convection_navier_stokes(adjoint: KrylovConfig | None):  # type: ig
     return grid, system, objective
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Limitação conhecida (risco R-08, mudança 0010): com o termo convectivo ativo o ponto fixo "
-        "do acoplamento fluido–calor não converge. O alvo do Newton é relativo ao resíduo do ponto "
-        "de partida; a partir da segunda varredura a partida já está quase convergida e o alvo fica "
-        "abaixo do arredondamento. A correção depende da decisão DR-0005. "
-        "Quando isto for resolvido, este teste passa a falhar por XPASS e deve virar um teste comum."
-    ),
-)
 def test_coupled_natural_convection_navier_stokes_gradient() -> None:
-    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq."""
+    """Convecção natural com o termo convectivo ativo: advecção do calor e empuxo de Boussinesq.
+
+    Não convergia enquanto o alvo do Newton era relativo ao ponto de partida (DR-0005)."""
     grid, system, objective = _natural_convection_navier_stokes(None)
     rho = _rho(grid, 63)
     _, infos = system.solve(rho)

@@ -29,6 +29,9 @@ Implementação
   verdadeiro, convergência). Por padrão uma falha de convergência **envenena** o resultado
   com NaN (``on_failure="nan"``), para que o laço de treino aborte de forma informativa em
   vez de usar silenciosamente um estado não convergido.
+* O solve direto e o adjunto são aceitos pela mesma regra (DR-0005, alternativa B): o Krylov
+  convergiu, ou o resíduo verdadeiro está dentro da janela ``newton_rtol``. O alvo do Newton é
+  medido contra um estado de referência fixo, não contra o ponto de partida (alternativa F).
 """
 
 from __future__ import annotations
@@ -145,6 +148,8 @@ class SolverConfig:
     * ``linear=True``: :math:`\\mathcal R` é afim em :math:`\\mathbf u` ⇒ um único solve de Krylov;
     * caso contrário Newton–Krylov (Jacobiano *matrix-free* via ``jax.linearize``);
     * ``adjoint=None`` reutiliza ``forward`` no sistema transposto;
+    * ``newton_rtol``: alvo do Newton e janela de aceitação de um solve linear, direto ou
+      adjunto, cujo Krylov não atingiu a própria tolerância (DR-0005);
     * ``on_failure="nan"`` envenena estado/adjunto não convergidos com NaN.
     """
 
@@ -498,9 +503,20 @@ def krylov_solve(
 # Newton–Krylov (solve direto, não diferenciado)
 # --------------------------------------------------------------------------- #
 def newton_krylov(
-    residual: Operator, u0: PyTree, cfg: SolverConfig, diag_inv: PyTree | None = None
+    residual: Operator,
+    u0: PyTree,
+    cfg: SolverConfig,
+    diag_inv: PyTree | None = None,
+    u_ref: PyTree | None = None,
 ) -> tuple[PyTree, SolveInfo]:
-    """Resolve :math:`\\mathcal R(\\mathbf u) = 0` (Jacobiano *matrix-free* via ``jax.linearize``)."""
+    """Resolve :math:`\\mathcal R(\\mathbf u) = 0` (Jacobiano *matrix-free* via ``jax.linearize``).
+
+    No caso não linear o estado é aceito quando
+    :math:`\\|\\mathcal R(\\mathbf u)\\| \\le \\mathrm{rtol}\\,\\|\\mathcal R(\\mathbf u_{ref})\\|`.
+    ``u_ref=None`` usa o ponto de partida ``u0``. Quem parte de um estado já próximo da solução
+    deve informar ``u_ref``: relativo a um resíduo inicial minúsculo, o alvo cairia abaixo do
+    arredondamento e uma solução correta seria recusada (DR-0005, §4.4).
+    """
     if cfg.linear:
         r0, jvp = jax.linearize(residual, u0)
         du, kinfo = krylov_solve(jvp, tree_scale(-1.0, r0), cfg.forward, diag_inv)
@@ -514,7 +530,8 @@ def newton_krylov(
 
     rtol, atol = cfg.newton_tolerances(tree_dtype(u0))
     r_init = residual(u0)
-    target = jnp.maximum(rtol * tree_norm(r_init), atol)
+    r_ref = r_init if u_ref is None else residual(u_ref)
+    target = jnp.maximum(rtol * tree_norm(r_ref), atol)
 
     def cond(s: tuple) -> jax.Array:
         _, rnorm, k, _, ok = s
@@ -546,6 +563,33 @@ def _poison(flag: jax.Array, tree: PyTree, cfg: SolverConfig) -> PyTree:
     return _tm(lambda a: jnp.where(flag, a, jnp.nan), tree)
 
 
+def _report_lost_adjoint(
+    ok: jax.Array, u: PyTree, info: KrylovInfo, rhs_norm: jax.Array, cfg: SolverConfig
+) -> None:
+    """Avisa quando só o adjunto se perdeu (estado finito), com iterações e resíduo.
+
+    A regra adjunta não tem como devolver um diagnóstico; sem o aviso, um gradiente perdido
+    chega ao chamador apenas como NaN."""
+    if cfg.on_failure == "ignore":
+        return
+
+    def warn(iterations: jax.Array, relative: jax.Array) -> None:
+        jax.debug.print(
+            "[adjunto] o estado convergiu, mas o solve adjunto não: {k} iterações, "
+            "resíduo relativo {r:.2e}; o gradiente é NaN",
+            k=iterations,
+            r=relative,
+        )
+
+    jax.lax.cond(
+        ~ok & jnp.isfinite(tree_norm(u)),
+        warn,
+        lambda iterations, relative: None,
+        info.iterations,
+        _safe_div(info.residual_norm, rhs_norm),
+    )
+
+
 def _diag(precond: Callable[..., PyTree] | None, params: PyTree, pc: tuple) -> PyTree | None:
     return None if precond is None else precond(params, *pc)
 
@@ -556,6 +600,7 @@ def _forward_solve(
     forward: Callable[..., tuple[PyTree, SolveInfo]] | None,
     cfg: SolverConfig,
     u0: PyTree,
+    u_ref: PyTree | None,
     params: PyTree,
     rc: tuple,
     pc: tuple,
@@ -565,19 +610,19 @@ def _forward_solve(
         return residual(u, params, *rc)
 
     if forward is None:
-        u, info = newton_krylov(res_fn, u0, cfg, _diag(precond, params, pc))
+        u, info = newton_krylov(res_fn, u0, cfg, _diag(precond, params, pc), u_ref)
     else:
         u, info = forward(u0, params, *fc)
     return _poison(info.converged, u, cfg), info
 
 
 @partial(jax.custom_vjp, nondiff_argnums=(0, 1, 2, 3))
-def _implicit(residual, precond, forward, cfg, u0, params, rc, pc, fc):  # type: ignore[no-untyped-def]
-    return _forward_solve(residual, precond, forward, cfg, u0, params, rc, pc, fc)
+def _implicit(residual, precond, forward, cfg, u0, u_ref, params, rc, pc, fc):  # type: ignore[no-untyped-def]
+    return _forward_solve(residual, precond, forward, cfg, u0, u_ref, params, rc, pc, fc)
 
 
-def _implicit_fwd(residual, precond, forward, cfg, u0, params, rc, pc, fc):  # type: ignore[no-untyped-def]
-    u, info = _forward_solve(residual, precond, forward, cfg, u0, params, rc, pc, fc)
+def _implicit_fwd(residual, precond, forward, cfg, u0, u_ref, params, rc, pc, fc):  # type: ignore[no-untyped-def]
+    u, info = _forward_solve(residual, precond, forward, cfg, u0, u_ref, params, rc, pc, fc)
     return (u, info), (u, params, rc, pc, fc)
 
 
@@ -590,14 +635,21 @@ def _implicit_bwd(residual, precond, forward, cfg, saved, cotangents):  # type: 
     def op_t(w: PyTree) -> PyTree:
         return vjp_u(w)[0]
 
-    psi, ainfo = krylov_solve(
-        op_t, tree_scale(-1.0, u_bar), cfg.adjoint_config, _diag(precond, params, pc)
-    )
-    psi = _poison(ainfo.converged, psi, cfg)
+    rhs = tree_scale(-1.0, u_bar)
+    psi, ainfo = krylov_solve(op_t, rhs, cfg.adjoint_config, _diag(precond, params, pc))
+    # A mesma regra do solve direto linear (DR-0005, alternativa B): convergiu, ou o resíduo
+    # verdadeiro está dentro da janela, relativa ao lado direito do sistema adjunto.
+    window, _ = cfg.newton_tolerances(tree_dtype(u))
+    rhs_norm = tree_norm(rhs)
+    ok = ainfo.converged | (ainfo.residual_norm <= window * rhs_norm)
+    ok = ok & jnp.isfinite(ainfo.residual_norm)
+    _report_lost_adjoint(ok, u, ainfo, rhs_norm, cfg)
+    psi = _poison(ok, psi, cfg)
     # Ψ^T ∂R/∂π — Ref: Eq. (adjoint_grad) (o termo explícito ∂L/∂π é somado pelo AD externo)
     _, vjp_p = jax.vjp(lambda p, c: residual(u, p, *c), params, rc)
     params_bar, rc_bar = vjp_p(psi)
-    return (tree_zeros_like(u), params_bar, rc_bar, tree_zeros_like(pc), tree_zeros_like(fc))
+    # u0 e u_ref não recebem cotangente (None = zero): não afetam a solução
+    return (tree_zeros_like(u), None, params_bar, rc_bar, tree_zeros_like(pc), tree_zeros_like(fc))
 
 
 _implicit.defvjp(_implicit_fwd, _implicit_bwd)
@@ -610,6 +662,7 @@ def implicit_solve(
     config: SolverConfig,
     preconditioner: Callable[[PyTree], PyTree] | None = None,
     forward: Callable[[PyTree, PyTree], tuple[PyTree, SolveInfo]] | None = None,
+    u_ref: PyTree | None = None,
 ) -> tuple[PyTree, SolveInfo]:
     """Resolve :math:`\\mathcal R(\\mathbf u, \\boldsymbol\\pi) = 0` com derivadas pelo método adjunto.
 
@@ -629,6 +682,9 @@ def implicit_solve(
     forward:
         solver direto alternativo ``forward(u0, params) -> (u, SolveInfo)`` (ex.: ponto fixo
         particionado do acoplador); a regra adjunta continua a usar ``residual``.
+    u_ref:
+        estado cujo resíduo é a referência do alvo do Newton (ver :func:`newton_krylov`);
+        ``None`` usa ``u0``. Sem efeito em problemas lineares e quando ``forward`` é dado.
 
     Retorna ``(u*, info)``; ``info`` é diagnóstico **não diferenciável**.
     """
@@ -642,5 +698,14 @@ def implicit_solve(
     else:
         fwd_c, f_consts = jax.closure_convert(forward, u0, params)
     return _implicit(
-        res_c, pre_c, fwd_c, config, u0, params, tuple(r_consts), tuple(p_consts), tuple(f_consts)
+        res_c,
+        pre_c,
+        fwd_c,
+        config,
+        u0,
+        u_ref,
+        params,
+        tuple(r_consts),
+        tuple(p_consts),
+        tuple(f_consts),
     )

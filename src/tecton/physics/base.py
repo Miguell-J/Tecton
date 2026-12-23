@@ -110,6 +110,9 @@ class PhysicsModule(eqx.Module):
         """Resolve :math:`\\mathcal R_m(\\mathbf u;\\rho) = 0` com derivadas adjuntas.
 
         Diferenciável em relação a ``rho`` e aos campos ``coupled`` (via ``custom_vjp``).
+
+        ``u0`` é só o ponto de partida: num módulo não linear a exigência continua a ser medida
+        contra o estado inicial do módulo, onde quer que a iteração comece (DR-0005).
         """
         coupled = self.check_coupled(coupled)
         # Política de precisão: o solve ocorre no tipo promovido entre ρ e as constantes do
@@ -119,8 +122,10 @@ class PhysicsModule(eqx.Module):
         dtype = jnp.promote_types(jnp.asarray(rho).dtype, self.compute_dtype)
         rho_eff = self.effective_density(rho).astype(dtype)
         coupled = {k: jnp.asarray(v).astype(dtype) for k, v in coupled.items()}
+        initial = self.initial_state(dtype)
+        u_ref = None if u0 is None else initial
         if u0 is None:
-            u0 = self.initial_state(dtype)
+            u0 = initial
         pen = None if penalty is None else jnp.asarray(penalty, dtype)
         params = (rho_eff, coupled, pen)
 
@@ -139,6 +144,7 @@ class PhysicsModule(eqx.Module):
             params,
             self.solver_config(coupled),
             preconditioner=precond_fn,
+            u_ref=u_ref,
         )
 
 

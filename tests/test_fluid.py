@@ -203,6 +203,40 @@ def test_3d_lid_driven_cavity_solves_and_is_divergence_free() -> None:
     assert float(mod.dissipated_power(state, jnp.zeros(grid.shape))) > 0
 
 
+def test_navier_stokes_restarted_from_its_own_solution() -> None:
+    """Resolver de novo a partir da solução, como faz cada varredura do acoplador (DR-0005).
+
+    Com o alvo relativo ao ponto de partida, este solve chegava a um resíduo de 1,4e-13 e era
+    declarado não convergido (mudança 0010)."""
+
+    def through_flow(x: np.ndarray) -> np.ndarray:
+        out = np.zeros(x.shape)
+        out[..., 0] = 1.0
+        return out
+
+    grid = Grid((8, 4), (0.0, 0.0), (2.0, 1.0))
+    mod = BrinkmanFlow(
+        grid,
+        viscosity=0.2,
+        boundary_velocity=through_flow,
+        convection=True,
+        brinkman=Brinkman(200.0, q=1.0),
+    )
+    rho = 0.15 + 0.7 * jax.random.uniform(jax.random.PRNGKey(63), grid.shape)
+    first, info = mod.solve(rho)
+    assert bool(info.converged)
+    again, info = mod.solve(rho, u0=first)
+    assert bool(info.converged) and int(info.newton_iterations) == 0
+    for a, b in zip(jax.tree_util.tree_leaves(again), jax.tree_util.tree_leaves(first), strict=True):
+        np.testing.assert_array_equal(a, b)
+
+    moved = jax.tree_util.tree_map(lambda v: v * (1.0 + 1e-5), first)
+    near, info = mod.solve(rho, u0=moved)
+    assert bool(info.converged) and int(info.newton_iterations) >= 1
+    for a, b in zip(near.velocity, first.velocity, strict=True):
+        np.testing.assert_allclose(a, b, atol=1e-7)
+
+
 def test_hartmann_channel_profile_second_order() -> None:
     """Arrasto uniforme :math:`\\alpha\\mathbf v` num canal: :math:`\\nu u'' - \\alpha u = p_x` tem
     o perfil :math:`u = U\\,(1 - \\cosh(m(y - \\tfrac12))/\\cosh(m/2))`, :math:`m = \\sqrt{\\alpha/\\nu}`.

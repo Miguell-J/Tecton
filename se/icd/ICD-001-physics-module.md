@@ -57,6 +57,11 @@ before the declarative study file is defined (packaging stage).
 
 Default relative tolerance of a Krylov solve: 1e-10 in float64, 1e-5 in float32.
 
+Acceptance window (`SolverConfig.newton_rtol`): 1e-9 in float64, 1e-4 in float32. It accepts a
+linear forward solve or an adjoint solve whose Krylov method stopped short of its own tolerance,
+relative to the right-hand side, and it is the target of the Newton iteration, relative to the
+residual of `initial_state` (DR-0005).
+
 ### 3.2 Interface requirements
 
 #### 3.2.6 Software and data
@@ -82,7 +87,7 @@ The engine provides:
 
 | Member | Behaviour |
 | :--- | :--- |
-| `solve(rho, coupled, penalty=, u0=) -> (state, info)` | Differentiable with respect to `rho` and the coupled fields. `info` is a diagnostic and carries no derivative. |
+| `solve(rho, coupled, penalty=, u0=) -> (state, info)` | Differentiable with respect to `rho` and the coupled fields. `info` is a diagnostic and carries no derivative. `u0` is a starting point only; it does not change what is accepted. |
 | `effective_density(rho)` | Applies fixed solid and void regions. |
 
 Rules:

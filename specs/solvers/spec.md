@@ -1,9 +1,53 @@
-# Linear solvers and preconditioners
+# Solvers: acceptance and preconditioners
 
 ## Purpose
 
-How the linear systems of the physics modules are preconditioned. Written with changes 0006 and
-0007; the rest of the solver behaviour is described by requirements TEC-ADJ-001 to 006.
+When a solve is accepted, and how the linear systems of the physics modules are preconditioned.
+Written with changes 0006, 0007 and 0011; the rest of the solver behaviour is described by
+requirements TEC-ADJ-001 to 006.
+
+## Requirement: one rule for the forward and the adjoint solve (TEC-ADJ-007)
+
+The adjoint solve shall be accepted by the rule of a linear forward solve: the Krylov method
+converged, or the true residual is within the acceptance window (`SolverConfig.newton_rtol`)
+relative to the right-hand side. Otherwise the gradient shall not be finite and the loss of the
+adjoint shall be reported with its iterations and residual. (Decision DR-0005, alternative B.)
+
+### Scenario: the adjoint stalls inside the window
+- Given a symmetric positive definite system and an adjoint solver that stops at the rounding floor without meeting its own tolerance
+- When the gradient is computed
+- Then it is finite and equals the gradient of a tighter solve to a relative 1e-8
+
+### Scenario: the adjoint stalls beyond the window
+- Given an adjoint solver limited to three iterations on the same system
+- When the gradient is computed
+- Then the value is finite, the gradient is not, and a message names the adjoint and its iterations
+
+### Scenario: the state is what was lost
+- Given a forward solver limited to three iterations
+- When the gradient is computed
+- Then neither is finite and no message blames the adjoint
+
+## Requirement: a fixed reference for the Newton target (TEC-ADJ-008)
+
+The target of the Newton iteration of a nonlinear module shall be relative to the residual of the
+initial state of the module, whatever state the iteration starts from. (Decision DR-0005,
+alternative F.)
+
+### Scenario: started from its own solution
+- Given a Navier-Stokes problem that converged
+- When it is solved again from its solution
+- Then it is converged after zero iterations and returns the same state
+
+### Scenario: started from near the solution
+- Given the solution moved by a relative 1e-5
+- When the problem is solved from there
+- Then it converges to the first solution
+
+### Scenario: no solution
+- Given an equation without a real root and a reference state
+- When it is solved
+- Then it is reported as not converged
 
 ## Requirement: multigrid where it applies, chosen at construction (TEC-PRE-001)
 

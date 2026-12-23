@@ -202,6 +202,89 @@ def test_newton_krylov_reports_iterations() -> None:
     np.testing.assert_allclose(res(u), 0.0, atol=1e-12)
 
 
+# --------------------------------------------------------------------------- #
+# Regras de aceitação (DR-0005)
+# --------------------------------------------------------------------------- #
+def _linear_objective(a: jax.Array, c: jax.Array, solver: SolverConfig):  # type: ignore[no-untyped-def]
+    """J(θ) = c·u com A u = θ; o gradiente exato é A⁻¹c (A simétrica)."""
+
+    def objective(theta: jax.Array) -> jax.Array:
+        u, _ = implicit_solve(lambda v, th: a @ v - th, jnp.zeros_like(theta), theta, solver)
+        return jnp.dot(c, u)
+
+    return objective
+
+
+def test_adjoint_within_the_window_is_accepted() -> None:
+    """O adjunto para entre o alvo e a janela: o gradiente é aceito, como o estado já era.
+
+    Com ``rtol=0`` o Krylov nunca se declara convergido e para no piso de arredondamento."""
+    n = 40
+    a = _spd(n, 12)
+    c = jax.random.normal(jax.random.PRNGKey(13), (n,))
+    stalled = KrylovConfig("cg", rtol=0.0, maxiter=400)
+    _, info = krylov_solve(lambda v: a @ v, -c, stalled)
+    relative = float(info.residual_norm) / float(jnp.linalg.norm(c))
+    assert not bool(info.converged) and 0.0 < relative < 1e-9  # é o caso que se quer testar
+    solver = SolverConfig(KrylovConfig("cg"), adjoint=stalled)
+    grad = jax.grad(_linear_objective(a, c, solver))(jnp.ones(n))
+    tight = jax.grad(_linear_objective(a, c, SolverConfig(KrylovConfig("cg", rtol=1e-12))))(
+        jnp.ones(n)
+    )
+    np.testing.assert_allclose(grad, jnp.linalg.solve(a, c), rtol=1e-8, atol=1e-9)
+    np.testing.assert_allclose(grad, tight, rtol=1e-8, atol=1e-9)
+
+
+def test_adjoint_beyond_the_window_is_lost_and_reported(capsys: pytest.CaptureFixture[str]) -> None:
+    """Fora da janela o gradiente é NaN, e o aviso separa adjunto perdido de estado perdido."""
+    n = 40
+    a = _spd(n, 12)
+    c = jax.random.normal(jax.random.PRNGKey(13), (n,))
+    short = KrylovConfig("cg", maxiter=3)
+    value, grad = jax.value_and_grad(
+        _linear_objective(a, c, SolverConfig(KrylovConfig("cg"), adjoint=short))
+    )(jnp.ones(n))
+    jax.effects_barrier()
+    assert bool(jnp.isfinite(value)) and bool(jnp.all(jnp.isnan(grad)))
+    out = capsys.readouterr().out
+    assert "[adjunto]" in out and "3 iterações" in out
+
+    value, grad = jax.value_and_grad(_linear_objective(a, c, SolverConfig(short)))(jnp.ones(n))
+    jax.effects_barrier()
+    assert bool(jnp.isnan(value)) and bool(jnp.all(jnp.isnan(grad)))
+    assert "[adjunto]" not in capsys.readouterr().out  # o estado é que se perdeu
+
+
+def test_newton_target_is_measured_against_the_reference_state() -> None:
+    """Partir da solução, ou de perto dela, não torna a exigência inalcançável (DR-0005, F)."""
+    s = jnp.array([0.3, -2.0, 5.0])
+
+    def res(u: jax.Array) -> jax.Array:
+        return u**3 + u - s
+
+    cfg = SolverConfig(KrylovConfig("gmres"), linear=False)
+    rest = jnp.zeros(3)
+    u, cold = newton_krylov(res, rest, cfg)
+    same, info = newton_krylov(res, rest, cfg, u_ref=rest)
+    np.testing.assert_array_equal(same, u)  # um solve isolado não muda
+    assert bool(cold.converged) and int(info.newton_iterations) == int(cold.newton_iterations)
+
+    again, info = newton_krylov(res, u, cfg, u_ref=rest)
+    assert bool(info.converged) and int(info.newton_iterations) == 0
+    np.testing.assert_array_equal(again, u)
+
+    near, info = newton_krylov(res, u * (1.0 + 1e-5), cfg, u_ref=rest)
+    assert bool(info.converged) and int(info.newton_iterations) >= 1
+    np.testing.assert_allclose(near, u, rtol=1e-7)
+
+
+def test_newton_without_a_solution_is_reported_with_a_reference_state() -> None:
+    """u² + 1 = 0 não tem raiz real: a referência fixa não transforma falha em sucesso."""
+    cfg = SolverConfig(KrylovConfig("gmres"), linear=False)
+    _, info = newton_krylov(lambda u: u**2 + 1.0, jnp.array([0.7]), cfg, u_ref=jnp.zeros(1))
+    assert not bool(info.converged)
+
+
 def test_adjoint_memory_is_independent_of_solver_iterations() -> None:
     """Guardrail §3.2: memória O(1) em relação às iterações (nada é desenrolado).
 
