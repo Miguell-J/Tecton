@@ -22,13 +22,16 @@ permissions:
 jobs:
   vibration:
     if: inputs.only == '' || inputs.only == 'ex06'
-    name: ex06-${{ matrix.dim }}d, seed ${{ matrix.seed }}
+    name: ${{ matrix.case.id }}, seed ${{ matrix.seed }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        dim: [2, 3]
+        case:
+          - { id: ex06-2d, args: "--dim 2" }
+          - { id: ex06-3d, args: "--dim 3" }
+          - { id: ex06-response, args: "--dim 2 --objective response" }
         seed: [0, 1, 2]
     env:
       EXTRA: ${{ inputs.extra }}
@@ -42,11 +45,11 @@ jobs:
       - name: Run the study
         run: >
           echo "$EXTRA" | xargs python examples/ex06_vibration.py
-          --dim ${{ matrix.dim }} --seed ${{ matrix.seed }} --out out
+          ${{ matrix.case.args }} --seed ${{ matrix.seed }} --out out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ex06-${{ matrix.dim }}d--seed${{ matrix.seed }}
+          name: ${{ matrix.case.id }}--seed${{ matrix.seed }}
           path: out/
 
   study:

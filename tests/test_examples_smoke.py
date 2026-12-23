@@ -19,6 +19,7 @@ from tecton.utils.viz import solid_quads
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
+VIBRATION: dict[str, Any] = {"fixed_mass": 0.5, "objective": "frequency", "drive": 0.05}
 CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
     # (módulo, prefixo das saídas, defaults comuns, argumentos extras)
     ("ex01_thermal_sink_2d", "ex01", {"volume_fraction": 0.3}, {}),
@@ -42,12 +43,20 @@ CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
         {"case": "fsi", "w_mech": 1.0, "w_thermal": 0.5},
     ),
     ("ex05_3d_showcase", "ex05", {"volume_fraction": 0.25}, {}),
-    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, "fixed_mass": 0.5}),
-    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 3, "fixed_mass": 0.5}),
+    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, **VIBRATION}),
+    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 3, **VIBRATION}),
+    (
+        "ex06_vibration",
+        "ex06",
+        {"volume_fraction": 0.4},
+        {"dim": 2, **VIBRATION, "objective": "response"},
+    ),
 ]
 
 
-IDS = [c[1] + (f"_{c[3]['dim']}d" if "dim" in c[3] else "") for c in CASES]
+IDS = [
+    c[1] + (f"_{c[3]['dim']}d_{c[3]['objective']}" if "dim" in c[3] else "") for c in CASES
+]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -110,7 +119,7 @@ def test_vibration_study_is_refused_without_a_valid_modal_result(
     parser = argparse.ArgumentParser()
     common.add_common_arguments(parser, {"volume_fraction": 0.4, "out": str(tmp_path)})
     args = parser.parse_args(["--out", str(tmp_path)])
-    args.dim, args.fixed_mass = 2, 0.5
+    vars(args).update(VIBRATION, dim=2)
     summary = ex.run(args, ex.PRESETS["smoke"], verbose=False)
     assert summary["acceptance"]["resultado modal válido"] is False
     assert summary["accepted"] is False
