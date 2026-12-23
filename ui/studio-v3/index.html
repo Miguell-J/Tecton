@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tecton Studio</title>
+<meta name="claude:search" content="Protótipo interativo de bancada de engenharia para otimização de forma, com painéis de vidro sobre uma cena 3D em tela cheia. Mostra árvore do modelo, propriedades com unidades, corte, cotas, convergência e critérios de aceite, e uma área de dinâmica com modos animados, espectro de frequências e resposta harmônica. Dados simulados. Lembra um software CAE com visual glassmorphism claro e escuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&family=STIX+Two+Text:ital,wght@1,400&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --fundo:light-dark(#E6E7EA,#1B1917); --tinta:light-dark(#1C1F27,#F4F1ED); --sub:light-dark(#515664,#BDB6AE);
+  --vidro:light-dark(rgba(255,255,255,.60),rgba(50,46,43,.58)); --vidro2:light-dark(rgba(255,255,255,.26),rgba(38,35,33,.46));
+  --placa:light-dark(rgba(255,255,255,.62),rgba(255,255,255,.075)); --fio:light-dark(rgba(255,255,255,.96),rgba(255,255,255,.20));
+  --linha:light-dark(rgba(52,58,78,.17),rgba(255,255,255,.13)); --sombra:light-dark(rgba(58,64,92,.20),rgba(0,0,0,.42));
+  --brasa:light-dark(#D2600F,#D9742B); --brasa-txt:light-dark(#A84300,#FFA868); --anil:light-dark(#2F5BD0,#5C88F0); --anil-txt:light-dark(#1B45B4,#A9C2FF);
+  --bom:light-dark(#14633A,#86DBAA); --critico:light-dark(#AE231B,#FFA79E); --vazio:light-dark(#F6F7F9,#2C2A29); --solido:light-dark(#2A323D,#ECE7E1);
+  --mat:"STIX Two Text","Cambria Math","Times New Roman",serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;scrollbar-width:thin;scrollbar-color:var(--linha) transparent}
+html,body{height:100%}
+body{margin:0;color:var(--tinta);font:400 14px/1.4 Archivo,"Segoe UI",sans-serif;font-stretch:94%;overflow-x:clip;
+  background:radial-gradient(circle at 8% 38%,light-dark(#BDC1D4,#4a2f1f) 0 9%,transparent 14%),radial-gradient(circle at 94% 12%,light-dark(#BDC1D4,#3c2a20) 0 10%,transparent 15%),radial-gradient(circle at 70% 82%,light-dark(#C3C6D7,#35271f) 0 8%,transparent 13%),var(--fundo)}
+button,input,select{font:inherit;font-stretch:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--anil);outline-offset:2px}
+i.m{font-family:var(--mat);font-size:1.1em;line-height:1}
+.n,output,td,input{font-variant-numeric:tabular-nums}
+h2,h3,p{margin:0}
+h2{font-weight:600;font-size:16px;line-height:1.3;font-stretch:108%}
+
+.app{position:relative;height:100%;min-height:720px;display:grid;gap:12px;padding:12px;
+  grid-template:"rail bar bar bar" 56px "rail tree stage det" minmax(0,1fr) "rail mon mon mon" 226px / 60px 212px minmax(0,1fr) 296px}
+.vidro{position:relative;z-index:1;border-radius:22px;border:1px solid var(--fio);background:linear-gradient(150deg,var(--vidro),var(--vidro2));
+  -webkit-backdrop-filter:blur(26px) saturate(1.35);backdrop-filter:blur(26px) saturate(1.35);box-shadow:0 14px 34px -14px var(--sombra),inset 0 1px 0 var(--fio)}
+
+/* trilho */
+.rail{grid-area:rail;border-radius:30px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;
+  background:light-dark(rgba(28,31,39,.88),rgba(14,13,12,.72));border-color:light-dark(rgba(255,255,255,.35),rgba(255,255,255,.14));box-shadow:0 14px 34px -14px var(--sombra)}
+.rail button{width:44px;height:44px;border-radius:50%;border:0;background:none;color:#D9D6D2;display:grid;place-items:center}
+.rail button:hover{background:rgba(255,255,255,.12)}
+.rail button[aria-pressed=true]{background:linear-gradient(160deg,#E46A14,#BE4A00);color:#fff}
+.rail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rail .fim{margin-top:auto}
+.rail .marca{color:#fff;font-weight:700;font-size:17px;height:44px;display:grid;place-items:center;font-stretch:125%}
+
+/* barra */
+.bar{grid-area:bar;border-radius:28px;display:flex;align-items:center;gap:14px;padding:0 6px 0 20px}
+.bar b{font-weight:600;font-size:18px;font-stretch:120%}
+.bar select,.prop select,.prop input,.pal input{border:1px solid var(--linha);border-radius:10px;background:var(--placa)}
+.bar select{height:36px;border-radius:18px;padding:0 12px;min-width:210px}
+.bar .aviso{color:var(--sub);margin-left:auto}
+.estado{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.estado i{width:10px;height:10px;border-radius:50%;background:var(--sub)}
+.estado i.vai{background:var(--brasa)}.estado i.fim{background:var(--bom)}
+.cmd{height:44px;border:0;border-radius:22px;padding:0 22px;font-weight:600;color:#fff;background:linear-gradient(170deg,#D95F0B,#B84700);min-width:150px}
+.cmd:hover{background:linear-gradient(170deg,#C95505,#A33E00)}
+
+/* árvore */
+.tree{grid-area:tree;overflow:auto;padding:14px 8px;align-self:start;max-height:100%}
+.tree h2{padding:0 10px 8px}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree button{display:flex;width:100%;min-height:31px;align-items:center;gap:8px;text-align:left;border:0;background:none;padding:4px 10px;border-radius:10px}
+.tree button:hover{background:var(--placa)}
+.tree button[aria-current=true]{background:var(--placa);box-shadow:inset 0 0 0 1px var(--fio),0 3px 9px -4px var(--sombra);font-weight:600}
+.tree .q{margin-left:auto;color:var(--sub);font-weight:400}
+.tree .l2{padding-left:26px}
+.tree .raiz{font-weight:600}
+
+/* palco */
+.stage{grid-area:stage;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+.stage>.vidro{pointer-events:auto}
+#cena{position:absolute;inset:0;z-index:0;touch-action:none;cursor:grab;overflow:hidden;pointer-events:auto}
+#cena.arrasta{cursor:grabbing}
+#cena canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+.tools{border-radius:24px;padding:5px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 12px}
+.seg{display:inline-flex;gap:2px}
+.seg button{border:0;background:none;border-radius:18px;min-height:34px;padding:0 13px;white-space:nowrap}
+.seg button:hover{background:var(--placa)}
+.seg button[aria-pressed=true]{background:var(--placa);box-shadow:inset 0 0 0 1px var(--fio),0 4px 10px -4px var(--sombra);font-weight:600}
+.op{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 12px 0 4px;color:var(--sub)}
+.op label{display:inline-flex;align-items:center;gap:6px;min-height:28px;white-space:nowrap}
+input[type=checkbox],input[type=range]{accent-color:var(--brasa);margin:0}
+.op input[type=range]{width:96px}
+.baixo{border-radius:22px;padding:8px 18px;width:min(100%,680px)}
+.tempo{display:flex;align-items:center;gap:12px}
+.tempo input{flex:1;min-width:50px}
+.pe{display:flex;gap:4px 18px;flex-wrap:wrap;color:var(--sub);font-size:13px;min-height:20px}
+.pe b{font-weight:600;color:var(--tinta)}
+.legenda{position:absolute!important;border-radius:16px!important;display:grid;grid-template-columns:12px auto;gap:8px 9px;padding:12px 13px 9px;min-width:104px;pointer-events:none}
+.legenda .faixa{width:12px;height:128px;border-radius:6px;background:linear-gradient(var(--dir,180deg),var(--tons))}
+.legenda .marcas{display:flex;flex-direction:column;justify-content:space-between;height:128px;font-size:13px;line-height:1}
+.legenda .tit{grid-column:1/-1;white-space:nowrap;color:var(--sub);font-size:13px}
+.erro{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center}
+
+/* propriedades */
+.det{grid-area:det;overflow:auto;padding:16px;align-self:start;max-height:100%}
+.det p{color:var(--sub);margin-top:2px}
+.det h3{font-weight:600;font-size:14px;margin:16px 0 4px}
+.prop{display:grid;grid-template-columns:minmax(0,1fr) 98px 36px;align-items:center;gap:6px;min-height:33px;border-bottom:1px solid var(--linha)}
+.prop:last-of-type{border-bottom:0}
+.prop .rot,.prop .u{color:var(--sub)}
+.prop .u{font-size:13px}
+.prop input,.prop select{width:100%;height:27px;padding:0 8px;text-align:right}
+.prop select{text-align:left;grid-column:2/4;padding:0 4px}
+.prop output{text-align:right}.prop .larga{grid-column:2/4}
+.det .nota{margin-top:14px;padding:10px 12px;border-radius:14px;background:var(--placa);color:var(--tinta);font-size:13px;line-height:1.45}
+.acao{margin-top:14px;min-height:40px;border:1px solid var(--fio);border-radius:20px;background:var(--placa);padding:0 18px;font-weight:600}
+.acao:hover{background:var(--vidro)}
+.barra{height:7px;border-radius:4px;background:var(--linha);overflow:hidden}.barra i{display:block;height:100%;border-radius:4px;background:var(--anil)}.barra i.f{background:var(--critico)}
+
+/* monitor */
+.mon{grid-area:mon;display:grid;gap:0 20px;padding:12px 18px;min-height:0}
+.mon.proj{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.15fr)}
+.mon.din{grid-template-columns:minmax(0,1.05fr) minmax(0,1.05fr) minmax(0,1.1fr)}
+.mon section{display:flex;flex-direction:column;min-height:0}
+.mon h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;font-size:15px}
+.mon h2 span{font-weight:400;font-size:13px;color:var(--sub);font-stretch:94%}
+.graficos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;flex:1;min-height:0}
+.graf{display:flex;flex-direction:column;min-height:0;flex:1}
+.graf .cab{display:flex;justify-content:space-between;gap:8px;color:var(--sub);white-space:nowrap}
+.graf .cab b{font-weight:600;color:var(--tinta)}
+.graf svg{flex:1;min-height:0;width:100%;display:block;overflow:visible}
+svg text{font:400 13px Archivo,sans-serif;font-stretch:92%;fill:var(--sub)}
+.chaves{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--sub)}
+.chaves i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.dica{position:fixed;z-index:9;display:none;padding:6px 10px;border-radius:10px;background:light-dark(#1C1F27,#F4F1ED);color:light-dark(#fff,#1C1F27);font-size:13px;pointer-events:none;white-space:nowrap}
+.rol{overflow:auto;min-height:0;flex:1}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;font-size:13px;color:var(--sub);text-align:right;padding:2px 6px;border-bottom:1px solid var(--linha);white-space:nowrap;position:sticky;top:0;z-index:1;background:light-dark(#EDEEF3,#332E2A)}
+td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--linha);white-space:nowrap}
+th:first-child,td:first-child,.e{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.atual td{background:var(--placa);font-weight:600}
+.crit td{padding:4px 6px}.crit td:nth-child(2){white-space:normal;text-align:left}
+#modos tr{cursor:pointer}#modos tr:hover td{background:var(--placa)}
+#modos td button{border:0;background:none;padding:0;min-height:0;font-weight:inherit;text-align:left}
+.sel{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.sel.ok{color:var(--bom)}.sel.nao{color:var(--critico)}
+
+/* busca */
+.pal{position:fixed;inset:0;z-index:8;margin:0;border:0;padding:12vh 16px 0;width:100%;height:100%;max-width:none;max-height:none;background:light-dark(rgba(60,64,84,.22),rgba(0,0,0,.4));color:inherit}
+.pal>div{width:min(560px,100%);margin:auto;padding:12px;background:linear-gradient(150deg,light-dark(rgba(255,255,255,.86),rgba(50,46,43,.88)),light-dark(rgba(255,255,255,.72),rgba(38,35,33,.8)))}
+.pal input{width:100%;height:46px;border-radius:14px;padding:0 14px;font-size:16px}
+.pal ul{list-style:none;margin:8px 0 0;padding:0;max-height:46vh;overflow:auto}
+.pal li button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:42px;align-items:center;border:0;background:none;border-radius:12px;padding:0 14px;text-align:left}
+.pal li button span{color:var(--sub);font-size:13px}
+.pal li button[aria-selected=true],.pal li button:hover{background:var(--placa);box-shadow:inset 0 0 0 1px var(--fio)}
+
+.foco .tree,.foco .det,.foco .mon{display:none}
+.foco .stage{grid-row:2/4;grid-column:2/5}
+@media(max-width:1240px){#modos td:nth-child(5),#tabModos th:nth-child(5){display:none}}
+
+@media(max-width:1240px) and (min-width:1001px){.bar .aviso{display:none}.bar .estado{margin-left:auto}.app{grid-template-columns:60px 190px minmax(0,1fr) 270px}}
+@media(max-width:1000px){
+  html,body{height:auto}
+  .vidro{-webkit-backdrop-filter:none;backdrop-filter:none;background:light-dark(rgba(250,250,252,.86),rgba(44,40,37,.90))}
+  .rail.vidro{background:light-dark(rgba(28,31,39,.92),rgba(14,13,12,.88))}
+  .seg button,.tree button,.op label,.acao{min-height:44px}.seg button{min-width:44px}
+  .app,.foco .app{height:auto;min-height:0;display:flex;flex-direction:column;padding:10px max(10px,env(safe-area-inset-left,0px))}
+  .rail{flex-direction:row;justify-content:space-between;padding:4px 10px;order:0}.rail .fim{margin:0}
+  .bar{order:1;flex-wrap:wrap;padding:10px 10px 10px 16px;gap:8px 12px}.bar select{flex:1;min-width:0}.bar .aviso{margin:0;order:9;width:100%;font-size:13px}.estado{flex:1}
+  .stage{order:2;position:relative;min-height:560px;padding:10px;border-radius:22px;overflow:hidden;border:1px solid var(--fio)}
+  .mon{order:3}.mon.proj,.mon.din{grid-template-columns:minmax(0,1fr);gap:18px 0}.mon section{min-height:210px}.mon .rol{max-height:260px}
+  .det{order:4;max-height:none}.tree{order:5;max-height:none;align-self:stretch}
+  .legenda .faixa,.legenda .marcas{height:84px}
+}
+@media(max-width:620px){.graficos{grid-template-columns:minmax(0,1fr)}.graf svg{height:110px;flex:none}.graf.alto svg{height:190px}.tools{border-radius:20px}.op{justify-content:center}.stage{min-height:640px}.seg button{padding:0 10px}td,th{padding-inline:4px}
+  .bar .cmd{margin-left:auto}.bar select{order:2;flex:1 0 100%;height:44px;border-radius:22px}.bar .estado{order:3}
+  .legenda{--dir:270deg;left:20px;grid-template-columns:1fr auto;padding:9px 14px}.legenda .faixa{width:100%;height:10px;grid-column:1/-1}.legenda .marcas{height:auto;flex-direction:row-reverse;grid-column:1/-1}.legenda .tit{grid-row:1}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail vidro" aria-label="Áreas">
+    <span class="marca" aria-hidden="true">T</span>
+    <button data-area="proj" title="Projeto (1)" aria-label="Projeto"><svg viewBox="0 0 24 24"><path d="M3 18h18M4 18 9 7l6 11 5-11M9 7h11"/></svg></button>
+    <button data-area="din" title="Dinâmica (2)" aria-label="Dinâmica"><svg viewBox="0 0 24 24"><path d="M2 12c2.5-9 5-9 7 0s4.500 9 6.500 0S20 5 22 9"/></svg></button>
+    <button id="bBusca" class="fim" title="Buscar (Ctrl K)" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg></button>
+    <button id="bFoco" title="Só a cena (F)" aria-label="Mostrar só a cena" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </nav>
+
+  <header class="bar vidro">
+    <b>Tecton</b>
+    <select id="estudo" aria-label="Estudo aberto"><option value="cant">Viga em balanço 3D</option><option value="mbb">Viga MBB 2D, meia-viga por simetria</option></select>
+    <span class="aviso">Protótipo de interface, dados simulados</span>
+    <span class="estado" id="estado" role="status"></span>
+    <button class="cmd" id="exec">Executar</button>
+  </header>
+
+  <nav class="tree vidro" aria-label="Árvore do modelo"><h2>Modelo</h2><ul id="arvore"></ul></nav>
+
+  <main class="stage" id="stage">
+    <div id="cena"><canvas id="gl"></canvas><canvas id="ov"></canvas><div class="erro" id="erro"></div></div>
+    <div class="tools vidro"><div class="seg" role="group" aria-label="Campo exibido" id="campos"></div><div class="op" id="opcoes"></div><div class="seg" role="group" aria-label="Vista" id="vistas"></div></div>
+    <div class="baixo vidro"><div class="tempo" id="tempo"></div><div class="pe" id="pe"></div></div>
+  </main>
+  <div class="legenda vidro" id="legenda"><div class="faixa" id="lgFaixa"></div><div class="marcas" id="lgMarcas"></div><div class="tit" id="lgTit"></div></div>
+
+  <aside class="det vidro" id="det"></aside>
+  <div class="mon vidro" id="mon"></div>
+</div>
+<dialog class="pal" id="pal" aria-label="Buscar no estudo"><div class="vidro"><input id="palIn" type="text" placeholder="Buscar painel, campo ou comando" aria-label="Buscar painel, campo ou comando" autocomplete="off"><ul id="palUl"></ul></div></dialog>
+<div class="dica" id="dica"></div>
+
+<script>
+{
+"use strict";
+const K = 40, $ = (s) => document.querySelector(s), raiz = document.documentElement;
+const fmt = (x, d = 2) => Number(x).toFixed(d).replace(".", ",").replace("-", "−");
+const mil = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, " ");
+const hz = (x) => { const [a, b] = x.toFixed(1).split("."); return mil(a) + "," + b; };
+const sup = (e) => String(e).replace("-", "⁻").replace(/\d/g, (c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]);
+const sci = (x) => { const e = Math.floor(Math.log10(x)); return fmt(x / 10 ** e, 1) + " × 10" + sup(e); };
+const M = (s) => `<i class="m">${s}</i>`;
+const calmo = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ================= dados simulados ================= */
+const ESTUDOS = {
+  cant: { dim: 3, tam: [2, 1, 0.8], grade: "40 × 20 × 16", gdl: "42 189", h: 0.05, vf: 0.30, comp0: 12, its0: 34, mem: "0,2", tempo: "41 min" },
+  mbb:  { dim: 2, tam: [3, 1], grade: "120 × 40", gdl: "9 922", h: 0.025, vf: 0.50, comp0: 12, its0: 24, mem: "0,1", tempo: "14 min" },
+};
+const serie = (e) => Array.from({ length: K + 1 }, (_, k) => ({
+  J: 0.38 + 0.62 * Math.exp(-0.35 * k) + 0.12 * Math.exp(-(((k - 9) / 4) ** 2)),
+  v: Math.max(1e-5, 0.35 * Math.exp(-0.22 * k) * (1 + 0.3 * Math.sin(k * 1.7))),
+  vol: e.vf + (0.88 - e.vf) * Math.exp(-0.2 * k),
+  comp: Math.max(1, Math.round(e.comp0 * Math.exp(-0.15 * k))),
+  its: Math.round(e.its0 + 22 * (1 - Math.exp(-k / 10)) + 3 * Math.sin(k)),
+  eps: Math.max(1, 3 * 0.85 ** k), p: Math.min(3, 1 + 0.25 * k),
+}));
+for (const e of Object.values(ESTUDOS)) e.S = serie(e);
+// frequência em Hz, forma, fração da energia elástica no vazio, resíduo, participação na resposta
+const MODOS = [
+  [412.3, "Flexão vertical", 0.02, 3e-8, 1], [468.1, "Flexão lateral", 0.03, 4e-8, 0.02], [476.0, "Torção", 0.04, 2e-8, 0.08],
+  [893.5, "2ª flexão vertical", 0.05, 6e-8, 0.55], [899.2, "2ª flexão lateral", 0.06, 5e-8, 0.03], [1121.0, "Local, no vazio", 0.83, 8e-8, 0.004], [1388.4, "Axial", 0.05, 7e-8, 0.12],
+].map(([f, nome, vazio, res, c], i) => ({ i, f, nome, vazio, res, c, falso: vazio > 0.5 }));
+const ALTOS = [[1710, .3], [1985, -.18], [2430, .22], [2890, -.12], [3400, .1]].map(([f, c]) => ({ f, c }));
+const PN = 8, F_MIN = 380;
+let nAg = 4; while (nAg < MODOS.length && MODOS[nAg].f / MODOS[nAg - 1].f - 1 < 0.01) nAg++; // fecha o grupo de valores próximos
+const fAg = MODOS.slice(0, nAg).reduce((s, m) => s + m.f ** (-2 * PN), 0) ** (-1 / (2 * PN));
+const TODOS = [...MODOS, ...ALTOS], EST = TODOS.reduce((s, m) => s + m.c / m.f ** 2, 0);
+const completa = (f) => TODOS.reduce((s, m) => s + m.c / (m.f ** 2 - f * f), 0) / EST;
+const base = MODOS.slice(0, nAg), resto = EST - base.reduce((s, m) => s + m.c / m.f ** 2, 0);
+const reduzida = (f) => (base.reduce((s, m) => s + m.c / (m.f ** 2 - f * f), 0) + resto) / EST;
+const desvio = (f) => Math.abs(reduzida(f) - completa(f)) / (Math.max(Math.abs(completa(f)), .3));
+let fConf = 0; while (fConf < 1500 && desvio(fConf) < 0.05) fConf += 5;
+
+const st = { area: "proj", estudo: "cant", k: K, campo: "mat", campoDin: "disp", no: "dom", clip: 2, timer: null, modo: 0, fase: 1, anima: false, f: 300,
+  op: { contorno: true, malha: false, celulas: false, cc: true, caixa: true, cotas: true }, cam: { yaw: 0.66, pitch: 0.36, dist: 4.4 }, v2: { cx: 1.5, cy: 0.5, zoom: 1 } };
+const E = () => ESTUDOS[st.estudo], din = () => st.area === "din" && E().dim === 3;
+const morph = () => { const t = din() ? 1 : st.k / K; return t * t * (3 - 2 * t); };
+
+/* ================= geometria ilustrativa ================= */
+const SEG = [[0, .04, 3, .04, .05], [0, .96, 2.15, .96, .055], [.03, 0, .03, 1, .04], [0, .96, .78, .04, .045], [.78, .04, 1.45, .96, .045], [1.45, .96, 2.1, .04, .045], [2.15, .96, 2.97, .04, .055]];
+function phi2(x, y, s) {
+  let f = 9;
+  for (const [ax, ay, bx, by, r] of SEG) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); f = Math.min(f, Math.hypot(x - ax - t * dx, y - ay - t * dy) - r); }
+  const g = Math.hypot(((x % .5) + .5) % .5 - .25, ((y % .5) + .5) % .5 - .25);
+  return (1 - s) * Math.max(-.2, .175 - g) + s * f;
+}
+function capsulas() {
+  const L = [], sep = (x) => .28 * (1 - x / 1.95), no = (x, y, s) => [x, y, .4 + s * sep(x)], P = [1.95, .5, .4];
+  for (const s of [-1, 1]) {
+    const T0 = no(0, .9, s), T1 = no(.7, .84, s), T2 = no(1.35, .7, s), B0 = no(0, .1, s), B1 = no(.7, .16, s), B2 = no(1.35, .3, s);
+    L.push([T0, T1, .055], [T1, T2, .05], [T2, P, .045], [B0, B1, .055], [B1, B2, .05], [B2, P, .045], [T0, B1, .04], [T1, B1, .034], [T1, B2, .04], [T2, B2, .032]);
+  }
+  for (const [x, y] of [[.7, .84], [.7, .16], [1.35, .7], [1.35, .3]]) L.push([no(x, y, -1), no(x, y, 1), .032]);
+  return L;
+}
+
+/* ================= WebGL ================= */
+const VS = `#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const COMUM = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes,uMeio;uniform float uNoite;
+float disco(vec2 q,vec2 c,float r,float s){return 1.-smoothstep(r-s,r+s,length(q-c));}
+vec3 fundo(){
+  vec2 v=gl_FragCoord.xy/uRes,q=vec2(v.x*uRes.x/uRes.y,v.y);float a=uRes.x/uRes.y;
+  vec3 dia=mix(vec3(.875,.878,.893),vec3(.945,.947,.953),v.y);
+  float orb=max(max(disco(q,vec2(.03,.60),.17,.035),disco(q,vec2(a-.05,.93),.20,.035)),max(disco(q,vec2(a-.24,.16),.15,.035),max(disco(q,vec2(a*.30,.10),.13,.035),disco(q,vec2(a-.12,.52),.10,.035))));
+  dia=mix(dia,vec3(.722,.737,.826),orb*.86);
+  vec3 noite=mix(vec3(.070,.066,.063),vec3(.165,.153,.145),v.y);
+  noite+=vec3(.36,.17,.06)*(exp(-5.*dot(q-vec2(.1,.55),q-vec2(.1,.55)))*.8+exp(-4.*dot(q-vec2(a-.15,.75),q-vec2(a-.15,.75))))+vec3(.10,.09,.11)*exp(-3.*dot(q-vec2(a*.6,.1),q-vec2(a*.6,.1)));
+  return mix(dia,noite,uNoite);}
+vec3 rampa(float t){t=clamp(t,0.,1.);vec3 a=vec3(.957,.902,.847),b=vec3(.890,.604,.306),c=vec3(.706,.286,.118),d=vec3(.357,.102,.063);
+  return t<.4?mix(a,b,t/.4):t<.75?mix(b,c,(t-.4)/.35):mix(c,d,(t-.75)/.25);}
+vec3 rampaAzul(float t){t=clamp(t,0.,1.);vec3 a=vec3(.90,.915,.945),b=vec3(.50,.62,.90),c=vec3(.13,.27,.70);return t<.5?mix(a,b,t*2.):mix(b,c,t*2.-1.);}
+vec3 diverge(float t){t=clamp(t,-1.,1.);vec3 m=mix(vec3(.902,.910,.922),vec3(.27,.265,.26),uNoite);return t<0.?mix(m,vec3(.24,.44,.86),-t):mix(m,vec3(.82,.40,.16),t);}
+`;
+const FS2 = COMUM + `
+uniform vec2 uCentro;uniform float uEscala,uS,uEps,uH;uniform int uCampo;uniform vec3 uOp;
+const int NS=7;
+const vec4 SEG[NS]=vec4[NS](vec4(0.,.04,3.,.04),vec4(0.,.96,2.15,.96),vec4(.03,0.,.03,1.),vec4(0.,.96,.78,.04),vec4(.78,.04,1.45,.96),vec4(1.45,.96,2.1,.04),vec4(2.15,.96,2.97,.04));
+const float RAD[NS]=float[NS](.05,.055,.04,.045,.045,.045,.055);
+float phi(vec2 p){float f=9.;
+  for(int i=0;i<NS;i++){vec2 a=SEG[i].xy,d=SEG[i].zw-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);f=min(f,length(p-a-t*d)-RAD[i]);}
+  float g=length(mod(p,.5)-.25);return mix(max(-.2,.175-g),f,uS);}
+void main(){
+  vec2 p=uCentro+(gl_FragCoord.xy-uMeio)/uEscala;float px=1./uEscala;
+  vec2 dd=abs(p-vec2(1.5,.5))-vec2(1.5,.5);float caixa=max(dd.x,dd.y);
+  vec3 col=fundo();float so=length(max(dd+vec2(0.,.03),0.));col*=1.-.20*exp(-so*so*90.)*step(0.,caixa);
+  vec3 vz=mix(vec3(.965,.969,.976),vec3(.172,.165,.160),uNoite),sd=mix(vec3(.165,.196,.239),vec3(.925,.906,.882),uNoite);
+  if(caixa<px){
+    vec2 q=uOp.z>.5?(floor(p/uH)+.5)*uH:p;
+    float f=phi(q),rho=1./(1.+exp(f/uEps)),fs=phi(p);vec3 c;
+    if(uCampo==0)c=mix(vz,sd,rho);
+    else if(uCampo==1){float s=.22+.5*abs(sin(3.1*q.x)*cos(2.3*q.y))+.6*exp(-8.*length(q-vec2(0.,1.)))+.5*exp(-8.*length(q-vec2(3.,0.)));
+      c=mix(vz,rampa(s),uOp.z>.5?step(.5,rho):smoothstep(px,-px,fs));}
+    else{c=diverge(f/.25);float w=fwidth(f)/.05;float iso=abs(fract(f/.05-.5)-.5)/max(w,1e-5);c=mix(c,c*.72,(1.-smoothstep(0.,1.2,iso))*.55);}
+    if(uOp.x>.5){float w=max(fwidth(fs),1e-6);float l=1.-smoothstep(.6,1.7,abs(fs)/w);c=mix(c,mix(vec3(.106,.271,.706),vec3(.56,.70,1.),uNoite),l);}
+    if(uOp.y>.5){vec2 g=abs(fract(p/uH-.5)-.5)*uH/px;float l=(1.-smoothstep(0.,1.,min(g.x,g.y)))*smoothstep(5.,11.,uH/px);c=mix(c,vec3(.45),l*.35);}
+    col=mix(col,c,smoothstep(px,0.,caixa));
+  }
+  o=vec4(col,1.);
+}`;
+const FS3 = COMUM + `
+uniform vec3 uCam;uniform mat3 uBase;uniform float uFoco,uAlt,uS,uClip,uAmp;uniform int uCampo,uModo;
+uniform vec3 uA[24];uniform vec3 uB[24];uniform float uR[24];
+const vec3 CEN=vec3(1.,.5,.4),MEI=vec3(1.,.5,.4),LUZ=vec3(-.350,.750,.560),OCO=vec3(1.02,.5,.4);
+float sdCaixa(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float um(float s){return s*s*(3.-s)*.5;}
+float dois(float s){return -4.2*s*s*(1.-s/.783);}
+vec3 modal(vec3 p){float s=clamp(p.x*.5,0.,1.05);
+  if(uModo==1)return vec3(0.,um(s),0.);if(uModo==2)return vec3(0.,0.,um(s));
+  if(uModo==3){float a=2.*sin(1.5708*min(s,1.));return vec3(0.,-(p.z-.4)*a,(p.y-.5)*a);}
+  if(uModo==4)return vec3(0.,dois(s),0.);if(uModo==5)return vec3(0.,0.,dois(s));
+  if(uModo==7)return vec3(sin(1.5708*min(s,1.))*.7,0.,0.);return vec3(0.);}
+float forma(vec3 p){
+  if(uModo>0)p-=uAmp*modal(p);
+  float f=sdCaixa(p-vec3(.03,.5,.4),vec3(.03,.5,.4));
+  for(int i=0;i<24;i++){vec3 a=uA[i],d=uB[i]-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);f=smin(f,length(p-a-t*d)-uR[i],.06);}
+  float cx=sdCaixa(p-CEN,MEI);
+  if(uS<.999){vec3 q=mod(p,vec3(.5,.5,.4))-vec3(.25,.25,.2);f=mix(max(cx,.17-length(q)),f,uS);}
+  return max(f,cx);}
+float mapa(vec3 p){return max(forma(p),p.x-uClip);}
+vec3 normal(vec3 p){const vec2 e=vec2(.0012,-.0012);return normalize(e.xyy*mapa(p+e.xyy)+e.yyx*mapa(p+e.yyx)+e.yxy*mapa(p+e.yxy)+e.xxx*mapa(p+e.xxx));}
+float sombra(vec3 ro){float r=1.,t=.02;for(int i=0;i<24;i++){float h=mapa(ro+LUZ*t);r=min(r,9.*h/t);t+=clamp(h,.02,.14);if(h<.001||t>2.6)break;}return clamp(r,0.,1.);}
+float oclusao(vec3 p,vec3 n){float a=0.,s=1.;for(int i=0;i<5;i++){float h=.012+.035*float(i);a+=(h-mapa(p+n*h))*s;s*=.82;}return clamp(1.-2.4*a,0.,1.);}
+float tensao(vec3 p){return clamp(.16+.8*exp(-2.2*p.x)*smoothstep(0.,.42,abs(p.y-.5))+.55*exp(-7.*distance(p,vec3(1.95,.5,.4))),0.,1.);}
+vec2 caixaRaio(vec3 ro,vec3 rd){vec3 m=1./rd,n=m*(ro-CEN),k=abs(m)*(MEI+.012+abs(uAmp));vec3 a=-n-k,b=-n+k;return vec2(max(max(a.x,a.y),a.z),min(min(b.x,b.y),b.z));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-uMeio)/uAlt;
+  vec3 ro=uCam,rd=normalize(uBase*vec3(uv,uFoco));
+  vec3 col=fundo();
+  float tc=-1.;vec2 bx=caixaRaio(ro,rd);
+  if(bx.x<bx.y&&bx.y>0.){float t=max(bx.x,0.),passo=uS<.999||uModo>0?.7:.9;
+    for(int i=0;i<110;i++){float d=mapa(ro+rd*t);if(d<.0006*t+.0002){tc=t;break;}t+=d*passo;if(t>bx.y)break;}}
+  float ts=rd.y<-1e-4?-ro.y/rd.y:-1.;
+  if(ts>0.&&(tc<0.||ts<tc)){
+    vec3 g=ro+rd*ts;float dist=length(g.xz-vec2(1.,.4));
+    if(dist<2.6){
+      vec2 gl=abs(fract(g.xz/.25-.5)-.5)/fwidth(g.xz/.25);float ln=1.-min(min(gl.x,gl.y),1.);
+      float sb=mix(.55,1.,sombra(g+vec3(0.,.002,0.)))*mix(.8,1.,clamp(mapa(g)/.22,0.,1.));
+      vec3 chao=col*sb*(1.-.09*ln*(1.-uNoite))+vec3(.05,.045,.04)*ln*uNoite;
+      col=mix(chao,col,smoothstep(1.1,2.6,dist));}
+  }
+  if(tc>0.){
+    vec3 p=ro+rd*tc,n=normal(p);
+    vec3 m=modal(p);float w=length(m),cur=clamp(1.-p.x*.5,0.,1.);
+    vec3 alb=mix(vec3(.47,.495,.53),vec3(.60,.585,.565),uNoite);
+    if(uCampo==1)alb=pow(rampa(tensao(p)),vec3(2.2));
+    if(uCampo==2)alb=pow(rampaAzul(w),vec3(2.2));
+    if(uCampo==3)alb=pow(rampa(w*w),vec3(2.2));
+    if(uCampo==4)alb=pow(rampa(uModo==6?0.:cur*cur*(.25+.75*smoothstep(0.,.42,abs(p.y-.5)))),vec3(2.2));
+    vec3 c;
+    if(uClip<1.999&&abs(p.x-uClip)<.004&&n.x>.8){
+      float h=abs(fract((p.y+p.z)/.028)-.5);float l=smoothstep(.40,.47,h);c=mix(alb*1.25+.08,vec3(.03,.05,.08),l*.8);
+    }else{
+      float dif=max(dot(n,LUZ),0.),sb=sombra(p+n*.004),ao=oclusao(p,n);
+      float pre=max(dot(n,normalize(vec3(.65,.25,-.5))),0.),ceu=.5+.5*n.y;
+      float esp=pow(max(dot(n,normalize(LUZ-rd)),0.),56.)*sb,fr=pow(1.-max(dot(n,-rd),0.),4.);
+      vec3 borda=mix(vec3(1.),vec3(1.5,.72,.32),uNoite);
+      c=alb*(dif*sb*vec3(1.6,1.54,1.44)+pre*mix(.3,.42,uNoite)*mix(vec3(.8,.88,1.),vec3(1.3,.8,.5),uNoite)+ceu*ao*mix(.62,.42,uNoite))+esp*(uCampo>0?.18:.5)+fr*ao*mix(.14,.30,uNoite)*borda;
+    }
+    c=1.-exp(-c*1.18);col=pow(c,vec3(1./2.2));
+  }
+  if(uModo==6){vec3 v=OCO-ro;float b=dot(v,rd);float d2=dot(v,v)-b*b;float g=exp(-d2/.045)*(.35+.65*abs(uAmp)/.16);col=mix(col,vec3(.86,.36,.08),g*.72);}
+  o=vec4(col,1.);
+}`;
+
+const cena = $("#cena"), glc = $("#gl"), ov = $("#ov"), ctx = ov.getContext("2d");
+const gl = glc.getContext("webgl2", { antialias: false, alpha: false });
+let P2 = null, P3 = null, falha = "";
+function programa(fs) {
+  const mk = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nome = gl.getActiveUniform(p, i).name.replace("[0]", ""); u[nome] = gl.getUniformLocation(p, nome); }
+  return { p, u };
+}
+if (!gl) falha = "Este navegador não oferece WebGL 2, necessário para desenhar a cena.";
+else try {
+  P2 = programa(FS2); P3 = programa(FS3); gl.bindVertexArray(gl.createVertexArray());
+  const C = capsulas(); gl.useProgram(P3.p);
+  gl.uniform3fv(P3.u.uA, new Float32Array(C.flatMap((c) => c[0]))); gl.uniform3fv(P3.u.uB, new Float32Array(C.flatMap((c) => c[1]))); gl.uniform1fv(P3.u.uR, new Float32Array(C.map((c) => c[2])));
+} catch (err) { falha = "A cena não pôde ser iniciada: " + err.message; console.error("TECTON-GL", err.message); }
+if (falha) { const e = $("#erro"); e.style.display = "grid"; e.textContent = falha; }
+
+// a cena cobre a janela inteira; o centro óptico fica no meio da área livre entre os painéis
+let W = 1, H = 1, CX = .5, CY = .5, AL = 1, LW = 1, pend = 0, fino = 0, noite = 0, COR = {};
+const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+function mede() {
+  const c = cena.getBoundingClientRect(), l = $("#stage").getBoundingClientRect(), t = $(".tools").offsetHeight, b = $(".baixo").offsetHeight;
+  W = Math.max(2, c.width); H = Math.max(2, c.height); LW = Math.max(80, l.width);
+  const g = $("#legenda"), estreita = innerWidth <= 620, gw = estreita ? 0 : g.offsetWidth, gh = estreita ? g.offsetHeight + 12 : 0; if (LW - gw > 260) LW -= gw;
+  AL = Math.max(120, l.height - t - b - gh - 10); CX = l.left - c.left + LW / 2; CY = l.top - c.top + t + gh + AL / 2 - 4;
+  const a = $(".app").getBoundingClientRect(); g.style.top = l.top - a.top + t + 12 + (innerWidth <= 1000 ? 10 : 0) + "px"; g.style.right = a.right - l.right + (innerWidth <= 1000 ? 12 : 0) + "px";
+}
+function tema() {
+  noite = getComputedStyle(raiz).colorScheme.trim() === "dark" || (!raiz.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? 1 : 0;
+  COR = noite ? { tinta: "#F4F1ED", azul: "#A9C2FF", carga: "#FFA868", placa: "rgba(34,31,29,.80)", fio: "rgba(244,241,237,.34)", x: "#FF8F85", y: "#86DBAA", z: "#A9C2FF" }
+    : { tinta: "#1C1F27", azul: "#1B45B4", carga: "#A84300", placa: "rgba(250,250,252,.84)", fio: "rgba(28,31,39,.36)", x: "#AE231B", y: "#14633A", z: "#1B45B4" };
+  pede(false);
+}
+const largo = () => Math.min(AL * .9, LW * .62);
+function camera() {
+  const { yaw, pitch, dist } = st.cam, alvo = [1, .43, .4];
+  const pos = [alvo[0] + dist * Math.cos(pitch) * Math.sin(yaw), alvo[1] + dist * Math.sin(pitch), alvo[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
+  const nz = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const f = nz(alvo.map((a, i) => a - pos[i])), r = nz([-f[2], 0, f[0]]);
+  return { pos, r, f, u: [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], foco: 1 / Math.tan(.5 * 34 * Math.PI / 180) };
+}
+const esc2 = () => Math.min(LW / 3.9, AL / 1.6) * st.v2.zoom;
+function desenha(baixa) {
+  if (falha) return;
+  const e = E(), tresD = e.dim === 3;
+  let s = dpr(); if (tresD) s = Math.min(s, Math.sqrt((baixa ? .42e6 : 1.7e6) / (W * H)));
+  const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+  if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  gl.viewport(0, 0, w, h);
+  const P = tresD ? P3 : P2, u = P.u; gl.useProgram(P.p);
+  gl.uniform2f(u.uRes, w, h); gl.uniform2f(u.uMeio, CX * s, (H - CY) * s); gl.uniform1f(u.uNoite, noite); gl.uniform1f(u.uS, morph());
+  if (tresD) {
+    const c = camera();
+    gl.uniform3fv(u.uCam, c.pos); gl.uniformMatrix3fv(u.uBase, false, [...c.r, ...c.u, ...c.f]); gl.uniform1f(u.uFoco, c.foco); gl.uniform1f(u.uAlt, largo() * s); gl.uniform1f(u.uClip, st.clip);
+    gl.uniform1i(u.uModo, din() ? st.modo + 1 : 0); gl.uniform1f(u.uAmp, din() ? .16 * st.fase : 0);
+    gl.uniform1i(u.uCampo, din() ? { disp: 2, ec: 3, ee: 4 }[st.campoDin] : st.campo === "vm" ? 1 : 0);
+  } else {
+    gl.uniform2f(u.uCentro, st.v2.cx, st.v2.cy); gl.uniform1f(u.uEscala, esc2() * s); gl.uniform1f(u.uEps, e.h * e.S[st.k].eps); gl.uniform1f(u.uH, e.h);
+    gl.uniform1i(u.uCampo, { rho: 0, vm: 1, phi: 2 }[st.campo] ?? 0); gl.uniform3f(u.uOp, +st.op.contorno, +st.op.malha, +st.op.celulas);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  anotacoes();
+}
+function pede(baixa) {
+  if (!pend) pend = requestAnimationFrame(() => { pend = 0; desenha(baixa); });
+  clearTimeout(fino); if (baixa) fino = setTimeout(() => desenha(false), 160);
+}
+
+/* ================= anotações de desenho técnico ================= */
+function seta(x0, y0, x1, y1, cor, cab = 7) {
+  const a = Math.atan2(y1 - y0, x1 - x0); ctx.strokeStyle = ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - cab * Math.cos(a - .32), y1 - cab * Math.sin(a - .32)); ctx.lineTo(x1 - cab * Math.cos(a + .32), y1 - cab * Math.sin(a + .32)); ctx.closePath(); ctx.fill();
+}
+function rotulo(t, x, y, cor = COR.tinta, placa = true) {
+  ctx.font = '500 13px Archivo, "Segoe UI", sans-serif'; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (placa) { const w = ctx.measureText(t).width + 14; ctx.fillStyle = COR.placa; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 22, 11); ctx.fill(); }
+  ctx.fillStyle = cor; ctx.fillText(t, x, y + .5);
+}
+function cota(ax, ay, bx, by, texto, nx, ny, afast) {
+  const ox = nx * afast, oy = ny * afast; ctx.strokeStyle = COR.tinta; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ax + nx * 5, ay + ny * 5); ctx.lineTo(ax + ox + nx * 6, ay + oy + ny * 6); ctx.moveTo(bx + nx * 5, by + ny * 5); ctx.lineTo(bx + ox + nx * 6, by + oy + ny * 6); ctx.stroke();
+  const mx = (ax + bx) / 2 + ox, my = (ay + by) / 2 + oy; seta(mx, my, ax + ox, ay + oy, COR.tinta); seta(mx, my, bx + ox, by + oy, COR.tinta); rotulo(texto, mx, my);
+}
+function ponta() { // deslocamento normalizado da ponta, igual ao do sombreador
+  const s = .975, a = .16 * st.fase, um = s * s * (3 - s) / 2, dois = -4.2 * s * s * (1 - s / .783);
+  const d = [[0, um, 0], [0, 0, um], [0, 0, 0], [0, dois, 0], [0, 0, dois], [0, 0, 0], [.7, 0, 0]][st.modo];
+  return [1.95 + a * d[0], .5 + a * d[1], .4 + a * d[2]];
+}
+function anotacoes() {
+  const d = dpr(); if (ov.width !== Math.round(W * d) || ov.height !== Math.round(H * d)) { ov.width = Math.round(W * d); ov.height = Math.round(H * d); }
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineWidth = 1; ctx.lineJoin = "round";
+  if (E().dim === 2) {
+    const sc = esc2(), T = (x, y) => [CX + (x - st.v2.cx) * sc, CY - (y - st.v2.cy) * sc], [x0, y0] = T(0, 0), [x1, y1] = T(3, 1);
+    ctx.strokeStyle = COR.tinta; ctx.strokeRect(x0, y1, x1 - x0, y0 - y1);
+    if (st.op.cotas) { cota(x0, y0, x1, y0, "3,0 m", 0, 1, 44); cota(x1, y0, x1, y1, "1,0 m", 1, 0, 32); }
+    if (st.op.cc) {
+      ctx.strokeStyle = COR.azul; ctx.fillStyle = COR.placa;
+      for (const y of [.1, .3, .5, .7, .9]) { const [x, yy] = T(0, y); ctx.beginPath(); ctx.arc(x - 6, yy, 4.5, 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x0 - 12, y0 + 4); ctx.lineTo(x0 - 12, y1 - 4); ctx.stroke(); rotulo("simetria, uₓ = 0", x0 + 52, y1 - 20, COR.azul);
+      ctx.strokeStyle = COR.azul; ctx.fillStyle = COR.placa; ctx.beginPath(); ctx.moveTo(x1, y0); ctx.lineTo(x1 - 9, y0 + 14); ctx.lineTo(x1 + 9, y0 + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const dx of [-5, 5]) { ctx.beginPath(); ctx.arc(x1 + dx, y0 + 18.5, 3.5, 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.lineWidth = 1.8; seta(x0 + 1, y1 - 62, x0 + 1, y1 - 3, COR.carga, 9); ctx.lineWidth = 1; rotulo("F = 1,0 kN", x0 + 48, y1 - 50, COR.carga);
+    }
+    return;
+  }
+  const c = camera(), A = largo(), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const T = (p) => { const v = p.map((x, i) => x - c.pos[i]), z = dot(v, c.f); return [CX + dot(v, c.r) / z * c.foco * A, CY - dot(v, c.u) / z * c.foco * A]; };
+  const [lx, ly, lz] = E().tam;
+  if (st.op.caixa) {
+    const V = [[0, 0, 0], [lx, 0, 0], [lx, 0, lz], [0, 0, lz], [0, ly, 0], [lx, ly, 0], [lx, ly, lz], [0, ly, lz]].map(T);
+    ctx.strokeStyle = COR.fio; ctx.setLineDash([5, 4]); ctx.beginPath();
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) { ctx.moveTo(...V[a]); ctx.lineTo(...V[b]); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (st.op.cotas) {
+    const fr = Math.cos(st.cam.yaw) >= 0 ? lz : 0, la = Math.sin(st.cam.yaw) >= 0 ? lx : 0, meio = (p, q, dx, dy, t) => { const a = T(p), b = T(q); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 40) rotulo(t, (a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy); };
+    meio([0, 0, fr], [lx, 0, fr], 0, 18, "2,0 m"); meio([la, 0, 0], [la, 0, lz], la ? 28 : -28, 12, "0,8 m"); meio([la, 0, fr], [la, ly, fr], la ? 30 : -30, 0, "1,0 m");
+  }
+  if (st.op.cc) {
+    if (din()) { const q = T(ponta()); ctx.fillStyle = COR.carga; ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.fill(); rotulo("massa fixa 2,0 kg", Math.min(q[0] + 34, CX + LW / 2 - 66), q[1] - 34, COR.carga); }
+    else { const p0 = T([1.95, .96, .4]), p1 = T([1.95, .57, .4]); ctx.lineWidth = 1.8; seta(p0[0], p0[1], p1[0], p1[1], COR.carga, 9); ctx.lineWidth = 1; rotulo("F = 1,0 kN", p0[0], p0[1] - 14, COR.carga); }
+    const w = T([0, 1.1, .4]); rotulo("engaste, u = 0", w[0], w[1], COR.azul);
+  }
+  const ex = [["x", [1, 0, 0]], ["y", [0, 1, 0]], ["z", [0, 0, 1]]], o = [CX - LW / 2 + 46, CY + AL / 2 - 46];
+  for (const [n, v] of ex.sort((p, q) => dot(q[1], c.f) - dot(p[1], c.f))) {
+    ctx.lineWidth = 1.8; seta(o[0], o[1], o[0] + dot(v, c.r) * 28, o[1] - dot(v, c.u) * 28, COR[n], 7); ctx.lineWidth = 1;
+    ctx.font = 'italic 16px "STIX Two Text", serif'; ctx.fillStyle = COR[n]; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(n, o[0] + dot(v, c.r) * 40, o[1] - dot(v, c.u) * 40);
+  }
+}
+
+/* ================= interação com a cena ================= */
+let arr = null;
+cena.addEventListener("pointerdown", (e) => { arr = { x: e.clientX, y: e.clientY }; cena.setPointerCapture(e.pointerId); cena.classList.add("arrasta"); });
+for (const t of ["pointerup", "pointercancel"]) cena.addEventListener(t, () => { arr = null; cena.classList.remove("arrasta"); });
+cena.addEventListener("pointermove", (e) => {
+  const b = cena.getBoundingClientRect();
+  if (arr) {
+    const dx = e.clientX - arr.x, dy = e.clientY - arr.y; arr = { x: e.clientX, y: e.clientY };
+    if (E().dim === 3) { st.cam.yaw -= dx * .008; st.cam.pitch = Math.max(.04, Math.min(1.5, st.cam.pitch + dy * .006)); } else { st.v2.cx -= dx / esc2(); st.v2.cy += dy / esc2(); }
+    pede(true);
+  }
+  rodape(e.clientX - b.left, e.clientY - b.top);
+});
+cena.addEventListener("wheel", (e) => {
+  if (innerWidth <= 1000 && !e.ctrlKey) return; // na página empilhada a roda rola a página
+  e.preventDefault(); const k = Math.exp(-e.deltaY * .0012);
+  if (E().dim === 3) st.cam.dist = Math.max(1.6, Math.min(8, st.cam.dist / k));
+  else { const b = cena.getBoundingClientRect(), px = e.clientX - b.left - CX, py = e.clientY - b.top - CY, a = esc2(); st.v2.zoom = Math.max(.5, Math.min(40, st.v2.zoom * k)); const s2 = esc2(); st.v2.cx += px / a - px / s2; st.v2.cy -= py / a - py / s2; }
+  pede(true); rodape();
+}, { passive: false });
+const VISTAS = { iso: ["Isométrica", .66, .36], x: ["x", Math.PI / 2, .04], y: ["y", 0, 1.5], z: ["z", 0, .04] };
+function vista(v) { st.v2 = { cx: 1.5, cy: .5, zoom: 1 }; st.cam = { yaw: VISTAS[v][1], pitch: VISTAS[v][2], dist: 4.4 }; pede(false); rodape(); }
+cena.addEventListener("dblclick", () => vista("iso"));
+function rodape(mx, my) {
+  const e = E(); let h;
+  if (e.dim === 3) h = `<span>azimute <b>${fmt(((-st.cam.yaw * 180 / Math.PI) % 360 + 360) % 360, 0)}°</b></span><span>elevação <b>${fmt(st.cam.pitch * 180 / Math.PI, 0)}°</b></span><span>distância <b>${fmt(st.cam.dist, 1)} m</b></span>` + (din() ? "<span>amplitude normalizada, sem escala física</span>" : "<span>arraste para orbitar, role para aproximar</span>");
+  else if (mx == null) h = "<span>passe o cursor sobre o domínio para ler o campo</span>";
+  else { const sc = esc2(), x = st.v2.cx + (mx - CX) / sc, y = st.v2.cy - (my - CY) / sc;
+    h = `<span>${M("x")} <b>${fmt(x, 3)} m</b></span><span>${M("y")} <b>${fmt(y, 3)} m</b></span>`;
+    if (x >= 0 && x <= 3 && y >= 0 && y <= 1) { const f = phi2(x, y, morph()), rho = 1 / (1 + Math.exp(f / (e.h * e.S[st.k].eps)));
+      h += `<span>${M("ρ")} <b>${fmt(rho, 3)}</b></span><span>${M("φ")} <b>${fmt(f * 1000, 1)} mm</b></span><span>célula <b>${Math.min(119, Math.floor(x / e.h))}, ${Math.min(39, Math.floor(y / e.h))}</b></span>`; } }
+  $("#pe").innerHTML = h;
+}
+
+/* ================= árvore e propriedades ================= */
+const NOS = [["dom", "Domínio", 1], ["fis", "Elasticidade linear", 1], ["mat", "Material", 2], ["apo", "Apoios", 2, "1"], ["car", "Cargas", 2, "1"], ["obj", "Objetivo", 1], ["res", "Restrições", 1, "2"], ["oti", "Otimização", 1], ["sai", "Resultados", 1], ["exp", "Exportação", 1],
+  ["moda", "Análise modal", 1, "7", 3], ["mas", "Massa", 2, "", 3], ["har", "Resposta harmônica", 1, "", 3], ["red", "Modelo reduzido", 2, "", 3]];
+const nosDe = (e) => NOS.filter((n) => !n[4] || n[4] === e.dim), ehDin = (id) => ["moda", "mas", "har", "red"].includes(id);
+const limpo = (s) => s.replace(/<[^>]+>/g, "");
+let seq = 0;
+const P = (rot, val, un = "", tipo = "in") => `<div class="prop"><span class="rot">${rot}</span>${tipo === "in" ? `<input id="p${st.no}${seq++}" value="${val}" aria-label="${limpo(rot)}">` : tipo === "sel" ? `<select id="p${st.no}${seq++}" aria-label="${limpo(rot)}">${val.map((v) => `<option>${v}</option>`).join("")}</select>` : `<output class="${un ? "" : "larga"}">${val}</output>`}${tipo !== "sel" && un ? `<span class="u">${un}</span>` : tipo === "in" ? "<span></span>" : ""}</div>`;
+const PAINEIS = {
+  dom: (e) => `<h2>Domínio</h2><p>Região onde o material pode existir.</p>
+    <h3>Geometria</h3>${P("Comprimento " + M("x"), fmt(e.tam[0], 3), "m")}${P("Altura " + M("y"), fmt(e.tam[1], 3), "m")}${e.dim === 3 ? P("Profundidade " + M("z"), fmt(e.tam[2], 3), "m") : P("Espessura", "por metro", "", "out")}
+    <h3>Discretização</h3>${P("Células", e.grade, "", "out")}${P("Lado da célula " + M("h"), fmt(e.h * 1000, 1), "mm")}${P("Graus de liberdade", e.gdl, "", "out")}
+    <h3>Previsão antes de executar</h3>${P("Memória de pico", e.mem, "GB", "out")}${P("Duração", e.tempo, "", "out")}
+    <p class="nota">O estudo não começa se a previsão exceder a memória disponível.</p>`,
+  fis: () => `<h2>Elasticidade linear</h2><p>Elementos Q1, operador sem matriz montada.</p>
+    <h3>Formulação</h3>${P("Estado", E().dim === 3 ? ["Tridimensional"] : ["Tensão plana", "Deformação plana"], "", "sel")}${P("Precisão das equações", "64 bits", "", "out")}${P("Precisão da rede", "32 bits", "", "out")}
+    <h3>Acoplamentos</h3>${P("Temperatura", "desligado", "", "out")}${P("Força de corpo", "desligado", "", "out")}`,
+  mat: () => `<h2>Material</h2><p>Propriedades do sólido e interpolação com ${M("ρ")}.</p>
+    <h3>Sólido</h3>${P("Liga", ["Alumínio 6061-T6", "Aço S355", "Poliamida 12", "Definido pelo usuário"], "", "sel")}${P("Módulo de Young " + M("E"), "68,9", "GPa")}${P("Poisson " + M("ν"), "0,33")}${P("Massa específica", "2 700", "kg/m³")}
+    <h3>Interpolação</h3>${P("Lei", ["SIMP", "RAMP"], "", "sel")}${P("Expoente " + M("p"), "1,00 a 3,00")}${P(M("E") + "<sub>mín</sub> / " + M("E"), "1 × 10⁻⁴")}`,
+  apo: (e) => `<h2>Apoios</h2><p>Deslocamentos prescritos.</p>${e.dim === 3 ? `<h3>Engaste</h3>${P("Face", M("x") + " = 0", "", "out")}${P("Componentes", "todas nulas", "", "out")}<h3>Região fixa</h3>${P("Placa de fixação", "sempre sólida", "", "out")}${P("Espessura", "60,0", "mm")}`
+    : `<h3>Simetria</h3>${P("Aresta", M("x") + " = 0", "", "out")}${P("Componente", M("u") + "<sub>x</sub> = 0", "", "out")}<h3>Rolete</h3>${P("Ponto", "(3,0; 0,0) m", "", "out")}${P("Componente", M("u") + "<sub>y</sub> = 0", "", "out")}`}`,
+  car: (e) => `<h2>Cargas</h2><p>Forças aplicadas.</p><h3>Força concentrada</h3>${P("Ponto", e.dim === 3 ? "(1,95; 0,50; 0,40) m" : "(0,0; 1,0) m", "", "out")}${P("Componente " + M("y"), "−1,00", e.dim === 3 ? "kN" : "kN/m")}`,
+  obj: () => `<h2>Objetivo</h2><p>Grandeza que a otimização reduz.</p>${P("Minimizar", ["Complacência", "Tensão agregada", "Potência dissipada"], "", "sel")}${P("Normalização", M("J") + "₀ inicial", "", "out")}
+    <h3>Regularização geométrica</h3>${P("Perímetro", "1 × 10⁻³")}${P("Eikonal", "0,10")}${P("Curvatura", "0")}`,
+  res: (e) => `<h2>Restrições</h2><p>Limites que o projeto final deve respeitar.</p>
+    <h3>Volume</h3>${P("Fração máxima", fmt(e.vf, 2))}${P("Tolerância de aceite", "1,0", "%")}<h3>Conectividade</h3>${P("Método", ["Persistência H₀", "Autovalor de Fiedler"], "", "sel")}${P("Componentes admitidas", "1")}<h3>Tensão</h3>${P("Limite de von Mises", "desligado", "", "out")}`,
+  oti: () => `<h2>Otimização</h2><p>Laços, continuação e solver linear.</p>
+    <h3>Laços</h3>${P("Iterações externas", "40")}${P("Passos internos", "50")}${P("Taxa de aprendizado", "2 × 10⁻³")}
+    <h3>Continuação</h3>${P("Largura " + M("ε"), "3" + M("h") + " a 1" + M("h"), "", "out")}${P("Fator por iteração", "0,85")}
+    <h3>Solver linear</h3>${P("Método", ["Gradiente conjugado", "MINRES", "GMRES"], "", "sel")}${P("Pré-condicionador", ["Multigrid geométrico", "Diagonal"], "", "sel")}${P("Tolerância relativa", "1 × 10⁻⁸")}${P("Ponto de partida", "zero", "", "out")}`,
+  sai: (e) => { const s = e.S[st.k]; return `<h2>Resultados</h2><p>Valores na iteração ${st.k} de ${K}.</p>
+    ${P("Complacência " + M("J") + " / " + M("J") + "₀", fmt(s.J, 3), "", "out")}${P("Fração de volume", fmt(s.vol, 3), "", "out")}${P("Componentes sólidas", s.comp, "", "out")}${P("Violação máxima", sci(s.v), "", "out")}${P("Iterações do solver", s.its, "", "out")}
+    <h3>Verificação</h3>${P("Resíduo verdadeiro", "6,1 × 10⁻⁹", "", "out")}${P("Adjunto, resíduo", "7,4 × 10⁻⁹", "", "out")}`; },
+  exp: () => `<h2>Exportação</h2><p>Geometria e registro para reprodução.</p>
+    <h3>Geometria</h3>${P("Formato", ["STL binário", "OBJ", "VTK com campos"], "", "sel")}${P("Amostragem", "4 × a grade", "", "out")}${P("Malha fechada", "sim", "", "out")}
+    <h3>Registro</h3>${P("Versão do código", "v0.3.0", "", "out")}${P("Semente", "0", "", "out")}`,
+  moda: () => { const m = MODOS[st.modo]; return `<h2>Modo ${m.i + 1}: ${m.nome.toLowerCase()}</h2><p>${hz(m.f)} Hz, forma em amplitude normalizada.</p>
+    <h3>Onde está a energia elástica</h3><div class="prop"><span class="rot">No vazio</span><div class="barra larga" role="img" aria-label="${fmt(100 * m.vazio, 0)} % no vazio"><i class="${m.falso ? "f" : ""}" style="width:${100 * m.vazio}%"></i></div></div>${P("Fração no vazio", fmt(100 * m.vazio, 0), "%", "out")}
+    ${m.falso ? `<p class="nota"><span class="sel nao">${NAO}Modo falso</span><br>A vibração está no material residual, não na peça. Ele fica fora da agregação e não afeta o objetivo.</p>` : ""}
+    <h3>Verificação do par</h3>${P("Resíduo", sci(m.res), "", "out")}${P("Ortogonalidade", "4 × 10⁻¹³", "", "out")}
+    <h3>Frequência agregada</h3>${P("Modos pedidos", "4")}${P("Modos usados", nAg, "", "out")}${P("Expoente " + M("P"), PN)}${P("Valor", fmt(fAg, 1), "Hz", "out")}
+    <p class="nota">Os modos 4 e 5 diferem em ${fmt(100 * (MODOS[4].f / MODOS[3].f - 1), 1)} %. O quinto entrou para completar o grupo.</p>`; },
+  mas: () => `<h2>Massa</h2><p>Quanto pesa cada célula na análise dinâmica.</p><h3>Interpolação</h3>${P("Lei", ["Linear com corte", "Linear"], "", "sel")}${P("Corte em " + M("ρ"), "0,10")}
+    <h3>Massa fixa</h3>${P("Ponto", "(1,95; 0,50; 0,40) m", "", "out")}${P("Valor", "2,0", "kg")}`,
+  har: () => `<h2>Resposta harmônica</h2><p>Deslocamento da ponta sob força oscilante, relativo ao estático.</p><h3>Excitação</h3>${P("Frequência", st.f, "Hz")}${P("Amortecimento", "nenhum", "", "out")}
+    <h3>Na frequência escolhida</h3>${P("Completa", fmt(completa(st.f), 3), "", "out")}${P("Reduzida", fmt(reduzida(st.f), 3), "", "out")}${P("Ressonância mais próxima", hz(prox(st.f).f), "Hz", "out")}${P("Distância", fmt(100 * Math.abs(prox(st.f).f / Math.max(st.f, 1) - 1), 1), "%", "out")}
+    ${Math.abs(prox(st.f).f / Math.max(st.f, 1) - 1) < .03 ? `<p class="nota"><span class="sel nao">${NAO}Perto da ressonância</span><br>Sem amortecimento a resposta não tem limite aqui.</p>` : ""}`,
+  red: () => `<h2>Modelo reduzido</h2><p>Projeção de Galerkin nos modos e no estado estático.</p><h3>Base</h3>${P("Modos", nAg, "", "out")}${P("Estado estático", "incluído", "", "out")}${P("Incógnitas", nAg + 1 + " de 42 189", "", "out")}
+    <h3>Confiança</h3>${P("Desvio aceito", "5", "%")}${P("Confiável até", mil(fConf), "Hz", "out")}<p class="nota">O modelo reduzido traça curvas. O gradiente usa sempre o sistema completo.</p>`,
+};
+const prox = (f) => TODOS.reduce((a, m) => Math.abs(m.f - f) < Math.abs(a.f - f) ? m : a);
+function arvore() {
+  seq = 0;
+  $("#arvore").innerHTML = nosDe(E()).map(([id, t, n, q]) => `<li><button class="l${n}" data-no="${id}" aria-current="${st.no === id}">${t}${q ? `<span class="q">${q}</span>` : ""}</button></li>`).join("");
+  $("#det").innerHTML = PAINEIS[st.no](E());
+}
+function abre(id) { st.no = id; if (ehDin(id)) area("din", true); else if (st.area === "din") area("proj", true); else arvore(); }
+$("#arvore").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { const id = b.dataset.no; abre(id); $(`#arvore [data-no=${id}]`).focus(); } });
+$("#det").addEventListener("change", (e) => { if (st.no === "har" && e.target.matches("input") && e.target.getAttribute("aria-label") === "Frequência") { const v = parseFloat(e.target.value.replace(",", ".")); if (v >= 0 && v <= 1500) st.f = v; arvore(); graficosDin(); } });
+
+/* ================= ferramentas, legenda, linha do tempo ================= */
+const camposDe = () => din() ? [["disp", "Deslocamento"], ["ec", "Energia cinética"], ["ee", "Energia elástica"]] : E().dim === 3 ? [["mat", "Material"], ["vm", "von Mises"]] : [["rho", `Densidade ${M("ρ")}`], ["vm", "von Mises"], ["phi", `Distância ${M("φ")}`]];
+function ferramentas() {
+  const e = E(), campos = camposDe(); let at = din() ? st.campoDin : st.campo;
+  if (!campos.some((c) => c[0] === at)) { at = campos[0][0]; if (din()) st.campoDin = at; else st.campo = at; }
+  $("#campos").innerHTML = campos.map(([id, t]) => `<button data-c="${id}" aria-pressed="${at === id}">${t}</button>`).join("");
+  const cx = (id, t) => `<label><input type="checkbox" id="op-${id}" data-op="${id}" ${st.op[id] ? "checked" : ""}>${t}</label>`;
+  $("#opcoes").innerHTML = e.dim === 3 ? `${cx("caixa", "Domínio")}${cx("cotas", "Cotas")}${cx("cc", din() ? "Massa e apoios" : "Cargas e apoios")}<label>Corte ${M("x")}<input type="range" id="clip" min="0.08" max="2" step="0.01" value="${st.clip}"><span class="n" id="clipTxt"></span></label>`
+    : `${cx("contorno", `${M("φ")} = 0`)}${cx("malha", "Malha")}${cx("celulas", "Por célula")}${cx("cotas", "Cotas")}${cx("cc", "Cargas e apoios")}`;
+  $("#vistas").innerHTML = e.dim === 3 ? Object.entries(VISTAS).map(([id, v]) => `<button data-v="${id}" aria-label="Vista ${v[0]}">${id === "iso" ? "Iso" : M(id)}</button>`).join("") : '<button data-v="iso">Enquadrar</button>';
+  clipTxt(); legenda(at); mede(); pede(false);
+}
+const clipTxt = () => { const t = $("#clipTxt"); if (t) t.textContent = st.clip >= 1.995 ? "inteiro" : fmt(st.clip, 2) + " m"; };
+function legenda(c) {
+  const q = "#5B1A10,#B4491E,#E39A4E,#F4E6D8";
+  const L = { rho: ["var(--solido),var(--vazio)", ["1,0", "0,5", "0,0"], "densidade"], vm: [q, ["180", "90", "0"], "von Mises, MPa"], phi: ["#D16629,light-dark(#E6E8EB,#454442),#3D70DB", ["+250", "0", "−250"], "distância, mm"],
+    disp: ["#2145B3,#809EE6,#E6E9F1", ["1", "0,5", "0"], "normalizado"], ec: [q, ["1", "0,5", "0"], "do máximo"], ee: [q, ["1", "0,5", "0"], "do máximo"] }[c];
+  $("#legenda").style.display = L ? "grid" : "none";
+  if (L) { $("#lgFaixa").style.setProperty("--tons", L[0]); $("#lgMarcas").innerHTML = L[1].map((t) => `<span>${t}</span>`).join(""); $("#lgTit").textContent = L[2]; }
+}
+$("#campos").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) campo(b.dataset.c); });
+function campo(c) { if (din()) st.campoDin = c; else st.campo = c; ferramentas(); }
+$("#vistas").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) vista(b.dataset.v); });
+$("#opcoes").addEventListener("input", (e) => { if (e.target.id === "clip") { st.clip = +e.target.value; clipTxt(); pede(true); } else if (e.target.dataset.op) { st.op[e.target.dataset.op] = e.target.checked; pede(false); } });
+function linha() {
+  $("#tempo").innerHTML = din() ? `<button class="acao" id="anima" style="margin:0">${st.anima ? "Pausar modo" : "Animar modo"}</button><label for="fase">Fase</label><input type="range" id="fase" min="-1" max="1" step="0.01" value="${st.fase}"><span class="n" id="faseTxt"></span>`
+    : `<label for="k">Iteração</label><input type="range" id="k" min="0" max="${K}" value="${st.k}"><span class="n" id="kTxt"></span>`;
+}
+$("#tempo").addEventListener("click", (e) => { if (e.target.id === "anima") animar(!st.anima); });
+$("#tempo").addEventListener("input", (e) => {
+  if (e.target.id === "fase") { animar(false); st.fase = +e.target.value; faseTxt(); pede(true); }
+  if (e.target.id === "k") { st.k = +e.target.value; if (st.timer) executar(false); else { monitor(); estado(); pede(true); rodape(); } }
+});
+const faseTxt = () => { const t = $("#faseTxt"); if (t) t.textContent = fmt(st.fase, 2); };
+let t0 = 0, ult = 0;
+function animar(liga) {
+  if (liga === st.anima) return; st.anima = liga; const b = $("#anima"); if (b) b.textContent = liga ? "Pausar modo" : "Animar modo";
+  if (!liga) return pede(false);
+  t0 = performance.now() - Math.acos(Math.max(-1, Math.min(1, st.fase))) * (calmo.matches ? 1400 : 420);
+  const roda = (t) => { if (!st.anima || !din() || document.hidden) { if (st.anima) animar(false); return; } requestAnimationFrame(roda); if (t - ult < 32) return; ult = t; st.fase = Math.cos((t - t0) / (calmo.matches ? 1400 : 420)); const r = $("#fase"); if (r) r.value = st.fase; faseTxt(); desenha(true); };
+  requestAnimationFrame(roda);
+}
+
+/* ================= gráficos ================= */
+const dica = $("#dica");
+const mostra = (ev, txt) => { dica.style.display = "block"; dica.textContent = txt; dica.style.left = Math.max(8, Math.min(ev.clientX + 12, innerWidth - dica.offsetWidth - 8)) + "px"; dica.style.top = Math.max(8, ev.clientY - 38) + "px"; };
+const some = () => { dica.style.display = "none"; };
+const tx = (x, y, t, a = "start", ex = "") => `<text x="${x}" y="${y}" text-anchor="${a}" ${ex}>${t}</text>`;
+const ln = (x1, y1, x2, y2, c = "var(--linha)", ex = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" ${ex}/>`;
+function grafico(id, vals, { log = false, ref = null, refTxt = "", rotY = (v) => fmt(v, 2), marcas = null, nome }) {
+  const svg = $(id); if (!svg) return; const w = svg.clientWidth || 200, h = svg.clientHeight || 100, m = { l: 36, r: 8, t: 10, b: 18 };
+  const f = (v) => (log ? Math.log10(v) : v), todos = vals.map(f).concat(ref == null ? [] : [f(ref)]);
+  let lo = Math.min(...todos), hi = Math.max(...todos); const fol = (hi - lo) * .08 || 1; lo -= fol; hi += fol;
+  const X = (k) => m.l + k / K * (w - m.l - m.r), Y = (v) => m.t + (hi - f(v)) / (hi - lo) * (h - m.t - m.b), k = st.k;
+  const pts = vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`);
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = (marcas || [vals[0], vals[K]]).map((v) => tx(m.l - 5, Y(v) + 4, rotY(v), "end") + ln(m.l, Y(v), w - m.r, Y(v))).join("") +
+    (ref == null ? "" : ln(m.l, Y(ref), w - m.r, Y(ref), "var(--sub)", 'stroke-dasharray="4 3"') + tx(w - m.r, Y(ref) - 5, refTxt, "end")) + tx(m.l, h - 3, "0") + tx(w - m.r, h - 3, K, "end") +
+    `<path d="${pts.join("")}" fill="none" stroke="var(--linha)" stroke-width="2"/><path d="${pts.slice(0, k + 1).join("")}" fill="none" stroke="var(--brasa)" stroke-width="2" stroke-linejoin="round"/>
+     <line class="cz" y1="${m.t}" y2="${h - m.b}" stroke="var(--sub)" visibility="hidden"/><circle cx="${X(k)}" cy="${Y(vals[k])}" r="4.5" fill="var(--brasa)" stroke="var(--fio)" stroke-width="2"/>`;
+  svg.onpointermove = (ev) => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(K, Math.round((ev.clientX - b.left - m.l) / (w - m.l - m.r) * K))), cz = svg.querySelector(".cz");
+    cz.setAttribute("x1", X(i)); cz.setAttribute("x2", X(i)); cz.setAttribute("visibility", "visible"); mostra(ev, `${nome}, iteração ${i}: ${log ? sci(vals[i]) : fmt(vals[i], 3)}`); };
+  svg.onpointerleave = () => { some(); svg.querySelector(".cz").setAttribute("visibility", "hidden"); };
+}
+function espectro() {
+  const svg = $("#gE"); if (!svg) return; const w = svg.clientWidth || 300, h = svg.clientHeight || 120, m = { l: 8, r: 8, t: 30, b: 20 }, X = (f) => m.l + (f - 200) / 1300 * (w - m.l - m.r), y0 = h - m.b, topo = m.t + 14;
+  const ini = X(MODOS[3].f) - 7, fim = X(MODOS[4].f) + 7;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = `<rect x="${m.l}" y="${m.t}" width="${X(F_MIN) - m.l}" height="${y0 - m.t}" fill="var(--placa)" rx="6"/>${ln(X(F_MIN), m.t, X(F_MIN), y0, "var(--sub)", 'stroke-dasharray="4 3"')}` + tx(m.l + 4, m.t - 6, `mínimo ${F_MIN} Hz`) +
+    `<rect x="${ini}" y="${topo - 6}" width="${fim - ini}" height="${y0 - topo + 6}" rx="7" fill="none" stroke="var(--sub)"/>` + tx((ini + fim) / 2, m.t - 6, "grupo", "middle") +
+    ln(m.l, y0, w - m.r, y0, "var(--sub)") + [300, 600, 900, 1200, 1500].filter((f) => f !== 1200 || w > 360).map((f) => tx(X(f), h - 4, f === 1500 ? "1 500 Hz" : mil(f), f === 1500 ? "end" : "middle")).join("") +
+    MODOS.map((o) => { const c = o.falso ? "var(--critico)" : "var(--anil)", a = o.i === st.modo; return `<g data-m="${o.i}" style="cursor:pointer">${ln(X(o.f), y0, X(o.f), topo + 6, c, `stroke-width="${a ? 4 : 2}"${o.falso ? ' stroke-dasharray="3 3"' : ""}`)}<circle cx="${X(o.f)}" cy="${topo + 6}" r="${a ? 6 : 4.5}" fill="${o.falso ? "var(--fundo)" : c}" stroke="${o.falso ? c : "var(--fio)"}" stroke-width="2"/><rect x="${X(o.f) - (o.i === 1 || o.i === 2 || o.i === 3 || o.i === 4 ? 4 : 11)}" y="${m.t}" width="${o.i > 0 && o.i < 5 ? 8 : 22}" height="${y0 - m.t}" fill="transparent"/></g>`; }).join("") +
+    `<path d="M${X(fAg)} ${y0 - 1}l-6 -10h12z" fill="var(--brasa)"/>` + tx(X(MODOS[5].f), m.t - 6, "falso", "middle");
+  svg.onpointermove = (ev) => { const g = ev.target.closest("g"); if (!g) return some(); const o = MODOS[g.dataset.m]; mostra(ev, `Modo ${o.i + 1}, ${o.nome.toLowerCase()}: ${hz(o.f)} Hz, ${fmt(100 * o.vazio, 0)} % no vazio`); };
+  svg.onpointerleave = some; svg.onclick = (ev) => { const g = ev.target.closest("g"); if (g) modo(+g.dataset.m); };
+}
+function harmonica() {
+  const svg = $("#gH"); if (!svg) return; const w = svg.clientWidth || 300, h = svg.clientHeight || 120, m = { l: 34, r: 8, t: 8, b: 20 }, X = (f) => m.l + f / 1500 * (w - m.l - m.r), lo = -2.4, hi = 2;
+  const Y = (v) => m.t + (hi - Math.max(lo, Math.min(hi, Math.log10(Math.abs(v) + 1e-9)))) / (hi - lo) * (h - m.t - m.b), N = 600;
+  const cam = (fn) => Array.from({ length: N + 1 }, (_, i) => { const f = 1500 * i / N; return `${i ? "L" : "M"}${X(f).toFixed(1)} ${Y(fn(f)).toFixed(1)}`; }).join("");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = `<rect x="${X(fConf)}" y="${m.t}" width="${w - m.r - X(fConf)}" height="${h - m.t - m.b}" fill="var(--placa)" rx="6"/>` + tx(w - m.r - 4, m.t + 13, "fora da faixa", "end") + [-2, 0, 2].map((e) => tx(m.l - 5, Y(10 ** e) + 4, "10" + sup(e), "end") + ln(m.l, Y(10 ** e), w - m.r, Y(10 ** e))).join("") +
+    [0, 500, 1000, 1500].map((f) => tx(X(f), h - 4, f === 1500 ? "1 500 Hz" : mil(f), f === 1500 ? "end" : f ? "middle" : "start")).join("") +
+    `<path d="${cam(completa)}" fill="none" stroke="var(--anil)" stroke-width="2" stroke-linejoin="round"/><path d="${cam(reduzida)}" fill="none" stroke="var(--brasa)" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"/>` +
+    ln(X(st.f), m.t, X(st.f), h - m.b, "var(--tinta)") + `<circle cx="${X(st.f)}" cy="${Y(completa(st.f))}" r="4.5" fill="var(--anil)" stroke="var(--fio)" stroke-width="2"/>`;
+  const em = (ev) => { const b = svg.getBoundingClientRect(); return Math.max(0, Math.min(1500, Math.round((ev.clientX - b.left - m.l) / (w - m.l - m.r) * 1500))); };
+  svg.onpointermove = (ev) => { const f = em(ev); mostra(ev, `${mil(f)} Hz: completa ${fmt(completa(f), 2)}, reduzida ${fmt(reduzida(f), 2)}`); }; svg.onpointerleave = some;
+  svg.onclick = (ev) => { st.f = em(ev); st.no = "har"; arvore(); harmonica(); };
+}
+const graficosDin = () => { espectro(); harmonica(); };
+const OK = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.500 7.500l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const NAO = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+function montaMonitor() {
+  const el = $("#mon"); el.className = "mon vidro " + (st.area === "din" ? "din" : "proj");
+  const G = (id, t, v, r) => `<div class="graf"><div class="cab"><span>${t}</span><b id="${v}"></b></div><svg id="${id}" role="img" aria-label="${r} por iteração externa"></svg></div>`;
+  el.innerHTML = st.area === "proj" ? `<section><h2>Convergência <span id="monK"></span></h2><div class="graficos">${G("gJ", `Objetivo ${M("J")}/${M("J")}₀`, "vJ", "Objetivo")}${G("gV", `Violação ${M("v")}, log`, "vV", "Violação das restrições")}${G("gF", "Fração de volume", "vF", "Fração de volume")}</div></section>
+    <section><h2>Critérios de aceite <span id="veredito"></span></h2><div class="rol"><table class="crit"><tbody id="crit"></tbody></table></div></section>
+    <section><h2>Registro por iteração <span>mais recente primeiro</span></h2><div class="rol" id="rolReg"><table><thead><tr><th>${M("k")}</th><th>${M("J")}/${M("J")}₀</th><th>${M("v")}</th><th>volume</th><th>${M("ε")}/${M("h")}</th><th>${M("p")}</th><th>solver</th></tr></thead><tbody id="reg"></tbody></table></div></section>`
+    : !din() ? `<section style="grid-column:1/-1;align-items:flex-start;justify-content:center"><h2>Este estudo não tem análise dinâmica</h2><p style="color:var(--sub)">Abra a viga em balanço 3D para ver modos, espectro e resposta harmônica.</p><button class="acao" id="abre3">Abrir a viga em balanço 3D</button></section>`
+    : `<section><h2>Frequências naturais <span>agregada ${fmt(fAg, 1)} Hz</span></h2><div class="graf alto"><svg id="gE" role="img" aria-label="Espectro com sete frequências naturais, a mínima exigida e a agregada"></svg></div><div class="chaves"><span><i style="border-color:var(--anil)"></i>da peça</span><span><i style="border-color:var(--critico);border-top-style:dashed"></i>no vazio</span><span><i style="border-color:var(--brasa);border-top-width:8px;width:9px"></i>agregada</span></div></section>
+    <section><h2>Resposta da ponta <span>relativa ao estático</span></h2><div class="graf alto"><svg id="gH" role="img" aria-label="Resposta harmônica completa e reduzida em função da frequência"></svg></div><div class="chaves"><span><i style="border-color:var(--anil)"></i>completa</span><span><i style="border-color:var(--brasa);border-top-style:dashed"></i>reduzida, ${nAg} modos e estático</span></div></section>
+    <section><h2>Modos <span>${nAg} na agregação</span></h2><div class="rol"><table id="tabModos"><thead><tr><th>Modo</th><th class="e">Forma</th><th>Hz</th><th>no vazio</th><th>resíduo</th></tr></thead><tbody id="modos"></tbody></table></div></section>`;
+  monitor();
+}
+function monitor() {
+  if (st.area === "din") { if (din()) { $("#modos").innerHTML = MODOS.map((o) => `<tr data-m="${o.i}" class="${o.i === st.modo ? "atual" : ""}"><td>${o.i + 1}</td><td class="e"><button>${o.nome}</button></td><td>${hz(o.f)}</td><td>${o.falso ? `<span class="sel nao">${NAO}${fmt(100 * o.vazio, 0)} %</span>` : fmt(100 * o.vazio, 0) + " %"}</td><td>${sci(o.res)}</td></tr>`).join(""); graficosDin(); } return; }
+  const e = E(), S = e.S, d = S[st.k];
+  grafico("#gJ", S.map((s) => s.J), { nome: "objetivo" }); grafico("#gV", S.map((s) => s.v), { nome: "violação", log: true, ref: .01, refTxt: "limite 1 %", marcas: [1e-1, 1e-3, 1e-5], rotY: (v) => "10" + sup(Math.round(Math.log10(v))) });
+  grafico("#gF", S.map((s) => s.vol), { nome: "volume", ref: e.vf, refTxt: "alvo " + fmt(e.vf, 2) });
+  $("#vJ").textContent = fmt(d.J, 3); $("#vV").textContent = sci(d.v); $("#vF").textContent = fmt(d.vol, 3); $("#monK").textContent = `iteração ${st.k} de ${K}`;
+  const C = [["Violação de volume", d.v < .01, fmt(100 * d.v, 3) + " %"], ["Peça única", d.comp === 1, d.comp + (d.comp === 1 ? " parte" : " partes")], ["Sem padrão de tabuleiro", true, "0,004"], ["Complacência reduzida", d.J < 1, fmt(d.J, 2) + " de 1"], ["Solver convergido", true, "6,1 × 10⁻⁹"]];
+  $("#crit").innerHTML = C.map(([t, ok, v]) => `<tr><td><span class="sel ${ok ? "ok" : "nao"}">${ok ? OK : NAO}${ok ? "atende" : "falha"}</span></td><td>${t}</td><td>${v}</td></tr>`).join("");
+  const tudo = C.every((c) => c[1]); $("#veredito").innerHTML = `<span class="sel ${tudo ? "ok" : "nao"}" style="color:inherit">${tudo ? "aceito" : "ainda não aceito"}</span>`;
+  $("#reg").innerHTML = S.slice(0, st.k + 1).map((s, k) => [s, k]).reverse().map(([s, k]) => `<tr class="${k === st.k ? "atual" : ""}"><td>${k}</td><td>${fmt(s.J, 3)}</td><td>${sci(s.v)}</td><td>${fmt(s.vol, 3)}</td><td>${fmt(s.eps, 2)}</td><td>${fmt(s.p, 2)}</td><td>${s.its}</td></tr>`).join("");
+  $("#kTxt").innerHTML = `${st.k} de ${K}, ${M("ε")} = ${fmt(d.eps, 2)} ${M("h")}, ${M("p")} = ${fmt(d.p, 2)}`;
+  if (st.no === "sai") arvore();
+}
+function modo(i) { st.modo = i; st.no = "moda"; arvore(); monitor(); pede(false); }
+$("#mon").addEventListener("click", (e) => { const tr = e.target.closest("#modos tr"); if (tr) { const i = +tr.dataset.m, f = e.target.matches("button"); modo(i); if (f) $(`#modos tr[data-m="${i}"] button`).focus(); } if (e.target.id === "abre3") { $("#estudo").value = "cant"; estudo("cant", "din"); } });
+
+/* ================= áreas, execução, busca ================= */
+function area(a, mantem) {
+  st.area = a; animar(false); if (a === "din") { executar(false, true); st.fase = 1; }
+  if (!mantem) st.no = a === "din" && E().dim === 3 ? "moda" : "dom";
+  for (const b of document.querySelectorAll("[data-area]")) b.setAttribute("aria-pressed", b.dataset.area === a);
+  linha(); arvore(); montaMonitor(); ferramentas(); faseTxt(); rodape(); estado();
+}
+document.querySelector(".rail").addEventListener("click", (e) => { const b = e.target.closest("[data-area]"); if (b) area(b.dataset.area); });
+function foco() { const f = document.body.classList.toggle("foco"); $("#bFoco").setAttribute("aria-pressed", f); mede(); pede(false); if (!f) monitor(); }
+$("#bFoco").onclick = foco;
+function estado() {
+  const fim = st.k >= K;
+  $("#estado").innerHTML = st.timer ? `<i class="vai"></i>Em execução, ${st.k} de ${K}` : fim ? '<i class="fim"></i>Concluído e aceito' : `<i></i>Parado em ${st.k} de ${K}`;
+  $("#exec").textContent = st.timer ? "Pausar" : fim ? "Executar de novo" : "Continuar";
+}
+function passo() { const k = $("#k"); if (k) k.value = st.k; monitor(); estado(); pede(false); rodape(); }
+function executar(liga, quieto) {
+  clearInterval(st.timer); st.timer = null;
+  if (liga) st.timer = setInterval(() => { st.k = Math.min(K, st.k + 1); if (st.k >= K) executar(false); else passo(); }, E().dim === 3 ? 420 : 200);
+  if (!quieto) passo();
+}
+function comando() { if (st.timer) return executar(false); if (st.area === "din") area("proj"); if (st.k >= K) st.k = 0; executar(true); }
+$("#exec").onclick = comando;
+function estudo(v, a) { executar(false, true); st.estudo = v; st.k = K; area(a || st.area); }
+$("#estudo").onchange = (e) => estudo(e.target.value);
+
+const pal = $("#pal"), palIn = $("#palIn"), palUl = $("#palUl"); let itens = [], sel = 0;
+const comandos = () => [...nosDe(E()).map((n) => [n[1], "painel", () => abre(n[0])]), ...camposDe().map(([id, t]) => ["Campo: " + limpo(t), "cena", () => campo(id)]),
+  ...(din() ? MODOS.map((o) => [`Modo ${o.i + 1}: ${o.nome}`, hz(o.f) + " Hz", () => modo(o.i)]) : []), ["Área Projeto", "1", () => area("proj")], ["Área Dinâmica", "2", () => area("din")], ["Mostrar só a cena", "F", foco], [$("#exec").textContent, "estudo", comando],
+  ...(E().dim === 3 ? Object.entries(VISTAS).map(([id, v]) => ["Vista " + v[0].toLowerCase(), "cena", () => vista(id)]) : [])];
+const nu = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function lista() {
+  const q = nu(palIn.value.trim()); itens = comandos().filter((c) => nu(c[0]).includes(q)); sel = Math.min(sel, Math.max(0, itens.length - 1));
+  palUl.innerHTML = itens.length ? itens.map((c, i) => `<li><button data-i="${i}" aria-selected="${i === sel}">${c[0]}<span>${c[1]}</span></button></li>`).join("") : '<li style="padding:12px 14px;color:var(--sub)">Nada com esse nome neste estudo.</li>';
+  palUl.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+}
+function busca() { palIn.value = ""; sel = 0; pal.showModal(); lista(); palIn.focus(); }
+function usa(i) { const c = itens[i]; pal.close(); if (c) c[2](); }
+$("#bBusca").onclick = busca; palIn.oninput = () => { sel = 0; lista(); };
+palIn.onkeydown = (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : itens.length - 1)) % Math.max(1, itens.length); lista(); } if (e.key === "Enter") { e.preventDefault(); usa(sel); } };
+pal.onclick = (e) => { const b = e.target.closest("button"); if (b) usa(+b.dataset.i); else if (e.target === pal) pal.close(); };
+addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!pal.open) busca(); return; }
+  if (pal.open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input,select")) return;
+  if (e.key === "1") area("proj"); if (e.key === "2") area("din"); if (e.key.toLowerCase() === "f") foco();
+});
+
+new ResizeObserver(() => { mede(); pede(false); monitor(); }).observe($("#stage"));
+new MutationObserver(tema).observe(raiz, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", tema);
+document.fonts?.ready.then(() => { mede(); pede(false); });
+tema(); area(location.hash === "#dinamica" ? "din" : "proj");
+}
+</script>
+</body>
+</html>

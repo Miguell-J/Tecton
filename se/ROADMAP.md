@@ -47,16 +47,16 @@ As of 2026-12-23.
 | :--- | :--- |
 | Baseline | `v0.3.0-multigrid-baseline` (after the M1 change 0007); outcomes in `se/baseline/`. The first baseline was `v0.1.0-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 51, one of them a recorded deviation (TEC-ADJ-004); see the verification matrix of the latest CI run |
+| Requirements | 52, one of them a recorded deviation (TEC-ADJ-004, whose exception for the coarse level of the multigrid is now written; what is left is the spectral constraint); see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 to 0010: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces |
-| Changes in progress | 0011 (acceptance rules, M2): CI green, waits for the validation studies. 0012 (tolerance, M2). 0013 (measurement for vibration, M0) |
+| Changes accepted | 0001 to 0010 and 0013 (measurement for vibration): package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces |
+| Changes in progress | 0011 (acceptance rules, M2) and 0012 (tolerance, M2): CI green, both wait for the validation studies, run 51353060916. 0014 (revisions of DR-0002 to DR-0006, origin of a lost solve, M0): waits for CI |
 | Release | `v0.3.0` (block 1 closed) |
-| Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, in preparation |
-| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B |
+| Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, approved and next to be implemented |
+| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0007 (vibration, four questions). Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
-| User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
+| Decisions waiting for the owner | DR-0008 (absolute tolerance of the solves). Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
+| User interface | Version 2, approved 2026-12-08: [`../ui/prototype/index.html`](../ui/prototype/index.html). Version 3, glass look and a dynamics area, asked for by the owner and waiting for review: [`../ui/studio-v3/index.html`](../ui/studio-v3/index.html). Both show simulated data |
 
 ## Next actions
 
@@ -64,8 +64,20 @@ In order. Each is one change unless stated.
 
 1. **Close changes 0011 and 0012**: CI green on 0012; run the workflow `Validation` once for both and
    compare the verdicts; record the outcomes in `se/baseline/` and tag a new baseline.
-2. **Owner decision on DR-0007** (`se/decisions/math/B-physics/B4-time-frequency/`), then implement
-   stage 7a with the verification its section 8 lists. Do not implement it before the decision.
+2. **Stage 7a, vibration** (DR-0007, approved with conditions). Five changes, each opened when the
+   one before it is accepted:
+
+   | Change | Content | Class | Closes when |
+   | :--- | :--- | :--- | :--- |
+   | 0015 | Mass operator and its law; block eigenvalue solver; derivative; detection of false modes (stages 1 to 5 of the owner's programme) | M2 | Bar, beam and symmetric mast against their references; gradient below 1e-4 on 10 cells, with single and double frequencies; residual and orthogonality reported; memory independent of the iterations |
+   | 0016 | Complete studies in 2D and in 3D, several seeds, fixed mass; figures and animation of modes (stages 6 and 7) | M0 on top of 0015 | Verdict recorded per seed; a study in which a false mode enters the objective or a constraint is reported as not validated |
+   | 0017 | Harmonic response and its sensitivities (stage 8) | M2, in DR-0007 | Needs one accepted study of 0016. Response against the modal sum; gradient below 1e-4 away from a resonance; a near-singular system is reported |
+   | 0018 | Order reduction: natural modes and the static state (stage 9) | M2, in DR-0007 | Residual in the full system for every reduced response; trusted range reported; gradient from the full system only |
+   | 0019 | Measurements on CPU and GPU (stage 10); multigrid with high contrast and thin members; warm start again | M0 | Compile time, run time, memory and iterations reported apart |
+
+   Main risks: false modes that the mass law does not remove (then alternative G is studied, with
+   the evidence, and the owner decides); a group of close frequencies cut by the end of the block;
+   the cost of the solver on a GPU, not measured.
    Meanwhile, prepare the record of stage 7b (time).
 3. Work that needs no decision and may run in any order:
    - the study file for diffusion, then for flow (block 5b), so that such a study can be stated in
@@ -213,7 +225,9 @@ it); stabilised advection; export to 3MF and STEP.
 
 The prototype is one self-contained page. Its visual direction is approved: a CAE workbench, a
 viewport drawn on the GPU in 2D and 3D with technical-drawing annotations, a model tree, a
-property grid with units, mathematical symbols typeset as mathematics. Keep it; do not restyle.
+property grid with units, mathematical symbols typeset as mathematics. On 2026-12-23 the
+owner asked for a lightly changed, more refined version with a glass look; it keeps all of the
+above and is in `ui/studio-v3/`. Once the owner chooses between the two, build stage 5a on that one.
 
 ### Block 6: Autonomous research
 
@@ -252,7 +266,7 @@ ones built. The owner confirmed it on 2026-12-23. Each stage still brings its ow
 
 | Stage | Phenomenon | What it needs that does not exist | Depends on | Reference to verify against |
 | :--- | :--- | :--- | :--- | :--- |
-| 7a | Vibration: natural frequencies and harmonic response (DR-0007, proposed) | Mass operator; eigenvalue solver and its derivative, or an indefinite solve per frequency | | Frequencies of a bar and of a beam |
+| 7a | Vibration: natural frequencies and harmonic response (DR-0007, approved; changes 0015 to 0019) | Mass operator; eigenvalue solver and its derivative, or an indefinite solve per frequency | | Frequencies of a bar and of a beam |
 | 7b | Time: transient heat, then transient flow | A time-stepping contract, and an adjoint that runs backwards over the steps | | Decay of a heat mode; decaying Taylor-Green vortex |
 | 7c | Large deformation (hyperelastic solids) | Nonlinear strain; load steps; treatment of void cells that turn inside out | change 0011 | Large deflection of a cantilever |
 | 7d | Magnetic induction | A module for the induced field, coupled both ways to the flow | TEC-FLW-003 | Hartmann flow with the induced field |
