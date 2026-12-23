@@ -30,7 +30,19 @@ the problem being solved.
 - **Class M2, decision DR-0007.** Modal analysis of an elastic structure: `StructuralDynamics` gives the
   lowest natural frequencies in 2D and 3D, a smooth aggregate of them with its gradient, also when
   frequencies coincide, and an assessment that reports modes living in leftover material. New mass law
-  `CutoffLinear`; new core solver `largest_eigenpairs`. No study optimises a frequency yet. (Change 0015.)
+  `CutoffLinear`; new core solver `largest_eigenpairs`. (Change 0015.)
+- `examples/ex06_vibration.py`: studies that raise the natural frequency of a structure with a fixed mass,
+  in 2D and 3D, that lower its amplitude under a harmonic force, or that use the least material for a
+  given amplitude; figures and animation of the modes and response curves. (Changes 0016 to 0018.)
+- **Class M2, decision DR-0007.** `HarmonicResponse`: amplitude under a harmonic force, without damping,
+  with its gradient in the density, in the frequency and in the force, and the distance to the nearest
+  resonance. (Change 0017.)
+- **Class M2, decision DR-0007.** `reduce_response`: the same amplitude over many frequencies from the
+  modes and the static state, with the residual in the full equations and a bound on the error for each
+  frequency. It has no gradient. (Change 0018.)
+- Tools that report compile time, run time, memory and iterations apart (`measure_vibration_cost.py`,
+  `measure_solver_time.py`) and the iterations with thin members and high contrast
+  (`measure_robustness.py`); a group `vibracao` in the GPU notebook. (Change 0019.)
 - A lost solve says which one it was: linear, Newton, coupling, adjoint or coupled adjoint. The error of
   the training loop says whether the state or only the gradient was lost. (Change 0014.)
 - Coupling transfers `cell_gradient`, `lorentz_force`, `buoyancy_force` and `Diffusion.cell_flux`,

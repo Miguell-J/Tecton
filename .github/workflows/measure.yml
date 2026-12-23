@@ -6,7 +6,7 @@ on:
       what:
         description: Which measurement to run
         type: choice
-        options: [multigrid, tolerance, solver-time, natural-convection, warm-start, vibration, gradient-reference, modal, tests]
+        options: [multigrid, tolerance, solver-time, natural-convection, warm-start, vibration, gradient-reference, modal, robustness, vibration-cost, tests]
         default: multigrid
       study:
         description: Study for the multigrid and tolerance measurements (mbb = elasticity, sink = diffusion)
@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   along-a-study:
-    if: inputs.what != 'solver-time' && inputs.what != 'natural-convection' && inputs.what != 'vibration' && inputs.what != 'gradient-reference' && inputs.what != 'modal' && inputs.what != 'tests'
+    if: inputs.what != 'solver-time' && inputs.what != 'natural-convection' && inputs.what != 'vibration' && inputs.what != 'gradient-reference' && inputs.what != 'modal' && inputs.what != 'robustness' && inputs.what != 'vibration-cost' && inputs.what != 'tests'
     name: Along a study (${{ matrix.preset }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -48,7 +48,7 @@ jobs:
           elif [ "${{ inputs.what }}" = "tolerance" ]; then
             python tools/measure_tolerance.py --study ${{ inputs.study }} --preset ${{ matrix.preset }} --out measurement
           else
-            python tools/measure_warm_start.py --preset ${{ matrix.preset }} --out measurement
+            python tools/measure_warm_start.py --preset ${{ matrix.preset }} --preconditioner multigrid --out measurement
           fi
       - name: Publish the report in the run summary
         if: always()
@@ -167,6 +167,33 @@ jobs:
         if: always()
         with:
           name: modal
+          path: measurement/
+
+  cost:
+    if: inputs.what == 'robustness' || inputs.what == 'vibration-cost'
+    name: Solver and vibration cost (${{ inputs.what }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" -c constraints.txt
+      - run: |
+          if [ "${{ inputs.what }}" = "robustness" ]; then
+            python tools/measure_robustness.py --out measurement
+          else
+            python tools/measure_vibration_cost.py --out measurement
+          fi
+      - name: Publish the report in the run summary
+        if: always()
+        run: cat measurement/*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.what }}
           path: measurement/
 
   tests:

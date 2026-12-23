@@ -44,6 +44,8 @@ python examples/ex03_fluid_obstacle_2d.py --navier-stokes  # idem com convecçã
 python examples/ex04_multiphysics_2d.py --case thermo      # termo-mecânico acoplado
 python examples/ex04_multiphysics_2d.py --case fsi         # fluido-estrutura acoplado
 python examples/ex05_3d_showcase.py                        # viga em balanço 3D + STL fechado
+python examples/ex06_vibration.py                          # frequência natural máxima; --dim 3 para 3D
+python examples/ex06_vibration.py --objective response     # menor vibração sob uma força harmônica
 # acrescente --quick (reduzida) ou --smoke (miniatura, valida o pipeline em segundos)
 ```
 
@@ -68,7 +70,9 @@ Ao final é impresso um quadro **PASS/FAIL** com os critérios do `CLAUDE.md` §
 * ex02: violação de massa < 1%, sem tabuleiro, treliça conexa, complacência reduzida;
 * ex03: área fixa (erro < 1%), potência dissipada reduzida, corpo alongado, obstáculo único;
 * ex04: restrição de material < 1%, dois módulos convergidos, objetivo acoplado reduzido;
-* ex05: violação de volume < 1%, complacência reduzida, STL fechado e sem faces degeneradas.
+* ex05: violação de volume < 1%, complacência reduzida, STL fechado e sem faces degeneradas;
+* ex06: violação de volume < 1%, peça conexa, resultado modal válido (nenhum modo do material residual),
+  frequência aumentada ou amplitude reduzida, força longe de ressonância.
 
 ### Ajuste sem editar código
 

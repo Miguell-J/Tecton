@@ -88,3 +88,62 @@
     17 components.
   evidence:
     - docs/resultados/espectral_ex05_smoke.json
+
+- id: TEC-VAL-008
+  study: examples/ex06_vibration.py
+  criteria:
+    - volume violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - modal result valid (TEC-VIB-008)
+    - aggregate frequency above that of the initial design
+  status: accepted
+  result: >-
+    Three seeds, 96 x 48 cells: all criteria met in each. Final aggregate frequency 0.1446 to
+    0.1459; no false mode at any outer iteration.
+  evidence:
+    - changes/0016-vibration-studies/evidence/studies.md
+
+- id: TEC-VAL-009
+  study: examples/ex06_vibration.py --dim 3
+  criteria:
+    - same as TEC-VAL-008
+  status: accepted
+  result: >-
+    Three seeds, 32 x 16 x 16 cells: all criteria met in each; exported mesh closed and in one
+    piece. Final aggregate frequency 0.1310 to 0.1321, with two equal lowest frequencies; no
+    false mode at any outer iteration.
+  evidence:
+    - changes/0016-vibration-studies/evidence/studies.md
+
+- id: TEC-VAL-010
+  study: examples/ex06_vibration.py --objective response --drive 0.08
+  criteria:
+    - volume violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - modal result valid (TEC-VIB-008)
+    - amplitude lower than for the initial design
+    - force below the first resonance and safe (TEC-VIB-012)
+  status: accepted
+  result: "Three seeds, 96 x 48 cells: all criteria met in each. Final amplitude 113.3 to 115.8."
+  evidence:
+    - changes/0017-harmonic-response/evidence/studies.md
+
+- id: TEC-VAL-011
+  study: examples/ex06_vibration.py --objective material --drive 0.05 0.08 --limit 150
+  criteria:
+    - volume violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - modal result valid (TEC-VIB-008)
+    - amplitude at each frequency within 1% of the limit
+    - less material than allowed
+    - forces below the first resonance and safe (TEC-VIB-012)
+  status: accepted
+  result: >-
+    Three seeds, 96 x 48 cells: all criteria met in each, with 36.7 to 37.4% of material. Seed 0 is
+    1.0% above the limit, at the edge of the criterion. At the reduced size of the quick preset one
+    seed of three was rejected.
+  evidence:
+    - changes/0017-harmonic-response/evidence/studies.md

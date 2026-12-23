@@ -3,6 +3,7 @@
 Usage::
 
     python tools/measure_warm_start.py --preset quick --out measurement
+    python tools/measure_warm_start.py --preset quick --preconditioner multigrid --out measurement
 
 The MBB study of ``examples/ex02_mbb_beam_2d.py`` runs exactly as the example runs it. At every
 optimisation step the linear system of that step is solved twice more, outside the optimisation:
@@ -11,7 +12,11 @@ optimisation step the linear system of that step is solved twice more, outside t
 * warm: from the solution of the previous step, with the stopping threshold of the cold solve
   (alternative C of DR-0002: the right-hand side, and therefore the threshold, is unchanged).
 
-Only iteration counts and norms are recorded. Nothing computed here is fed back into the study,
+With each preconditioner the two solves are also timed, apart from one another, together with the
+whole optimisation step: the owner's criterion is a gain in total time, not in iterations. In a step
+the engine solves the forward system once and an adjoint one, which no start is known for.
+
+Only iteration counts, norms and times are recorded. Nothing computed here is fed back into the study,
 so no result of the study changes (class M0).
 """
 
@@ -23,6 +28,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
@@ -44,6 +50,7 @@ from tecton.utils.grid import Grid  # noqa: E402
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--preset", choices=sorted(ex02.PRESETS), default="quick")
+    parser.add_argument("--preconditioner", choices=("diagonal", "multigrid"), default="diagonal")
     parser.add_argument("--out", type=Path, default=Path("measurement"))
     args = parser.parse_args()
     preset = ex02.PRESETS[args.preset]
@@ -97,6 +104,23 @@ def main() -> int:
     u_init = module.initial_state(jnp.float64)
     krylov = module.krylov
 
+    def preconditioner(rho_eff: jax.Array, pen: jax.Array) -> Any:
+        if args.preconditioner == "diagonal":
+            return module.jacobi_inverse(rho_eff, {}, pen)
+        return module.preconditioner(rho_eff, {}, pen, u_init)
+
+    @jax.jit
+    def solve(rho: jax.Array, pen: jax.Array, x0: jax.Array) -> tuple:
+        """One solve from ``x0``, to be timed; a zero start costs the same as the engine's."""
+        rho_eff = module.effective_density(rho).astype(jnp.float64)
+        r0, operator = jax.linearize(lambda u: module.residual(u, rho_eff, {}, pen), u_init)
+        return krylov_solve(operator, -r0, krylov, preconditioner(rho_eff, pen), x0)
+
+    def timed(rho: jax.Array, pen: jax.Array, x0: jax.Array) -> float:
+        begin = time.perf_counter()
+        jax.block_until_ready(solve(rho, pen, x0))
+        return time.perf_counter() - begin
+
     @jax.jit
     def measure(rho: jax.Array, pen: jax.Array, x0: jax.Array) -> tuple:
         rho_eff = module.effective_density(rho).astype(jnp.float64)
@@ -106,10 +130,10 @@ def main() -> int:
 
         r0, operator = jax.linearize(residual, u_init)
         b = -r0
-        diag = module.jacobi_inverse(rho_eff, {}, pen)  # the diagonal one, whatever the default
-        x_cold, cold = krylov_solve(operator, b, krylov, diag)
+        pre = preconditioner(rho_eff, pen)
+        x_cold, cold = krylov_solve(operator, b, krylov, pre)
         theta = tree_norm(tree_sub(b, operator(x0))) / tree_norm(b)
-        x_warm, warm = krylov_solve(operator, b, krylov, diag, x0)
+        x_warm, warm = krylov_solve(operator, b, krylov, pre, x0)
         apart = tree_norm(tree_sub(x_warm, x_cold)) / tree_norm(x_cold)
         return x_cold, cold.iterations, warm.iterations, theta, apart, cold.converged & warm.converged
 
@@ -122,17 +146,18 @@ def main() -> int:
         pen = jnp.asarray(cont.penalty, jnp.float64)
         for i in range(inner):
             trainer.key, sub = jax.random.split(trainer.key)
-            new_model, new_opt, loss, gnorm, _ = trainer._step(
-                trainer.model, trainer.opt_state, cont, trainer.al_state, sub
+            begin = time.perf_counter()
+            new_model, new_opt, loss, gnorm, _ = jax.block_until_ready(
+                trainer._step(trainer.model, trainer.opt_state, cont, trainer.al_state, sub)
             )
+            step_s = time.perf_counter() - begin
             if not (np.isfinite(float(loss)) and np.isfinite(float(gnorm))):
                 print(f"non-finite value at outer {k}, inner {i}; measurement stops here")
                 outer = k
                 break
             # the system this step solved belongs to the model that entered the step
-            x_cold, n_cold, n_warm, theta, apart, ok = measure(
-                rho_of(trainer.model, cont.eps), pen, x_prev
-            )
+            rho_now = rho_of(trainer.model, cont.eps)
+            x_cold, n_cold, n_warm, theta, apart, ok = measure(rho_now, pen, x_prev)
             records.append(
                 {
                     "outer": k,
@@ -142,6 +167,9 @@ def main() -> int:
                     "theta": float(theta),
                     "apart": float(apart),
                     "converged": bool(ok),
+                    "step_s": step_s,
+                    "cold_s": timed(rho_now, pen, jnp.zeros_like(u_init)),
+                    "warm_s": timed(rho_now, pen, x_prev),
                 }
             )
             x_prev = x_cold
@@ -171,6 +199,9 @@ def main() -> int:
             f"| {100 * (1 - warm / cold):.1f} % | {statistics.median(r['theta'] for r in rows):.2e} |"
         )
 
+    step_ms, cold_ms, warm_ms = (
+        1e3 * statistics.median(r[key] for r in usable) for key in ("step_s", "cold_s", "warm_s")
+    )
     per_outer = []
     for k in sorted({r["outer"] for r in usable}):
         rows = [r for r in usable if r["outer"] == k]
@@ -182,7 +213,7 @@ def main() -> int:
         f"# Warm start measurement, MBB study, preset `{args.preset}`",
         "",
         f"Grid {grid.shape}, {outer} outer iterations of {inner} steps, seed 0, "
-        f"Krylov method `{krylov.method}`, relative tolerance "
+        f"Krylov method `{krylov.method}`, {args.preconditioner} preconditioner, relative tolerance "
         f"{krylov.tolerances(np.dtype('float64'))[0]:.0e}. Wall time {elapsed:.0f} s.",
         "",
         "Cold: zero start, as today. Warm: start from the previous step's solution, same stopping",
@@ -199,14 +230,19 @@ def main() -> int:
         f"Largest relative distance between the cold and warm solutions: "
         f"{max(r['apart'] for r in usable):.2e}.",
         "",
+        f"Median times on `{jax.devices()[0]}`: whole step {step_ms:.1f} ms; forward solve from zero "
+        f"{cold_ms:.1f} ms, from the previous solution {warm_ms:.1f} ms. A warm start would save "
+        f"{100 * (cold_ms - warm_ms) / step_ms:.1f} % of the step.",
+        "",
         "| Outer iteration | Mean cold | Mean warm | Saved |",
         "| ---: | ---: | ---: | ---: |",
         *per_outer,
         "",
     ]
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / f"warm-start-{args.preset}.md").write_text("\n".join(report), encoding="utf-8")
-    (args.out / f"warm-start-{args.preset}.json").write_text(
+    name = f"warm-start-{args.preset}-{args.preconditioner}"
+    (args.out / f"{name}.md").write_text("\n".join(report), encoding="utf-8")
+    (args.out / f"{name}.json").write_text(
         json.dumps({"preset": args.preset, "grid": grid.shape, "records": records}), encoding="utf-8"
     )
     print("\n".join(report))

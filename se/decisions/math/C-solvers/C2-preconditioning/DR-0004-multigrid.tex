@@ -438,4 +438,16 @@ Alternative B stands.
         density; it says nothing about how many iterations it needs.
 \end{itemize}
 
+\paragraph{Robustness, measured on 2026-12-23 (change 0019).} Seventy-two static solves on drawn designs:
+grids of $128 \times 64$ and $48 \times 24 \times 24$ cells, members one, two and four cells wide, contrast
+from $10^{-2}$ to $10^{-9}$. None was lost.
+\begin{itemize}
+  \item \emph{Contrast.} From $10^{-4}$ to $10^{-9}$ the iterations change by at most $10\,\%$.
+  \item \emph{Thin members.} They are the weak point. With members four cells wide the cycle needs 29 to
+        98 iterations; with one cell, 78 to 309. The worst cases are slender frames in 2D.
+  \item \emph{Against the diagonal preconditioner} it needs 7 to 32 times fewer iterations in every case.
+\end{itemize}
+The designs are drawn, not optimised, and iterations are not time. The timing on a GPU is still to be
+made; the script now reports compilation, execution, memory and iterations apart.
+
 \end{document}

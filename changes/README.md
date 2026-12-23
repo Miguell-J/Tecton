@@ -45,3 +45,4 @@ as history.
 | [0016](0016-vibration-studies/proposal.md) | Complete vibration studies in 2D and 3D | M0 | in progress |
 | [0017](0017-harmonic-response/proposal.md) | Harmonic response and its gradient | **M2** | in progress |
 | [0018](0018-reduced-response/proposal.md) | Reduced response for curves over many frequencies | **M2** | in progress |
+| [0019](0019-cost-and-robustness/proposal.md) | Cost of the vibration analyses, robustness of the multigrid, warm start again | M0 | in progress |

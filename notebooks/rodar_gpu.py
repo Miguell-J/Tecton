@@ -60,9 +60,22 @@ TASKS = {
         "ex03_summary.json",
         True,
     ),
+    # Etapa 10 do programa de vibração: tempo, memória e iterações de cada análise (DR-0007).
+    "tempo_vibracao": ("ferramenta", "tools/measure_vibration_cost.py", ["--large"], None, False),
+    # Barras finas e contraste alto, com cada pré-condicionador (DR-0004, revisão).
+    "robustez": ("ferramenta", "tools/measure_robustness.py", ["--large"], None, False),
+    # Estudo de vibração em 64 x 32 x 32 células, o dobro da resolução já estudada.
+    "ex06_32": (
+        "exemplo",
+        "examples/ex06_vibration.py",
+        ["--dim", "3", "--resolution", "32"],
+        "ex06_summary.json",
+        True,
+    ),
 }
 GROUPS = {
     "bloco2": ["tempo_solver", "ex02", "ex02_diagonal", "ex05", "ex05_diagonal", "ex05_48", "ex03_ns"],
+    "vibracao": ["tempo_vibracao", "robustez", "ex06_32"],
     "ambos": ["ex05", "ex03_ns"],
     **{name: [name] for name in TASKS},
 }
@@ -169,7 +182,8 @@ def run_task(name, args, out, index, env, hardware, mode):
         ]
     elif kind == "ferramenta":
         if mode == "smoke":
-            args = [args[0], "--cases", "elasticity:16x8", "diffusion:16x16", "--repeats", "1"]
+            small = ["--cases", "elasticity:16x8", "diffusion:16x16", "--repeats", "1"]
+            args = [args[0], *(small if name == "tempo_solver" else ["--smoke"])]
         args = [*args, "--out", str(attempt)]
     else:
         args = [*args, f"--junitxml={attempt / 'junit.xml'}"]

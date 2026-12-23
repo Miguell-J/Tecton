@@ -13,7 +13,8 @@ what one optimisation step pays for the physics. The design is a fixed frame of 
 near-void material, so the two runs solve exactly the same systems. Nothing is optimised and no
 study result is produced or changed.
 
-It answers what the measurement of DR-0004 could not: seconds, compilation included.
+It answers what the measurement of DR-0004 could not: seconds. Compilation, execution, memory and
+iterations are reported apart (DR-0004, section 9).
 """
 
 from __future__ import annotations
@@ -85,6 +86,12 @@ def build(physics: str, shape: tuple[int, ...], multigrid: bool) -> Any:
     )
 
 
+def peak_memory() -> float | None:
+    """Peak of the whole process so far on the device, in MB; processors do not report it."""
+    stats = jax.devices()[0].memory_stats()
+    return stats["peak_bytes_in_use"] / 1e6 if stats and "peak_bytes_in_use" in stats else None
+
+
 def evaluate(physics: str, module: Any, rho: jax.Array, repeats: int) -> dict[str, Any]:
     def objective(r: jax.Array) -> tuple[jax.Array, tuple[jax.Array, jax.Array]]:
         state, info = module.solve(r, penalty=PENALTY)
@@ -94,20 +101,21 @@ def evaluate(physics: str, module: Any, rho: jax.Array, repeats: int) -> dict[st
             value = module.compliance(state, r, penalty=PENALTY)
         return value, (info.krylov_iterations, info.converged)
 
-    step = jax.jit(jax.value_and_grad(objective, has_aux=True))
     started = time.perf_counter()
-    (value, (its, ok)), grad = step(rho)
-    jax.block_until_ready(grad)
-    first = time.perf_counter() - started
+    step = jax.jit(jax.value_and_grad(objective, has_aux=True)).lower(rho).compile()
+    compiled = time.perf_counter() - started
+    analysis = step.memory_analysis()
     times = []
-    for _ in range(repeats):
+    for _ in range(repeats + 1):  # the first execution warms up and is not counted
         started = time.perf_counter()
         (value, (its, ok)), grad = step(rho)
         jax.block_until_ready(grad)
         times.append(time.perf_counter() - started)
     return {
-        "first_call_s": first,
-        "evaluation_s": min(times),
+        "compile_s": compiled,
+        "evaluation_s": min(times[1:]),
+        "temporaries_mb": analysis.temp_size_in_bytes / 1e6 if analysis is not None else float("nan"),
+        "peak_mb": peak_memory(),
         "iterations": int(its),
         "converged": bool(ok),
         "compliance": float(value),
@@ -154,12 +162,14 @@ def main() -> int:
         f"Device `{device}`, JAX {jax.__version__}, {platform.platform()}. One evaluation is the "
         "compliance and its adjoint gradient: one forward and one adjoint solve, conjugate gradients, "
         f"relative tolerance {KrylovConfig().tolerances(np.dtype(np.float64))[0]:.0e}, material exponent {PENALTY:g}. Design: a frame of solid bars in "
-        f"near-void material. Times are the best of {args.repeats} calls after the first; the first "
-        "call includes compilation.",
+        f"near-void material. Times are the best of {args.repeats} calls after the first, compilation "
+        "apart. Memory is what the compiler reserves for temporaries; the peak of the process, where "
+        "the device reports it, is in the JSON file.",
         "",
         "| Case | Levels | Iterations, diagonal | Iterations, multigrid | Evaluation, diagonal (s) "
-        "| Evaluation, multigrid (s) | Speed-up | First call, diagonal (s) | First call, multigrid (s) |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Evaluation, multigrid (s) | Speed-up | Compile, diagonal (s) | Compile, multigrid (s) "
+        "| Memory, diagonal (MB) | Memory, multigrid (MB) |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
         d, m = r.get("diagonal", {"error": ""}), r.get("multigrid", {"error": ""})
@@ -168,8 +178,9 @@ def main() -> int:
         lines.append(
             f"| {r['case']} | {len(r.get('levels', []))} | {cell(d, 'iterations', 'd')} "
             f"| {cell(m, 'iterations', 'd')} | {cell(d, 'evaluation_s', '.3f')} "
-            f"| {cell(m, 'evaluation_s', '.3f')} | {speed} | {cell(d, 'first_call_s', '.1f')} "
-            f"| {cell(m, 'first_call_s', '.1f')} |"
+            f"| {cell(m, 'evaluation_s', '.3f')} | {speed} | {cell(d, 'compile_s', '.1f')} "
+            f"| {cell(m, 'compile_s', '.1f')} | {cell(d, 'temporaries_mb', '.1f')} "
+            f"| {cell(m, 'temporaries_mb', '.1f')} |"
         )
     notes = []
     for r in rows:
