@@ -1,0 +1,274 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0007}
+\drtitle{How vibration is computed and optimised}
+\drsector{B. Physics}
+\drsubsector{B4. Time and frequency}
+\drclass{M2 (formulation)}
+\drstatus{proposed}
+\drdate{2026-12-23}
+\drrequirements{new requirements TEC-VIB-001 onwards; no existing one}
+
+\begin{document}
+\drheader
+
+\drplain
+
+A part has frequencies at which it likes to vibrate. If a motor, a road or the wind pushes at one of
+them, small forces give large motions. Two things are commonly asked of a design: that its lowest
+frequency be high enough to stay clear of what excites it, or that it move little when shaken at a
+known frequency. Tecton can do neither today, because it knows stiffness and not mass.
+
+Four choices have to be made, and they are independent.
+
+\textbf{What is asked of the design.} Raise the lowest frequency, limit the response at given
+frequencies, or offer both.
+
+\textbf{What the void weighs.} The engine never removes material; it makes it very soft. Soft
+material with ordinary mass vibrates by itself, slowly, like jelly. The computer then reports the
+jelly as the lowest frequency of the part, and the optimiser works on the wrong thing. In the
+measurement below, a sound structure surrounded by two percent of leftover material was reported to
+vibrate at a twentieth of its real frequency. The cure is to take the mass of very thin material
+away faster than its stiffness.
+
+\textbf{What to do when two frequencies are equal.} A square mast bends as easily to the left as to
+the front, so its lowest frequency is two frequencies. Asked how the lowest one changes when a cell
+gains material, mathematics has no single answer, and an optimiser fed with one of the possible
+answers was wrong by about seventy percent. Optimising makes this worse, because pushing the
+lowest frequency up makes it meet the next one. The cure is to work with a smooth combination of the
+few lowest frequencies, whose change is always well defined.
+
+\textbf{How to look at a whole range of frequencies.} One can solve the full equations once per
+frequency. Or one can keep only a handful of shapes in which the part moves, and solve a problem with
+seven unknowns instead of thousands: almost free, almost right. The project owner raised this on
+2026-12-23. The measurement says how right.
+
+\drcontext
+
+\begin{itemize}
+  \item The elasticity module assembles stiffness only. The consistent element mass matrix exists
+        (\code{fem.mass_matrix}) and no module uses it.
+  \item The solver contract (ICD-001) covers one residual that vanishes. A harmonic response is such
+        a residual. A natural frequency is not: it needs an eigenvalue solver, a new part of the core.
+  \item Stiffness follows SIMP, $E(\rho) = E_{0} + \rho^{p}(1 - E_{0})$ with $E_{0} = 10^{-4}$; $p$
+        rises from 1 to 3 over the first eight outer iterations of the example studies.
+\end{itemize}
+
+\subsection*{2.1 Measurement of 2026-12-23}
+
+Made with \code{tools/vibration_prototype.py}, a prototype outside the engine; full tables in
+\code{evidence/vibration.md}. The designs were drawn by hand; no optimisation was run.
+
+\begin{center}
+\begin{tabular}{@{}llrrrr@{}}
+  \toprule
+  & & \multicolumn{2}{c}{SIMP} & \multicolumn{2}{c}{RAMP} \\
+  Structure & State of the study & Linear mass & Mass cut & Linear mass & Mass cut \\
+  \midrule
+  Braced & start & 0, 1.01 & 0, 1.03 & 0, 1.01 & 0, 1.03 \\
+  Braced & full penalisation & 0, 0.99 & 0, 1.00 & 0, 1.02 & 0, 1.02 \\
+  Braced & same, 2\,\% leftover & 4, 0.97 & 0, 1.00 & 0, 1.02 & 0, 1.05 \\
+  Braced & same, 5\,\% leftover & 4, 0.94 & 2, 0.99 & 0, 1.00 & 0, 1.06 \\
+  \midrule
+  Triangle & start & 0, 0.96 & 0, 1.00 & 0, 0.96 & 0, 1.00 \\
+  Triangle & full penalisation & 3, 0.99 & 0, 1.00 & 0, 1.00 & 0, 1.00 \\
+  Triangle & same, 2\,\% leftover & \textbf{6, 0.05} & 2, 1.00 & \textbf{5, 0.23} & 0, 1.00 \\
+  Triangle & same, 5\,\% leftover & \textbf{6, 0.04} & \textbf{6, 0.13} & \textbf{5, 0.21} & \textbf{3, 0.64} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Each entry: false modes among the six lowest, then the computed first frequency divided by that of
+the structure with the void removed. Bold: the first mode is false. ``Mass cut'' is the law of
+section 4.2. Leftover is a uniform background density. Grid of $96 \times 48$ cells.
+
+\begin{itemize}
+  \item \textbf{The elements are right.} The error of a bar falls fourfold at each refinement; a beam
+        with 16 cells across is $0.15\,\%$ from the Timoshenko value.
+  \item \textbf{Equal frequencies.} On a square mast, whose lowest frequency is double, the usual
+        formula for ``the lowest one'' was about $70\,\%$ away from finite differences. The figure changes
+        from run to run, because which pair of modes the solver returns is arbitrary. The combination
+        of section 4.3 agreed to $2 \times 10^{-8}$ every time.
+  \item \textbf{Cost of the lowest four frequencies.} At $256 \times 128$ cells, 44 iterations of a block
+        of six vectors with the multigrid cycle; one static solve takes 41 iterations of one vector.
+        So about the cost of six static solves. With the diagonal preconditioner, 400 iterations were
+        not enough from $64 \times 32$ on.
+  \item \textbf{Cost of one harmonic solve.} 38 to 47 iterations, below and above resonances.
+  \item \textbf{Projection.} Six modes and the static state, seven unknowns in place of 16\,640, gave the
+        response within $0.13\,\%$ up to twice the first squared frequency and within $1\,\%$ up to ten
+        times. Without the static state the error was between $15$ and $75\,\%$.
+\end{itemize}
+
+\dralternatives
+
+\subsection*{First question: what is asked of the design}
+
+\alternative{A}{The lowest natural frequencies}
+An eigenvalue solver returns the few lowest frequencies; they can be the objective or a constraint
+(``not below 50 Hz''). It needs no knowledge of the excitation. It needs a new solver in the core.
+
+\alternative{B}{The response at given frequencies}
+One linear solve per frequency, inside the present contract, adjoint included. The user must know the
+excitation, and close to a resonance without damping the answer has no bound.
+
+\alternative{C}{Both, A first}
+A answers the more common question and gives the resonances that B needs to be read correctly.
+
+\subsection*{Second question: what the void weighs}
+
+\alternative{D}{Mass proportional to density}
+The plain choice. In one of the two structures false modes appear among the six lowest as soon as
+penalisation sets in; with two percent of leftover material they appear in both, and take the first
+place in one.
+
+\alternative{E}{Mass proportional to density above 0.1, and cut quickly below}
+Stiffness keeps the law in use, so static studies are untouched. The mass of a finished part is
+right, since the change concerns only cells that count as void.
+
+\alternative{F}{RAMP stiffness, mass proportional to density}
+RAMP keeps more stiffness in thin material. Better than D, not enough by itself.
+
+\alternative{G}{RAMP stiffness and the mass cut}
+The most robust in the table. A vibration study would then use another stiffness law than the
+static studies made so far, and results of the two could not be compared cell by cell.
+
+\subsection*{Third question: equal frequencies}
+
+\alternative{H}{One smooth combination of the lowest frequencies}
+A $p$-norm of the inverse squared frequencies. One number, a well-defined gradient, and it errs on
+the safe side: the combined frequency is never above the true lowest one.
+
+\alternative{I}{One constraint per frequency}
+The Augmented Lagrangian receives each frequency separately. Exact, but each separate value has no
+derivative where two of them meet, which is where optimisation leads.
+
+\subsection*{Fourth question: a whole range of frequencies}
+
+\alternative{J}{One full solve per frequency}
+Exact to the tolerance of the solver. A curve with a hundred frequencies costs a hundred solves.
+
+\alternative{L}{Galerkin projection on the lowest modes and the static state}
+The modes are already computed for A. Each further frequency costs almost nothing. The error is
+small near the frequencies kept and grows above them; it can be measured afterwards by putting the
+answer into the full equations. (The letter K is left out because it names the stiffness.)
+
+\drmathematics
+
+\subsection*{4.1 The eigenvalue problem}
+
+With stiffness $K(\rho)$ and mass $M(\rho)$, the natural frequencies satisfy
+$K\varphi_i = \omega_i^2 M\varphi_i$. Cells without mass make $M$ singular, so the problem is solved
+for $\mu = 1/\omega^2$:
+\[
+  M\varphi_i = \mu_i K\varphi_i, \qquad \mu_1 \ge \mu_2 \ge \dots \ge 0 .
+\]
+$K$ is symmetric positive definite, so the $\mu_i$ are real and the lowest frequencies are the
+largest $\mu_i$, which is what iterative methods find best. The multigrid cycle of DR-0004 is a
+preconditioner for $K$ and is used unchanged.
+
+\subsection*{4.2 Why the void vibrates, and the cut}
+
+A region of constant density vibrates at frequencies proportional to its wave speed,
+$\sqrt{E(\rho)/m(\rho)}$. With $m = \rho$ and $p = 3$ the ratio is
+\[
+  \frac{E(\rho)}{\rho} \approx \frac{E_{0}}{\rho} + \rho^{2},
+  \qquad \text{smallest at } \rho^{*} = (E_{0}/2)^{1/3} \approx 0.037,
+  \quad \text{where it is } 4 \times 10^{-3} :
+\]
+waves sixteen times slower than in the solid. At $\rho \to 0$ the ratio grows again, which is why a
+cleared void does no harm and a thin leftover does. Alternative E takes
+\[
+  m(\rho) = \begin{cases} \rho & \rho > 0.1 \\ 6 \times 10^{5}\rho^{6} - 5 \times 10^{6}\rho^{7} &
+  \rho \le 0.1 \end{cases}
+\]
+The two constants are the only ones that join value and slope at $0.1$. The law is that of Du and
+Olhoff (Struct.\ Multidisc.\ Optim.\ 34, 2007), read here in Sun and Khandelwal (arXiv:2501.14910,
+equation 8), who place the cut at $0.1$ in two dimensions and at $0.02$ in three. The slowest region
+is then just below the cut, with a ratio of about $10^{-2}$; a leftover between $0.05$ and $0.1$ is
+therefore still not safe, as the table shows.
+
+\subsection*{4.3 The derivative, and why equal frequencies break it}
+
+For a frequency that stands alone, with $\varphi^{T}M\varphi = 1$,
+\[
+  \frac{\partial \omega_i^2}{\partial \rho_e} =
+  \varphi_i^{T}\Big(\frac{\partial K}{\partial \rho_e} -
+  \omega_i^2 \frac{\partial M}{\partial \rho_e}\Big)\varphi_i .
+\]
+No adjoint solve is needed. When $\mu_1 = \mu_2$, any rotation of $\varphi_1, \varphi_2$ is as good a
+pair, and the formula gives a different number for each. A symmetric function of all the members of
+a group of equal eigenvalues does not depend on the rotation and is differentiable, provided the
+group is complete (same reference). Alternative H uses
+\[
+  \mu_{\mathrm{agg}} = \Big(\sum_{i=1}^{n} \mu_i^{P}\Big)^{1/P}, \qquad
+  \mu_1 \le \mu_{\mathrm{agg}} \le n^{1/P}\mu_1 .
+\]
+With $n = 4$ and $P = 8$ the combined frequency is between $0.92$ and $1$ times the lowest one. If
+the $n$-th value has an equal partner that was left out, the error carries the weight
+$(\mu_n/\mu_1)^{P-1}$: negligible unless the partner is itself close to the lowest frequency. The
+solver can see that case, and must report it.
+
+\subsection*{4.4 The harmonic response}
+
+Under a force $\mathbf{f}\cos\omega t$ without damping, $(K - \omega^2 M)\,\state = \mathbf{f}$. The
+matrix is symmetric and, above the first resonance, indefinite; MINRES accepts that and is already in
+the engine. Below the first resonance, reducing the response pushes the resonance up. Above it, the
+same objective may push it down. Damping makes the unknown complex, twice the size.
+
+\subsection*{4.5 The projection}
+
+Collect in $V$ the lowest modes and the static state $K^{-1}\mathbf{f}$, and look for the response as
+$\state \approx V\mathbf{a}$ with $V^{T}(K - \omega^2 M)V\,\mathbf{a} = V^{T}\mathbf{f}$. The modes carry the
+resonances; the static state carries the sum of all the modes left out, which respond as if
+$\omega$ were zero. This is why it matters so much. The basis comes from the physics; the same idea
+with a basis extracted from computed solutions by a singular value decomposition is called POD.
+
+The gradient of the response needs $\state$ itself, so its error is of the order of the error above,
+$10^{-3}$, against the $10^{-4}$ the gradient tests ask for. The projection is therefore proposed for
+computing curves and not for the gradient.
+
+\drunknowns
+
+\begin{itemize}
+  \item Whether a study converges. The prototype analyses designs; it does not optimise one.
+  \item Designs of a real study. Those measured were drawn, with the interface the engine produces.
+  \item Cost in three dimensions and on a GPU, and accuracy in single precision.
+  \item Where the cut belongs in three dimensions: $0.1$ as here or $0.02$ as in the reference.
+  \item How much leftover density between $0.05$ and $0.1$ real studies leave. If much, E is not
+        enough and G is the next step.
+\end{itemize}
+
+\drrecommendation
+
+\textbf{C, E and H}: both quantities, natural frequencies first; the mass cut below $0.1$; one smooth
+combination of the four lowest frequencies with $P = 8$. \textbf{For ranges, L to draw the curve and J
+wherever a gradient is taken}, with the residual of the full equations reported for each point.
+
+E rather than G because it leaves the stiffness law, and with it every static study, as it is, and
+removes every false mode along the schedule the studies follow. Because it can still fail with
+leftover material, each result will carry the share of the energy that sits in the void, for every
+mode that enters the combination, and a study that relies on a false mode will say so.
+
+Raising a frequency with a volume limit alone has a poor optimum: material that carries nothing also
+weighs nothing. The first example will therefore carry a fixed mass, as a bracket carries a motor.
+
+\drdecision
+
+Pending.
+
+\drverification
+
+\begin{itemize}
+  \item Bar: first frequency against $\pi/2$ per unit length, second-order convergence. Beam: against
+        the Timoshenko value. Both in 2D; the square mast, with its double frequency, in 3D.
+  \item Gradient of the combined frequency against central finite differences on at least 10 cells,
+        relative error below $10^{-4}$, on a design with a double lowest frequency.
+  \item The two structures of section 2.1 with a cleared void: no false mode among the six lowest.
+        With leftover material: the false first mode is reported.
+  \item Harmonic response: against the sum over modes on a small grid; its gradient against finite
+        differences below and above the first resonance.
+  \item Projected curve: against full solves at frequencies between the resonances.
+  \item Memory of the gradient independent of the number of iterations.
+\end{itemize}
+
+\end{document}

@@ -47,37 +47,33 @@ As of 2026-12-23.
 | :--- | :--- |
 | Baseline | `v0.3.0-multigrid-baseline` (after the M1 change 0007); outcomes in `se/baseline/`. The first baseline was `v0.1.0-baseline` |
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
-| Requirements | 48; see the verification matrix of the latest CI run |
+| Requirements | 51, one of them a recorded deviation (TEC-ADJ-004); see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 to 0010: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces |
+| Changes in progress | 0011 (acceptance rules, M2): CI green, waits for the validation studies. 0012 (tolerance, M2). 0013 (measurement for vibration, M0) |
 | Release | `v0.3.0` (block 1 closed) |
-| Block in progress | **Block 2, solvers** |
-| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
+| Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, in preparation |
+| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0005 (failure policy; two questions, the second added on 2026-12-23) and DR-0006 (solver tolerance), both proposed. Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
+| Decisions waiting for the owner | DR-0007 (vibration, four questions). Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
-   - DR-0005, first question: judge the adjoint solve by the acceptance rule of the forward solve
-     (recommended: B).
-   - DR-0005, second question: what the Newton target is measured against (recommended: F, the
-     initial state of the module). Two-way coupling of heat with Navier-Stokes (TEC-FLW-003)
-     waits for this one. The cause of its failure is confirmed (change 0010); that the
-     remedy is enough is not, and neither F nor G has been run.
-   - DR-0006: relative tolerance 1e-8 in place of 1e-10 (recommended: B).
-2. **Implement what the owner chooses**, one change per record, each class M2, with the
-   verification its section 8 lists. Do not change a rule before the decision.
+1. **Close changes 0011 and 0012**: CI green on 0012; run the workflow `Validation` once for both and
+   compare the verdicts; record the outcomes in `se/baseline/` and tag a new baseline.
+2. **Owner decision on DR-0007** (`se/decisions/math/B-physics/B4-time-frequency/`), then implement
+   stage 7a with the verification its section 8 lists. Do not implement it before the decision.
+   Meanwhile, prepare the record of stage 7b (time).
 3. Work that needs no decision and may run in any order:
    - the study file for diffusion, then for flow (block 5b), so that such a study can be stated in
      YAML; today it needs a Python script on `tecton.study`. The format passes gate G2 first.
      Coupled studies come after: DR-0003, section 5, leaves open how to choose the reference
      scales when two physics share a study, and that is the owner's decision;
    - an example study for each coupling verified in change 0010 (an electromagnetic pump; a
-     natural-convection cell once item 2 is done), at a size that runs on the Colab queue;
+     natural-convection cell), at a size that runs on the Colab queue;
    - the read-only viewer (block 5a); vectorised persistence pairing, if results stay identical,
      and the benchmark suite (block 3).
    - `tools/render_design.py` and the workflow `Gallery` render the exported mesh of the 3D
@@ -160,8 +156,8 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 | :--- | :--- | :--- |
 | Start each linear solve from the previous solution | | DR-0002, decided: not done (measured saving 1.5 to 2 %) |
 | Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, decided and implemented (change 0007); measured: 1 327 iterations to about 50, flat under refinement |
-| Policy when a solve misses its tolerance; reference of the Newton target | M2 | DR-0005, proposed |
-| Tolerance of the solves | M2 | DR-0006, proposed |
+| Policy when a solve misses its tolerance; reference of the Newton target | M2 | DR-0005, decided; change 0011 |
+| Tolerance of the solves | M2 | DR-0006, decided; change 0012 |
 | Memory estimate before a study starts | M0 | none; done (change 0008) |
 
 **Entry.** Block 1 closed. The warm-start measurement may be made earlier; it changes no result.
@@ -252,11 +248,11 @@ same evidence as the present modules: a reference solution, conservation checks,
 gradient against finite differences on at least 10 cells.
 
 The order below is the implementer's proposal, by dependency: each stage uses what the earlier
-ones built. **The owner has not confirmed it.**
+ones built. The owner confirmed it on 2026-12-23. Each stage still brings its own decision record.
 
 | Stage | Phenomenon | What it needs that does not exist | Depends on | Reference to verify against |
 | :--- | :--- | :--- | :--- | :--- |
-| 7a | Vibration: natural frequencies and harmonic response | Mass operator; eigenvalue solver and its derivative, or an indefinite solve per frequency | | Frequencies of a bar and of a beam |
+| 7a | Vibration: natural frequencies and harmonic response (DR-0007, proposed) | Mass operator; eigenvalue solver and its derivative, or an indefinite solve per frequency | | Frequencies of a bar and of a beam |
 | 7b | Time: transient heat, then transient flow | A time-stepping contract, and an adjoint that runs backwards over the steps | | Decay of a heat mode; decaying Taylor-Green vortex |
 | 7c | Large deformation (hyperelastic solids) | Nonlinear strain; load steps; treatment of void cells that turn inside out | change 0011 | Large deflection of a cantilever |
 | 7d | Magnetic induction | A module for the induced field, coupled both ways to the flow | TEC-FLW-003 | Hartmann flow with the induced field |
@@ -270,7 +266,8 @@ ones built. **The owner has not confirmed it.**
 - *Memory.* Today the gradient costs the same memory however many solver iterations are made
   (CLAUDE.md, section 3.2). With time steps it cannot: the backward pass needs the states of the
   forward one. Either they are all stored, or some are stored and the rest computed again. That is
-  the first decision of stage 7b.
+  the first decision of stage 7b. A third way, suggested by the owner on 2026-12-23, is to keep them
+  compressed in a reduced basis (SVD/POD).
 - *Size.* Stages 7g and 7h are each comparable to the whole flow module that exists today. They
   come last for that reason and because they need the others.
 

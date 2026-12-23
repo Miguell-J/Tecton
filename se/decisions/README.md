@@ -30,7 +30,9 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-None at present.
+| Record | Title | Sector | Class |
+| :--- | :--- | :--- | :--- |
+| [DR-0007](math/B-physics/B4-time-frequency/DR-0007-vibration.tex) | How vibration is computed and optimised | B4 | M2 |
 
 ## Decided
 
@@ -54,8 +56,7 @@ with the plain-language explanation, when its turn comes.
 | DR-C05 | Replace the CPU eigenvalue computation of the spectral constraint? | An iterative method on the GPU returns an approximation of the same eigenvalue, with its own tolerance. | M1 or M2 |
 | DR-C06 | Which connectivity constraint is the default? | The two existing constraints gave 1 and 11 components on the same study; the default decides what "connected" means in practice. | M2 |
 | DR-C07 | Which acceptance statistic over several seeds? | Whether a study passes on the median seed, on every seed, or on a stated fraction. | M2 |
-| DR-C08 | How is vibration optimised? | Raise the lowest natural frequency, or limit the response at given frequencies; and what to do with modes that live only in the void and with frequencies that coincide. | M2 |
-| DR-C09 | How is time advanced, and how does the gradient go back through it? | The stepping scheme, and whether the past states are stored or partly computed again. | M2 |
+| DR-C09 | How is time advanced, and how does the gradient go back through it? | The stepping scheme, and whether the past states are stored, partly computed again, or compressed in a reduced basis (POD, suggested by the owner on 2026-12-23). | M2 |
 | DR-C10 | Which law for large deformation? | The strain energy, and how void cells are kept from turning inside out. | M2 |
 | DR-C11 | How is magnetic induction written? | The induced field or a potential as the unknown, and what happens at the boundary of the domain. | M2 |
 | DR-C12 | How does the deformed structure act on the flow? | Moving the density on the fixed grid, or mapping the flow equations to the deformed shape. | M2 |

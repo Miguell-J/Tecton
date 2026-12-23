@@ -6,7 +6,7 @@ on:
       what:
         description: Which measurement to run
         type: choice
-        options: [multigrid, tolerance, solver-time, natural-convection, warm-start]
+        options: [multigrid, tolerance, solver-time, natural-convection, warm-start, vibration]
         default: multigrid
       study:
         description: Study for the multigrid and tolerance measurements (mbb = elasticity, sink = diffusion)
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   along-a-study:
-    if: inputs.what != 'solver-time' && inputs.what != 'natural-convection'
+    if: inputs.what != 'solver-time' && inputs.what != 'natural-convection' && inputs.what != 'vibration'
     name: Along a study (${{ matrix.preset }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -97,4 +97,26 @@ jobs:
         if: always()
         with:
           name: natural-convection
+          path: measurement/
+
+  vibration:
+    if: inputs.what == 'vibration'
+    name: Vibration prototype
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install numpy scipy -c constraints.txt
+      - run: python tools/vibration_prototype.py --full --out measurement
+      - name: Publish the report in the run summary
+        if: always()
+        run: cat measurement/*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vibration
           path: measurement/
