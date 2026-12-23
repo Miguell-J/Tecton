@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M2 (formulation)**: a new problem is solved. No existing number changes |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decision | [DR-0007](../../se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex), alternatives C, E and H, approved by the project owner on 2026-12-23 with conditions |
 | Requirements | TEC-VIB-001 to TEC-VIB-008 (new) |

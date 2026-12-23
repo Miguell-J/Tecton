@@ -206,6 +206,15 @@ class StructuralDynamics(eqx.Module):
 
         return jax.vmap(one)(jax.lax.stop_gradient(result.modes))
 
+    def void_shares(
+        self, result: ModalResult, rho: jax.Array, penalty: jax.Array | float | None = None
+    ) -> jax.Array:
+        """Fração da energia elástica de cada modo nas células de densidade abaixo de
+        ``void_density``; barata, serve para acompanhar uma otimização passo a passo."""
+        elastic = self.energy_shares(result, rho, penalty)[0]
+        residue = self.elasticity.effective_density(rho) < self.void_density
+        return jnp.sum(jnp.where(residue, elastic, 0.0).reshape(elastic.shape[0], -1), axis=1)
+
     def assess(
         self, result: ModalResult, rho: jax.Array, penalty: jax.Array | float | None = None
     ) -> ModalAssessment:
@@ -226,9 +235,7 @@ class StructuralDynamics(eqx.Module):
         rho = jax.lax.stop_gradient(jnp.asarray(rho))
         mu, info = result.inverse_squares, result.info
         rho_eff = self.elasticity.effective_density(rho)
-        elastic = self.energy_shares(result, rho, penalty)[0]
-        residue = rho_eff < self.void_density
-        share = jnp.sum(jnp.where(residue, elastic, 0.0).reshape(mu.shape[0], -1), axis=1)
+        share = self.void_shares(result, rho, penalty)
         false = share > 0.5
         weights = (mu / jnp.where(mu[0] > 0, mu[0], 1.0)) ** self.exponent
         last = weights[info.used - 1] ** ((self.exponent - 1.0) / self.exponent)

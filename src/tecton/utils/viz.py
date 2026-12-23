@@ -105,6 +105,100 @@ def plot_slices_3d(
     return fig
 
 
+def solid_quads(solid: np.ndarray) -> np.ndarray:
+    """Quadriláteros que desenham as células sólidas, como índices planos de nós ``(m, 4)``.
+
+    Em 2D, as próprias células; em 3D, as faces entre uma célula sólida e o vazio ou o exterior.
+    """
+    solid = np.asarray(solid, bool)
+    nodes = np.arange(np.prod([n + 1 for n in solid.shape])).reshape([n + 1 for n in solid.shape])
+    ring = ((0, 0), (1, 0), (1, 1), (0, 1))
+    if solid.ndim == 2:
+        cell = np.argwhere(solid)
+        return np.stack([nodes[tuple((cell + o).T)] for o in ring], axis=1)
+    faces = []
+    padded = np.pad(solid, 1)
+    for axis in range(3):
+        for side in (0, 1):
+            beyond = np.roll(padded, 1 - 2 * side, axis)[1:-1, 1:-1, 1:-1]
+            cell = np.argwhere(solid & ~beyond)
+            corners = []
+            for a, b in ring:
+                offset = np.zeros(3, int)
+                offset[axis] = side
+                offset[[k for k in range(3) if k != axis]] = a, b
+                corners.append(nodes[tuple((cell + offset).T)])
+            faces.append(np.stack(corners, axis=1))
+    return np.concatenate(faces)
+
+
+def draw_mode(
+    ax: Any, grid: Grid, solid: np.ndarray, mode: np.ndarray, amplitude: float = 0.12
+) -> None:
+    """Forma deformada das células sólidas, colorida pelo módulo do deslocamento.
+
+    A amplitude é só do desenho: o maior deslocamento vale ``amplitude`` vezes o maior lado do
+    domínio. Um modo natural não tem amplitude física.
+    """
+    from matplotlib.collections import PolyCollection
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    size = np.linalg.norm(mode, axis=-1)
+    quads = solid_quads(solid)
+    used = size.ravel()[quads]
+    top = float(used.max()) if used.size and used.max() > 0 else 1.0
+    rest = grid.nodes_np().reshape(-1, grid.ndim)
+    moved = rest + amplitude * max(grid.extent) / top * mode.reshape(-1, grid.ndim)
+    color = _plt().get_cmap("Blues")(0.25 + 0.7 * used.mean(axis=1) / top)
+    if grid.ndim == 2:
+        ax.add_collection(PolyCollection(rest[quads], facecolors="#DEDEE3", edgecolors="none"))
+        ax.add_collection(
+            PolyCollection(moved[quads], facecolors=color, edgecolors=color, linewidths=0.4)
+        )
+        ax.set_aspect("equal")
+    else:
+        ax.add_collection3d(
+            Poly3DCollection(moved[quads], facecolors=color, edgecolors="#00000022", linewidths=0.2)
+        )
+        ax.set_box_aspect(grid.extent, zoom=1.35)
+    margin = (1.1 if grid.ndim == 2 else 0.4) * abs(amplitude) * max(grid.extent)
+    for axis, lo, hi in zip("xyz", grid.lower, grid.upper, strict=False):
+        getattr(ax, f"set_{axis}lim")(lo - margin, hi + margin)
+    ax.set_axis_off()
+
+
+def animate_mode(
+    path: str | Path,
+    grid: Grid,
+    solid: np.ndarray,
+    mode: np.ndarray,
+    title: str = "",
+    frames: int = 24,
+) -> Path:
+    """Um período do modo, em GIF. O tempo e a amplitude são do desenho, não da estrutura."""
+    from matplotlib.animation import FuncAnimation, PillowWriter
+
+    plt = _plt()
+    fig = plt.figure(figsize=(6.4, 4.0))
+    ax = fig.add_subplot(projection="3d" if grid.ndim == 3 else None)
+    margin = (0.13 if grid.ndim == 2 else 0.05) * max(grid.extent)
+
+    def frame(i: int) -> list[Any]:
+        ax.clear()
+        phase = float(np.cos(2 * np.pi * i / frames))
+        draw_mode(ax, grid, solid, mode, 0.12 * phase)
+        for axis, lo, hi in zip("xyz", grid.lower, grid.upper, strict=False):
+            getattr(ax, f"set_{axis}lim")(lo - margin, hi + margin)
+        ax.set_title(title, fontsize=10)
+        return []
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    FuncAnimation(fig, frame, frames=frames).save(path, writer=PillowWriter(fps=20), dpi=80)
+    plt.close(fig)
+    return path
+
+
 def save_figure(fig_or_ax: Any, path: str | Path, dpi: int = 130) -> Path:
     plt = _plt()
     fig = fig_or_ax if hasattr(fig_or_ax, "savefig") else np.atleast_1d(fig_or_ax)[0].figure

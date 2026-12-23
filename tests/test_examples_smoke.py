@@ -1,4 +1,4 @@
-"""Regressão dos exemplos ex01–ex04 em miniatura (``--smoke``): o pipeline completo
+"""Regressão dos exemplos ex01–ex06 em miniatura (``--smoke``): o pipeline completo
 (Neural SDF → física adjunta → Lagrangiano Aumentado → aceite → figuras/JSON) executa sem
 valores não finitos e produz as saídas documentadas no README. Não avalia convergência."""
 
@@ -12,7 +12,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+
+from tecton.utils.viz import solid_quads
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -39,7 +42,12 @@ CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
         {"case": "fsi", "w_mech": 1.0, "w_thermal": 0.5},
     ),
     ("ex05_3d_showcase", "ex05", {"volume_fraction": 0.25}, {}),
+    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, "fixed_mass": 0.5}),
+    ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 3, "fixed_mass": 0.5}),
 ]
+
+
+IDS = [c[1] + (f"_{c[3]['dim']}d" if "dim" in c[3] else "") for c in CASES]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -49,7 +57,7 @@ def _examples_on_path() -> None:
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name,prefix,defaults,extra", CASES, ids=[c[1] for c in CASES])
+@pytest.mark.parametrize("name,prefix,defaults,extra", CASES, ids=IDS)
 def test_example_smoke_pipeline(
     name: str, prefix: str, defaults: dict[str, Any], extra: dict[str, Any], tmp_path: Path
 ) -> None:
@@ -71,3 +79,44 @@ def test_example_smoke_pipeline(
     history = json.loads((tmp_path / f"{prefix}_history.json").read_text())
     assert len(history["violation"]) == ex.PRESETS["smoke"]["outer"]
     assert all(math.isfinite(v) for v in history["objective"])
+
+
+def test_drawn_faces_of_solid_cells() -> None:
+    """Uma célula 3D isolada mostra 6 faces; duas vizinhas, 10; em 2D, cada célula é um quadrado."""
+    solid = np.zeros((3, 3, 3), bool)
+    solid[1, 1, 1] = True
+    assert len(solid_quads(solid)) == 6
+    solid[2, 1, 1] = True
+    assert len(solid_quads(solid)) == 10
+    assert len(solid_quads(np.ones((4, 5, 6), bool))) == 2 * (4 * 5 + 5 * 6 + 4 * 6)
+    np.testing.assert_array_equal(solid_quads(np.ones((1, 1), bool)), [[0, 2, 3, 1]])
+
+
+@pytest.mark.slow
+def test_vibration_study_is_refused_without_a_valid_modal_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEC-VIB-009: o histórico tem os modos de cada iteração, e um resultado inválido reprova.
+
+    A avaliação é trocada por uma que nunca aprova; nada mais no estudo muda."""
+    common = importlib.import_module("common")
+    ex = importlib.import_module("ex06_vibration")
+    original = ex.StructuralDynamics.assess
+
+    def refuse(*args: Any) -> Any:
+        return original(*args)._replace(valid=np.asarray(False))
+
+    monkeypatch.setattr(ex.StructuralDynamics, "assess", refuse)
+    parser = argparse.ArgumentParser()
+    common.add_common_arguments(parser, {"volume_fraction": 0.4, "out": str(tmp_path)})
+    args = parser.parse_args(["--out", str(tmp_path)])
+    args.dim, args.fixed_mass = 2, 0.5
+    summary = ex.run(args, ex.PRESETS["smoke"], verbose=False)
+    assert summary["acceptance"]["resultado modal válido"] is False
+    assert summary["accepted"] is False
+    history = json.loads((tmp_path / "ex06_history.json").read_text())
+    assert len(history["metrics"]) == ex.PRESETS["smoke"]["outer"]
+    for metrics in history["metrics"]:
+        assert metrics["modes_used"] >= 4
+        assert sum(v > 0 for v in metrics["inverse_squares"]) == metrics["modes_used"]
+        assert len(metrics["void_shares"]) == len(metrics["inverse_squares"])
