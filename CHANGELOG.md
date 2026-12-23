@@ -9,6 +9,14 @@ the problem being solved.
 
 ### Changed
 
+- **Class M2, decision DR-0006.** In double precision a Krylov solve stops at a relative residual of
+  1e-8 (was 1e-10), and the acceptance window, which is also the target of the Newton iteration, is
+  1e-7 (was 1e-9). `krylov=KrylovConfig(..., rtol=1e-10)` on a module, and `newton_rtol=1e-9` on
+  `BrinkmanFlow`, give the earlier accuracy. (Change 0012.)
+- **Class M2, decision DR-0005.** The adjoint solve is accepted by the rule of the forward solve; an
+  adjoint that is lost says so in a message. The target of the Newton iteration is relative to the
+  initial state of the module, not to the state it starts from. Flow and heat coupled both ways now
+  converge with the convective term on. (Change 0011.)
 - **Class M1, decision DR-0004.** The default preconditioner of linear elasticity and of diffusion
   is now the geometric multigrid cycle wherever the grid and the supports allow it
   (`multigrid="auto"`). Each solve changes within its tolerance; a complete study then follows another
@@ -21,13 +29,14 @@ the problem being solved.
 
 - Coupling transfers `cell_gradient`, `lorentz_force`, `buoyancy_force` and `Diffusion.cell_flux`,
   with verification of the flow module under drag, body forces, Lorentz force and natural
-  convection. Known limitation: flow and heat coupled both ways do not converge with the convective
-  term on; they do with Stokes flow. (Change 0010.)
+  convection. (Change 0010.)
 - The summaries of the example scripts record a reproduction manifest. (Change 0009.)
 - `tecton run` prints a memory estimate before it starts and does not start a study that exceeds
   the memory the device reports; `tecton check --estimate`. (Change 0008.)
 - Optional geometric multigrid preconditioner for linear elasticity and for diffusion:
   `q1_multigrid`, with the study-file key `physics.elasticity.solver.preconditioner`. (Change 0006.)
+- `tools/vibration_prototype.py`: prototype and measurement for the vibration decision, DR-0007.
+  (Change 0013.)
 - `tools/measure_solver_time.py`: times the two preconditioners on the device at hand.
 - `tools/mg_prototype.py` and `tools/measure_multigrid.py`: reference prototype and measurement of
   multigrid preconditioners. (Change 0005.)

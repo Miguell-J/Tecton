@@ -678,10 +678,7 @@
     - tests/test_adjoint_gradients.py::test_coupled_natural_convection_navier_stokes_gradient
     - tests/test_adjoint_gradients.py::test_coupled_bidirectional_fluid_thermal_gradient
     - tests/test_transfers.py::test_buoyancy_lifts_warm_fluid
-  status: deviation
+  status: linked
   note: >-
-    Not met. With Stokes flow the requirement holds (second evidence item). With the convective
-    term active the coupled forward solve does not converge, so there is no state to
-    differentiate; the first evidence item is an expected failure that watches this. The cause is
-    the stopping rule of the Newton iteration (change 0010); the remedy waits for decision DR-0005
-    (risk R-08).
+    Not met from 2026-12-16 to 2026-12-23: the coupled solve did not converge with the convective
+    term on. Met since change 0011 (DR-0005, alternative F).

@@ -59,11 +59,6 @@ relative 1e-3 with the convective term of the momentum equation on.
 Magnetohydrodynamics without induction only; the braking force enters as a uniform drag.
 Navier-Stokes is verified on small grids. No turbulence and no time dependence.
 
-**Two-way coupling with Navier-Stokes is not available.** With the convective term on, the fixed
-point that couples flow and heat does not converge, for any relaxation or buoyancy tried, on a
-problem that converges with Stokes flow. The cause is known: from the second sweep on, the Newton
-iteration starts from a state that is almost converged, and its target, relative to the residual of
-the starting point, falls below what rounding allows (change 0010). The remedy waits for decision
-DR-0005. Requirement TEC-FLW-003 is recorded as not met and a test marked as an expected failure
-watches it. One-way coupling into Navier-Stokes (the Lorentz force chain) works, and so does two-way
-coupling with Stokes flow.
+Two-way coupling of heat with Navier-Stokes is verified on a grid of 8 x 4 cells: the fixed point
+converges for every relaxation and buoyancy tried (change 0011) and the gradient agrees with finite
+differences. No complete study of it has been run.
