@@ -579,7 +579,9 @@ def _report_lost_forward(info: SolveInfo, coupled: bool, cfg: SolverConfig) -> N
     text += "{k} iterações de Krylov, ‖R‖ = {r:.2e}; o estado é NaN"
 
     def warn(krylov: jax.Array, outer: jax.Array, residual: jax.Array) -> None:
-        values = {"k": krylov, "r": residual} | ({} if cfg.linear and not coupled else {"n": outer})
+        values: dict[str, Any] = {"k": krylov, "r": residual}
+        if coupled or not cfg.linear:
+            values["n"] = outer
         jax.debug.print(text, **values)
 
     jax.lax.cond(
