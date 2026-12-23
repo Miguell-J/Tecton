@@ -299,7 +299,11 @@ def test_harmonic_response_gradient(n: tuple[int, ...], between: bool) -> None:
 @pytest.mark.parametrize("n", [(8, 4), (6, 4, 4)])
 @pytest.mark.parametrize("at", [0.7, 1.0], ids=["abaixo", "na-ressonancia"])
 def test_damped_response_gradient(n: tuple[int, ...], at: float) -> None:
-    """Abaixo da primeira ressonância e nela, com 2 % de amortecimento (DR-0009, §8)."""
+    """Abaixo da primeira ressonância e nela, com 2 % de amortecimento (DR-0009, §8).
+
+    Passo 1e-5: na ressonância a amplitude é tão grande que os solves da referência não alcançam
+    1e-12, e com 1e-6 o arredondamento de uma avaliação chega a 2e-3 do gradiente. Medida com
+    passos de 1e-3 a 1e-7 em changes/0021-damped-response/evidence/gradient.md."""
     dyn = StructuralDynamics(_cantilever(len(n), n), eigen=EigenConfig(modes=4, max_modes=8))
     rho = _rho(dyn.grid, 83).at[: n[0] // 2, 0].multiply(0.1)
     frequencies = dyn.frequencies(dyn.solve(rho, 3.0))
@@ -311,7 +315,7 @@ def test_damped_response_gradient(n: tuple[int, ...], at: float) -> None:
         u, _ = response.solve(r, {"angular_frequency": omega}, penalty=3.0)
         return response.mean_square(u) + 0.1 * jnp.sum(dyn.elasticity.loads * (u[0] - 0.5 * u[1]))
 
-    check_gradient_fd(objective, rho, key=83, rtol=RTOL_MODULE)
+    check_gradient_fd(objective, rho, key=83, rtol=RTOL_MODULE, step=1e-5)
 
 
 # --------------------------------------------------------------------------- #
