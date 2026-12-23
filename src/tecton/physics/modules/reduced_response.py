@@ -196,7 +196,8 @@ def reduce_response(
     if isinstance(response, DampedResponse):
         alpha, beta_k = response.constants(coupled)
         damping = ProportionalDamping(
-            jnp.asarray(alpha, rho_eff.dtype), jnp.asarray(beta_k, rho_eff.dtype)
+            _curves_only(jnp.asarray(alpha, rho_eff.dtype)),
+            _curves_only(jnp.asarray(beta_k, rho_eff.dtype)),
         )
         undamped = response.undamped
 

@@ -307,7 +307,10 @@ def test_reduced_curve_through_the_resonances(stiff: bool, at_resonance: float) 
         np.testing.assert_allclose(sweep.values[i], amplitude(approx), rtol=1e-10)
         full = response.residual(approx, rho, {"angular_frequency": omega[i]})
         load = jnp.linalg.norm(elastic.loads)
-        np.testing.assert_allclose(sweep.residual[i], jnp.linalg.norm(full) / load, rtol=1e-7)
+        # parada, a aproximação é exata e os dois resíduos são só arredondamento
+        np.testing.assert_allclose(
+            sweep.residual[i], jnp.linalg.norm(full) / load, rtol=1e-7, atol=1e-11
+        )
     if not stiff:
         assert bool(sweep.trusted[2])  # na primeira ressonância
     _, dependence = response.damping_dependence(rho, amplitude, {"angular_frequency": omega[2]})
@@ -324,8 +327,15 @@ def test_gradient_through_the_damped_reduced_model_is_refused() -> None:
     def through_design(r: jax.Array) -> jax.Array:
         return jnp.sum(reduce_response(response, r, modal).state(0.01) ** 2)
 
+    def through_damping(alpha: jax.Array) -> jax.Array:
+        coupled = {"mass_damping": alpha}
+        reduced = reduce_response(response, jnp.asarray(rho), modal, coupled)
+        return jnp.sum(reduced.state(0.01) ** 2)
+
     with pytest.raises(TypeError, match="não tem gradiente"):
         jax.grad(through_design)(jnp.asarray(rho))
+    with pytest.raises(TypeError, match="não tem gradiente"):
+        jax.grad(through_damping)(jnp.asarray(0.1))
 
 
 def test_invalid_arguments_are_rejected() -> None:
