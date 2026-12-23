@@ -248,4 +248,13 @@ The decision stands: the cold start is the default. Two conditions were added.
         not in iterations, and through a new record.
 \end{itemize}
 
+\paragraph{Measured on 2026-12-23 (change 0019).} With the multigrid preconditioner the warm start saves
+$15\,\%$ of the iterations on the $120 \times 40$ grid (45 to 38, over 1\,999 steps) and $20\,\%$ on the
+$60 \times 20$ grid. In time, on the processor of the test service, the forward solve falls from 28.7 to
+24.6~ms, in a step of 91.3~ms: $4.6\,\%$ of the step on both grids. This is the elastic study with one
+seed; the adjoint solve starts from zero in both cases. The saving is larger than the $1.5\,\%$ of
+section 5.1 and small against the cost of section 5: the implementer reads it as no evidence of a
+relevant gain, and the default stays. It was not measured on a GPU. The tables are in
+\code{changes/0019-cost-and-robustness/evidence/}.
+
 \end{document}
