@@ -1,0 +1,35 @@
+Prototype with NumPy and SciPy: 4 modes and the static state, unit force at the middle of the tip.
+r: squared frequency over the first. est: residual in the norm of K^-1, relative. next: 1 - w^2 mu of the first mode left out.
+
+braced static outside modes, energy share 0.12144484453419624
+ lam/lam1 [ 1.    2.51 11.31 14.12 24.11]  last Ritz 222.69
+  r=0     |r|/|f|=1.1e-12 est=5.1e-13 err_K=4.0e-13 err_L2=3.2e-13 work=3.6e-13 margin=1.00 next=1.00
+  r=0.5   |r|/|f|=2.3e-03 est=6.6e-04 err_K=6.6e-04 err_L2=9.2e-05 work=7.0e-07 margin=0.50 next=0.98
+  r=0.9   |r|/|f|=4.2e-03 est=2.9e-04 err_K=2.9e-04 err_L2=4.0e-05 work=7.1e-07 margin=0.10 next=0.96
+  r=1.1   |r|/|f|=5.1e-03 est=3.5e-04 err_K=3.5e-04 err_L2=5.3e-05 work=1.6e-06 margin=0.10 next=0.95
+  r=2     |r|/|f|=9.3e-03 est=1.4e-03 err_K=1.4e-03 err_L2=3.0e-04 work=1.1e-05 margin=0.20 next=0.92
+  r=3     |r|/|f|=1.4e-02 est=2.0e-03 err_K=2.1e-03 err_L2=4.3e-04 work=2.5e-05 margin=0.20 next=0.88
+  r=4     |r|/|f|=1.9e-02 est=7.0e-03 err_K=7.3e-03 err_L2=1.7e-03 work=2.0e-04 margin=0.59 next=0.83
+  r=5     |r|/|f|=2.4e-02 est=1.1e-02 err_K=1.2e-02 err_L2=3.7e-03 work=1.4e-03 margin=0.56 next=0.79
+  r=6     |r|/|f|=2.8e-02 est=1.4e-02 err_K=1.5e-02 err_L2=5.9e-03 work=2.6e-03 margin=0.47 next=0.75
+  r=8     |r|/|f|=3.8e-02 est=1.7e-02 err_K=1.9e-02 err_L2=8.7e-03 work=1.2e-03 margin=0.29 next=0.67
+  r=10    |r|/|f|=4.8e-02 est=1.5e-02 err_K=1.8e-02 err_L2=8.0e-03 work=1.1e-03 margin=0.12 next=0.59
+  r=15    |r|/|f|=7.4e-02 est=5.3e-03 err_K=6.6e-03 err_L2=2.7e-03 work=5.6e-04 margin=0.06 next=0.38
+  r=20    |r|/|f|=1.0e-01 est=4.4e-02 err_K=6.3e-02 err_L2=2.6e-02 work=9.4e-03 margin=0.17 next=0.17
+  r=30    |r|/|f|=1.6e-01 est=1.3e-01 err_K=2.7e-01 err_L2=1.7e-01 work=3.6e-01 margin=0.24 next=-0.24
+triangle static outside modes, energy share 0.9981695568253565
+ lam/lam1 [ 1.    2.81  4.05  9.76 12.52]  last Ritz 1180.53
+  r=0     |r|/|f|=2.1e-13 est=6.3e-14 err_K=5.5e-14 err_L2=2.6e-14 work=8.3e-15 margin=1.00 next=1.00
+  r=0.5   |r|/|f|=2.9e-02 est=3.1e-03 err_K=3.2e-03 err_L2=2.4e-04 work=9.7e-06 margin=0.50 next=0.96
+  r=0.9   |r|/|f|=5.3e-02 est=5.4e-03 err_K=5.7e-03 err_L2=4.5e-04 work=3.2e-05 margin=0.10 next=0.93
+  r=1.1   |r|/|f|=6.5e-02 est=6.6e-03 err_K=7.1e-03 err_L2=5.7e-04 work=4.9e-05 margin=0.10 next=0.91
+  r=2     |r|/|f|=1.2e-01 est=1.2e-02 err_K=1.4e-02 err_L2=1.1e-03 work=1.7e-04 margin=0.29 next=0.84
+  r=3     |r|/|f|=1.8e-01 est=1.6e-02 err_K=2.0e-02 err_L2=2.0e-03 work=4.3e-04 margin=0.07 next=0.76
+  r=4     |r|/|f|=2.4e-01 est=2.5e-02 err_K=3.3e-02 err_L2=2.9e-03 work=8.0e-04 margin=0.01 next=0.68
+  r=5     |r|/|f|=3.0e-01 est=3.1e-02 err_K=4.5e-02 err_L2=4.1e-03 work=1.4e-03 margin=0.23 next=0.60
+  r=6     |r|/|f|=3.5e-01 est=3.7e-02 err_K=6.0e-02 err_L2=5.7e-03 work=2.2e-03 margin=0.38 next=0.52
+  r=8     |r|/|f|=4.7e-01 est=4.9e-02 err_K=1.1e-01 err_L2=1.1e-02 work=5.0e-03 margin=0.18 next=0.36
+  r=10    |r|/|f|=5.9e-01 est=6.1e-02 err_K=2.1e-01 err_L2=2.1e-02 work=1.2e-02 margin=0.03 next=0.20
+  r=15    |r|/|f|=8.9e-01 est=9.2e-02 err_K=3.7e-01 err_L2=4.7e-03 work=2.5e-03 margin=0.20 next=-0.20
+  r=20    |r|/|f|=1.2e+00 est=1.2e-01 err_K=7.7e-01 err_L2=8.4e-02 work=5.6e-02 margin=0.60 next=-0.60
+  r=30    |r|/|f|=1.8e+00 est=1.8e-01 err_K=1.0e+00 err_L2=4.2e-01 work=3.1e-01 margin=1.40 next=-1.40

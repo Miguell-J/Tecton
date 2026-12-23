@@ -829,3 +829,74 @@
     - tests/test_examples_smoke.py::test_vibration_study_is_refused_without_a_valid_modal_result
     - tests/test_examples_smoke.py::test_example_smoke_pipeline
   status: linked
+
+- id: TEC-VIB-010
+  text: >-
+    The amplitude under a harmonic force shall agree with a direct solution of independently
+    assembled matrices with relative error below 1e-5, at rest, below the first resonance, between
+    resonances and above the third, in two and in three dimensions.
+  rationale: >-
+    Alternative J of DR-0007.
+  source: "changes/0017-harmonic-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_harmonic_response.py::test_response_against_a_direct_solve
+    - tests/test_harmonic_response.py::test_response_is_the_sum_over_the_modes
+    - tests/test_harmonic_response.py::test_zero_frequency_is_the_static_solution
+  status: linked
+
+- id: TEC-VIB-011
+  text: >-
+    The gradient of a function of the harmonic response with respect to the density shall agree
+    with central finite differences on at least 10 cells with relative error below 1e-4, below the
+    first resonance and between the first two.
+  rationale: >-
+    CLAUDE.md, section 4.2; above a resonance the operator is indefinite.
+  source: "changes/0017-harmonic-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_harmonic_response_gradient
+    - tests/test_harmonic_response.py::test_derivatives_in_frequency_and_force
+  status: linked
+
+- id: TEC-VIB-012
+  text: >-
+    For a harmonic response the engine shall give the distance to the nearest known resonance, and
+    shall not mark as safe a frequency for which |1 - w^2/w_i^2| is below 0.02 for any known mode
+    or which may lie above a resonance that was not computed.
+  rationale: >-
+    Near a resonance the solve converges to an amplitude that means nothing (DR-0007, condition 6).
+  source: "changes/0017-harmonic-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_harmonic_response.py::test_distance_to_a_resonance_is_reported
+    - tests/test_harmonic_response.py::test_exactly_at_a_resonance_nothing_passes_as_a_result
+  status: linked
+
+- id: TEC-VIB-013
+  text: >-
+    For every frequency of a reduced response the engine shall report the residual in the full
+    equations and a bound on the relative error in the energy norm; between known resonances the
+    error against the full solution shall not exceed the bound by more than 1 % of it plus 1e-5.
+  rationale: >-
+    Condition 7 of DR-0007: an approximation comes with its error.
+  source: "changes/0018-reduced-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_reduced_response.py::test_curve_against_full_solves
+    - tests/test_reduced_response.py::test_static_state_is_exact_and_matters
+    - tests/test_reduced_response.py::test_force_that_excites_only_known_modes
+  status: linked
+
+- id: TEC-VIB-014
+  text: >-
+    A reduced response shall not be marked as trusted near a resonance, above the first mode left
+    out, or when its error bound exceeds the tolerance; a gradient through it shall raise an error.
+  rationale: >-
+    Condition 7 of DR-0007, and alternative J wherever a gradient is computed.
+  source: "changes/0018-reduced-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_reduced_response.py::test_frequencies_out_of_range_are_not_trusted
+    - tests/test_reduced_response.py::test_gradient_through_the_reduced_model_is_refused
+  status: linked
