@@ -6,7 +6,8 @@
 \drsector{C. Linear and nonlinear solvers}
 \drsubsector{C4. Tolerances and failure}
 \drclass{M2 (formulation) for every alternative except A and E}
-\drstatus{proposed}
+\drstatus{approved: alternatives B and F}
+\drapproval{Project owner, 2026-12-23}
 \drdate{2026-12-16; second question added 2026-12-23}
 \drrequirements{TEC-ADJ-005, TEC-OPT-004, TEC-FLW-003}
 
@@ -283,11 +284,16 @@ If DR-0006 changes the tolerance, the factor $10^{-9}$ of both questions moves w
 
 \drdecision
 
-\emph{To be filled in by the project owner.}
+Decided by the project owner on 2026-12-23, on the recommendations of section 6 (``I accept and
+approve the implementations and changes you suggested'', translated from Portuguese).
 
-First question (A, B, C or D): \emph{open}.
+\textbf{First question: alternative B.} The adjoint solve is judged by the rule of the forward
+solve. A lost adjoint reports its iterations and its residual.
 
-Second question (E, F or G): \emph{open}.
+\textbf{Second question: alternative F.} The Newton target is measured against the initial state of
+the module.
+
+Implemented by change 0011.
 
 \drverification
 

@@ -6,7 +6,8 @@
 \drsector{C. Linear and nonlinear solvers}
 \drsubsector{C4. Tolerances and failure}
 \drclass{M2 (formulation) for alternatives B, C and D}
-\drstatus{proposed}
+\drstatus{approved: alternative B}
+\drapproval{Project owner, 2026-12-23}
 \drdate{2026-12-16}
 \drrequirements{TEC-ADJ-002, TEC-ADJ-003, TEC-ADJ-005}
 
@@ -170,7 +171,12 @@ If the owner prefers to change nothing, alternative A is sound on every grid run
 
 \drdecision
 
-\emph{To be filled in by the project owner.}
+\textbf{Alternative B with $\rtol = 10^{-8}$} in double precision, for the forward and the adjoint
+solve, with the acceptance window of DR-0005 moved to $10^{-7}$. Decided by the project owner on
+2026-12-23, on the recommendation of section 6 (``I accept and approve the implementations and
+changes you suggested'', translated from Portuguese).
+
+To be implemented by change 0012, after change 0011.
 
 \drverification
 

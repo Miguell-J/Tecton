@@ -30,10 +30,7 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-| Record | Title | Sector | Class | Recommendation |
-| :--- | :--- | :--- | :--- | :--- |
-| [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | Two questions. First, alternative B: judge the adjoint solve by the rule of the forward solve; otherwise keep stopping. Second, alternative F: measure the Newton target against the initial state of the module, not against the starting point. No result obtained so far changes. |
-| [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | Relative tolerance 1e-8 in place of 1e-10, the same at every step. |
+None at present.
 
 ## Decided
 
@@ -43,6 +40,8 @@ A subsector folder is created when its first record is written.
 | [DR-0002](math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex) | Starting each solve from the previous solution | C3 | M1 | alternative A: keep the cold start (measured saving 1.5 to 2 %) | 2026-12-08 |
 | [DR-0003](math/H-units/H1-reference-scales/DR-0003-units.tex) | Units and reference scales | H1 | M0 | alternative B: physical values in, dimensionless solve; three sub-points left open, see section 7 | 2026-12-08 |
 | [DR-0004](math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) | A multigrid preconditioner for elasticity and diffusion | C2 | M1 | alternative B: rediscretised coarse problems; the three points of section 6 as recommended, see section 7 | 2026-12-09 |
+| [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | alternative B: judge the adjoint solve by the rule of the forward solve; alternative F: measure the Newton target against the initial state of the module | 2026-12-23 |
+| [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | alternative B: relative tolerance 1e-8, acceptance window 1e-7 | 2026-12-23 |
 
 ## Candidates
 
