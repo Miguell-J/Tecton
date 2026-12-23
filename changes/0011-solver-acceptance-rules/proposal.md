@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M2 (formulation)**: which solves are accepted changes |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decision | [DR-0005](../../se/decisions/math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex), alternatives B and F, approved by the project owner on 2026-12-23 |
 | Risks addressed | R-02, R-08 |

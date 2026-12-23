@@ -45,7 +45,7 @@ rich-rst==2.2.0
 ruff==0.17.6
 scipy==1.18.1
 scooby==0.12.1
--e git+https://github.com/Miguell-J/Tecton@58e1e2c7a15871f16aed6c844f10d22b5cae2205#egg=tecton_engine
+-e git+https://github.com/Miguell-J/Tecton@784ed08ef5aad9476d542fdce456d7db972c4dde#egg=tecton_engine
 typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0

@@ -37,7 +37,7 @@ as history.
 | [0008](0008-memory-estimate/proposal.md) | Memory estimate before a study starts | M0 | accepted |
 | [0009](0009-manifest-in-examples/proposal.md) | Reproduction manifest in the example scripts | M0 | accepted |
 | [0010](0010-flow-coupled-forces/proposal.md) | Flow with coupled forces: transfers and verification | M0 | accepted (TEC-FLW-003 met later, by change 0011) |
-| [0011](0011-solver-acceptance-rules/proposal.md) | One acceptance rule for both solves; fixed reference for the Newton target | **M2** | in progress |
-| [0012](0012-solver-tolerance/proposal.md) | Solver tolerance 1e-8 in double precision | **M2** | in progress |
+| [0011](0011-solver-acceptance-rules/proposal.md) | One acceptance rule for both solves; fixed reference for the Newton target | **M2** | accepted |
+| [0012](0012-solver-tolerance/proposal.md) | Solver tolerance 1e-8 in double precision | **M2** | accepted |
 | [0013](0013-vibration-measurement/proposal.md) | Measurement for the vibration decision (DR-0007) | M0 | accepted |
-| [0014](0014-decision-revisions/proposal.md) | Revision of the decisions; a lost solve names its origin | M0 | in progress |
+| [0014](0014-decision-revisions/proposal.md) | Revision of the decisions; a lost solve names its origin | M0 | accepted |

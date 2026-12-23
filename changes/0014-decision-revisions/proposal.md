@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): documents, messages and tests; no computed number changes |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Requested by | Project owner, 2026-12-23: confirmation of DR-0002 to DR-0006 with conditions, approval of DR-0007 |
 

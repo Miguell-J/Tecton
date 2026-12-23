@@ -7,8 +7,8 @@
 - [x] CI green, no regression against the baseline
 - [x] Natural convection mapped again (workflow `Measurements`)
 - [x] TEC-FLW-003, risk R-08 and the flow spec updated with the outcome
-- [ ] Validation studies give the same verdicts (run once for this change and 0012)
-- [ ] Status set to accepted
+- [x] Validation studies give the same verdicts (run once for this change and 0012)
+- [x] Status set to accepted
 
 ## Evidence
 
@@ -21,4 +21,5 @@ Measurements run 51339586706 on the same commit, table in `evidence/natural-conv
 Navier-Stokes converge in all 15 settings each. Before, Navier-Stokes converged in none (change 0010,
 `evidence/`). Started from its own solution, Navier-Stokes returns after zero iterations.
 
-Pending: the validation studies.
+Validation run 51353060916 on commit b57fa63: the six studies keep their verdicts with both
+preconditioners; table in `../0012-solver-tolerance/comparison.md`.

@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M2 (formulation)**, as classified in DR-0006 |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decision | [DR-0006](../../se/decisions/math/C-solvers/C4-tolerances/DR-0006-tolerance.tex), alternative B, approved by the project owner on 2026-12-23 |
 | Requirements | TEC-ADJ-009 (new); TEC-ADJ-002 and TEC-ADJ-003 (unchanged thresholds) |
