@@ -31,6 +31,7 @@ from tecton.physics.materials import SIMP, Brinkman, Linear
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.physics.modules.harmonic_response import HarmonicResponse
 from tecton.physics.modules.structural_dynamics import StructuralDynamics, box_mass
 from tecton.physics.modules.transfers import buoyancy_force, lorentz_force
 from tecton.utils import fem
@@ -273,6 +274,25 @@ def test_modal_gradient_with_a_double_lowest_frequency() -> None:
     mu = dyn.solve(rho, 3.0).inverse_squares
     np.testing.assert_allclose(mu[1], mu[0], rtol=1e-10)
     check_gradient_fd(_aggregate(dyn, 3.0), rho, key=72, rtol=RTOL_MODULE, step=1e-5)
+
+
+@pytest.mark.parametrize("n", [(8, 4), (6, 4, 4)])
+@pytest.mark.parametrize("between", [False, True], ids=["abaixo", "entre-1-e-2"])
+def test_harmonic_response_gradient(n: tuple[int, ...], between: bool) -> None:
+    """Abaixo da primeira ressonância e entre a primeira e a segunda, onde o operador é indefinido."""
+    dyn = StructuralDynamics(_cantilever(len(n), n), eigen=EigenConfig(modes=4, max_modes=8))
+    response = HarmonicResponse(dyn)
+    rho = _rho(dyn.grid, 81).at[: n[0] // 2, 0].multiply(0.1)
+    modal = dyn.solve(rho, 3.0)
+    first, second = 1.0 / modal.inverse_squares[:2]
+    omega = jnp.sqrt(0.5 * (first + second) if between else 0.5 * first)
+    assert bool(response.resonance(modal, omega).safe)
+
+    def objective(r: jax.Array) -> jax.Array:
+        u, _ = response.solve(r, {"angular_frequency": omega}, penalty=3.0)
+        return response.mean_square(u) + 0.1 * response.dynamic_compliance(u)
+
+    check_gradient_fd(objective, rho, key=81, rtol=RTOL_MODULE)
 
 
 # --------------------------------------------------------------------------- #

@@ -1,12 +1,17 @@
-"""Ex06 — Frequência natural máxima com uma massa fixa na ponta, em 2D ou 3D.
+"""Ex06 — Vibração de um corpo com uma massa fixa na ponta, em 2D ou 3D.
 
-Etapa 7a, mudança 0016 (DR-0007, alternativas C, E e H). O corpo ocupa a caixa
+Etapa 7a, mudanças 0016 a 0018 (DR-0007). O corpo ocupa a caixa
 :math:`[0,2]\\times[0,1]^{d-1}`, preso em :math:`x=0`, e carrega uma massa no meio da face oposta, como
 um suporte carrega um motor. Sem ela o problema tem um ótimo pobre: material que não sustenta nada
 também não pesa nada. Uma pequena região em volta da massa é sempre sólida.
 
 Minimiza-se :math:`\\mu_{agg} = \\omega_{agg}^{-2}`, normalizada pelo valor inicial, mais
 :math:`\\mathcal R_{geom}`, com :math:`\\bar\\rho\\le V^*`. A agregada nunca passa da menor frequência.
+
+Com ``--objective response`` minimiza-se, em vez disso, o deslocamento quadrático médio da região
+da massa sob uma força vertical unitária que oscila na frequência ``--drive``. A frequência fica
+abaixo da primeira ressonância; se o projeto final a tiver a menos de 2 % (em :math:`1-\\omega^2/
+\\omega_i^2`), o estudo não é aceito.
 
 O estudo só é aceito se o resultado modal for válido: nenhum modo do material residual entre os
 usados, e a frequência se mantém quando se esvazia tudo o que está abaixo de densidade 0,5.
@@ -15,11 +20,13 @@ Uso::
 
     python examples/ex06_vibration.py                 # 2D
     python examples/ex06_vibration.py --dim 3         # 3D
+    python examples/ex06_vibration.py --objective response --drive 0.08
     python examples/ex06_vibration.py --smoke         # miniatura (valida o pipeline)
 
 Saídas em ``outputs/ex06/``: ``ex06_result.png`` (geometria, energia do primeiro modo, perda,
 restrições), ``ex06_modes.png`` e ``ex06_mode1.gif`` (formas dos modos, com amplitude de desenho),
-``ex06_dynamics.png`` (frequências ao longo do estudo e no fim), ``ex06_modes.npz``,
+``ex06_dynamics.png`` (frequências ao longo do estudo e no fim), ``ex06_response.png`` (resposta
+harmônica reduzida, com a faixa confiável, contra a completa), ``ex06_modes.npz``,
 ``ex06_summary.json``, ``ex06_history.json`` e, em 3D, ``ex06_design.stl``.
 """
 
@@ -60,6 +67,8 @@ from tecton.optim.continuation import ContinuationSchedule
 from tecton.optim.trainer import Trainer, TrainerConfig
 from tecton.physics.materials import SIMP
 from tecton.physics.modules.elasticity import LinearElasticity
+from tecton.physics.modules.harmonic_response import HarmonicResponse
+from tecton.physics.modules.reduced_response import reduce_response
 from tecton.physics.modules.structural_dynamics import ModalResult, StructuralDynamics, box_mass
 from tecton.utils.grid import Grid
 from tecton.utils.viz import animate_mode, draw_mode
@@ -76,7 +85,10 @@ PRESETS: dict[str, dict[str, Any]] = {
 PAD = (0.125, 0.125)  # meia-altura e espessura da região sólida em volta da massa
 
 
-def build_dynamics(grid: Grid, mass: float, multigrid: Any = "auto") -> StructuralDynamics:
+def build_dynamics(
+    grid: Grid, mass: float, multigrid: Any = "auto"
+) -> tuple[StructuralDynamics, np.ndarray]:
+    """O corpo com a sua massa, e os pesos dos nós onde ela e a força se repartem (soma 1)."""
     nd = grid.ndim
     clamp = np.broadcast_to(
         np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, nd)
@@ -89,17 +101,19 @@ def build_dynamics(grid: Grid, mass: float, multigrid: Any = "auto") -> Structur
             (x[..., 0] > end - PAD[1]) & np.all(np.abs(x[..., 1:] - 0.5) < PAD[0], axis=-1)
         ),
     )
+    share = box_mass(grid, (end, *lower), (end, *upper), 1.0)
+    force = np.zeros((*grid.node_shape, nd))
+    force[..., 1] = -share
     elastic = LinearElasticity(
         grid,
         dirichlet=clamp,
+        loads=force,
         youngs=SIMP(1e-4, 1.0, 3.0),
         poisson=0.3,
         design_mask=pad,
         multigrid=multigrid,
     )
-    return StructuralDynamics(
-        elastic, fixed_mass=box_mass(grid, (end, *lower), (end, *upper), mass)
-    )
+    return StructuralDynamics(elastic, fixed_mass=mass * share), share
 
 
 def pad_sdf(grid: Grid) -> np.ndarray:
@@ -221,6 +235,99 @@ def plot_dynamics(
     plt.close(fig)
 
 
+def response_curve(
+    path: Path,
+    response: HarmonicResponse,
+    modal: ModalResult,
+    rho: jax.Array,
+    penalty: float,
+    share: np.ndarray,
+    drive: float | None,
+) -> dict[str, Any]:
+    """Amplitude da região da massa em função da frequência: modelo reduzido contra o completo."""
+    import matplotlib.pyplot as plt
+
+    natural = np.asarray(response.dynamics.frequencies(modal))[: int(modal.info.used)]
+    reduced = reduce_response(response, rho, modal, penalty=penalty)
+    omega = np.linspace(0.0, 1.25 * natural[-1], 600)
+
+    def amplitude(u: jax.Array) -> jax.Array:
+        return jnp.sqrt(response.mean_square(u, share))
+
+    sweep = reduced.sweep(jnp.asarray(omega), amplitude)
+    middles = 0.5 * (natural[:-1] + natural[1:])
+    points = np.concatenate(([0.0, 0.5 * natural[0], 0.9 * natural[0]], middles))
+    at = reduced.sweep(jnp.asarray(points), amplitude)
+    solve = jax.jit(lambda w: response.solve(rho, {"angular_frequency": w}, penalty=penalty))
+    full, error, iterations = [], [], []
+    for w in points:
+        exact, info = solve(jnp.asarray(w))
+        gap = reduced.state(w) - exact
+        energy = [jnp.sum(v * response.dynamics.stiffness(v, rho, penalty)) for v in (gap, exact)]
+        full.append(float(amplitude(exact)))
+        error.append(float(jnp.sqrt(energy[0] / energy[1])))
+        iterations.append(int(info.krylov_iterations))
+
+    ink, blue, orange = "#3A3A44", "#2F5BD0", "#D2600F"
+    fig, ax = plt.subplots(figsize=(9.5, 4.6))
+    values, trusted = np.asarray(sweep.values), np.asarray(sweep.trusted)
+    ax.semilogy(omega, values, color="#A9A9B4", lw=1.2, label="reduzida, fora da faixa confiável")
+    ax.semilogy(
+        omega,
+        np.where(trusted, values, np.nan),
+        color=blue,
+        lw=2.2,
+        label="reduzida, erro limitado a 1 %",
+    )
+    ax.semilogy(points, full, "o", color=orange, ms=8, label="completa")
+    for i, w in enumerate(natural):
+        ax.axvline(w, color="#C9C9D2", lw=0.8, zorder=0)
+        ax.annotate(
+            f"ω{i + 1}",
+            (w, 1.0),
+            xycoords=("data", "axes fraction"),
+            xytext=(3, -12),
+            textcoords="offset points",
+            fontsize=9,
+            color="#5A5A66",
+        )
+    if drive is not None:
+        ax.axvline(drive, color=ink, lw=1.2, ls="--")
+        ax.annotate(
+            "frequência da força",
+            (drive, 0.0),
+            xycoords=("data", "axes fraction"),
+            xytext=(4, 6),
+            textcoords="offset points",
+            fontsize=9,
+            color=ink,
+        )
+    ax.set(xlabel="frequência angular ω (adimensional)", ylabel="amplitude na massa (adimensional)")
+    ax.set_xlim(0.0, omega[-1])
+    ax.set_title(
+        "Resposta harmônica sem amortecimento: nas ressonâncias a amplitude não tem limite",
+        loc="left",
+        fontsize=11,
+    )
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+    return {
+        "frequencies": points,
+        "amplitude_full": full,
+        "amplitude_reduced": np.asarray(at.values),
+        "energy_error": error,
+        "error_bound": np.asarray(at.error_bound),
+        "residual": np.asarray(at.residual),
+        "trusted": np.asarray(at.trusted).tolist(),
+        "full_solve_iterations": iterations,
+        "static_share_outside_the_modes": float(reduced.static_share),
+        "largest_trusted_frequency": float(omega[trusted].max()) if trusted.any() else 0.0,
+    }
+
+
 def plot_modes(path: Path, grid: Grid, solid: np.ndarray, modes: np.ndarray, info: Any) -> None:
     import matplotlib.pyplot as plt
 
@@ -254,8 +361,10 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     vf = args.volume_fraction
     grid = Grid((2 * res,) + (res,) * (nd - 1), (0.0,) * nd, (2.0,) + (1.0,) * (nd - 1))
     volume = float(np.prod(grid.extent))
-    dyn = build_dynamics(grid, args.fixed_mass * vf * volume, multigrid_setting(args))
+    dyn, share = build_dynamics(grid, args.fixed_mass * vf * volume, multigrid_setting(args))
     elastic = dyn.elasticity
+    drive = args.drive if args.objective == "response" else None
+    response = HarmonicResponse(dyn, drive or 0.0)
     h = grid.min_spacing
     model = init_model(
         grid,
@@ -267,7 +376,20 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         fit_steps=preset["fit_steps"],
     )
 
-    def physics(rho: jax.Array, penalty: jax.Array) -> tuple[jax.Array, dict[str, jax.Array]]:
+    def lower_response(
+        rho: jax.Array, penalty: jax.Array
+    ) -> tuple[jax.Array, dict[str, jax.Array]]:
+        u, info = response.solve(rho, penalty=penalty)
+        square = response.mean_square(u, share)
+        return square, {
+            "amplitude": jnp.sqrt(square),
+            "dynamic_compliance": response.dynamic_compliance(u),
+            "krylov_its": info.krylov_iterations.astype(square.dtype),
+        }
+
+    def raise_frequency(
+        rho: jax.Array, penalty: jax.Array
+    ) -> tuple[jax.Array, dict[str, jax.Array]]:
         result = dyn.solve(rho, penalty)
         omega = dyn.aggregate_frequency(result)
         fixed = jax.lax.stop_gradient(result)
@@ -279,6 +401,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             "eigen_its": fixed.info.iterations.astype(omega.dtype),
         }
 
+    physics = raise_frequency if drive is None else lower_response
     schedule = ContinuationSchedule(
         eps0=args.eps0_cells * h,
         eps_min=args.eps_min_cells * h,
@@ -312,7 +435,9 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         seed=args.seed,
     )
     t0 = time.perf_counter()
-    trained = run_with_checkpoints(Trainer(problem, model, cfg), args, preset, f"ex06_{nd}d")
+    trained = run_with_checkpoints(
+        Trainer(problem, model, cfg), args, preset, f"ex06_{nd}d_{args.objective}"
+    )
     elapsed = time.perf_counter() - t0
 
     eps_f, p_f = schedule.values(outer - 1)
@@ -344,12 +469,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         "leftover_between_0.03_and_0.3": float(np.mean((rho > 0.03) & (rho < 0.3))),
         "checkerboard_index": checkerboard_index(np.asarray(rho)),
         "solid_components": connected_components(solid),
-        "outer_iterations_with_a_false_mode": int(
-            sum(max(m["void_shares"]) > 0.5 for m in history["metrics"])
-        ),
-        "changes_in_the_number_of_modes": int(
-            np.count_nonzero(np.diff([m["modes_used"] for m in history["metrics"]]))
-        ),
+        "objective": args.objective,
         "final_constraint_violation": history["violation"][-1],
         "connectivity_constraint": connected or target_gap is not None,
     }
@@ -367,13 +487,36 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             summary["solid_components"] == 1,
             str(summary["solid_components"]),
         ),
-        "frequência aumentada": (after > before, f"{before:.4g} → {after:.4g}"),
         "resultado modal válido": (
             final["valid"],
             f"{final['false_modes']} modos falsos; razão com o projeto esvaziado "
             f"{final['ratio_to_cleared_design']:.3f}",
         ),
     }
+    if drive is None:
+        checks["frequência aumentada"] = (after > before, f"{before:.4g} → {after:.4g}")
+        summary["outer_iterations_with_a_false_mode"] = sum(
+            max(m["void_shares"]) > 0.5 for m in history["metrics"]
+        )
+        summary["changes_in_the_number_of_modes"] = int(
+            np.count_nonzero(np.diff([m["modes_used"] for m in history["metrics"]]))
+        )
+    else:
+        first = float(lower_response(density(model, grid, eps), jnp.asarray(p_f))[0]) ** 0.5
+        last = float(lower_response(rho, jnp.asarray(p_f))[0]) ** 0.5
+        near = response.resonance(result, drive)
+        summary.update(
+            drive=drive,
+            amplitude_initial_design=first,
+            amplitude_final=last,
+            resonance_margin=float(near.margin),
+            nearest_mode=int(near.nearest) + 1,
+        )
+        checks["amplitude reduzida"] = (last < first, f"{first:.4g} → {last:.4g}")
+        checks["força longe de ressonância e abaixo da primeira"] = (
+            bool(near.safe) and drive < final["frequencies"][0],
+            f"ω = {drive:.4g}, ω₁ = {final['frequencies'][0]:.4g}, margem {float(near.margin):.3f}",
+        )
     spectral_acceptance(summary, checks, np.asarray(rho), grid, target_gap, history)
     summary["acceptance"] = {k: bool(v[0]) for k, v in checks.items()}
     summary["accepted"] = report_acceptance(f"ex06 vibração {nd}D", checks)
@@ -382,7 +525,8 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     out.mkdir(parents=True, exist_ok=True)
     elastic_share, kinetic_share, _ = dyn.energy_shares(result, rho, p_f)
     modes = np.asarray(result.modes)[: final["modes_used"]]
-    title = f"Frequência natural máxima — grade {grid.shape}, V* = {vf}"
+    goal = "Frequência natural máxima" if drive is None else f"Resposta mínima em ω = {drive:.3g}"
+    title = f"{goal} — grade {grid.shape}, V* = {vf}"
     if nd == 2:
         plot_result(
             out / "ex06_result.png",
@@ -409,7 +553,11 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             out / "ex06_result.png", np.asarray(rho), history, vf, title, summary["mesh"]
         )
     plot_modes(out / "ex06_modes.png", grid, solid, modes, final)
-    plot_dynamics(out / "ex06_dynamics.png", history, final, part)
+    if drive is None:
+        plot_dynamics(out / "ex06_dynamics.png", history, final, part)
+    summary["response_curve"] = response_curve(
+        out / "ex06_response.png", response, result, rho, p_f, share, drive
+    )
     animate_mode(
         out / "ex06_mode1.gif",
         grid,
@@ -438,6 +586,10 @@ def main() -> None:
     parser.add_argument("--dim", type=int, choices=(2, 3), default=2)
     parser.add_argument(
         "--fixed-mass", type=float, default=0.5, help="massa fixa ÷ massa de material permitida"
+    )
+    parser.add_argument("--objective", choices=("frequency", "response"), default="frequency")
+    parser.add_argument(
+        "--drive", type=float, default=0.08, help="frequência angular da força (objetivo response)"
     )
     parser.add_argument("--resume-dir", type=Path, help="persistir e retomar ciclos completos")
     args = parser.parse_args()

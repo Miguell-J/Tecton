@@ -2,9 +2,9 @@
 
 ## Purpose
 
-What the modal analysis does: the lowest natural frequencies of an elastic structure, one smooth
-function of them with its gradient, and what must be known before trusting them. Written with change
-0015, on decision DR-0007.
+The lowest natural frequencies of an elastic structure, one smooth function of them with its gradient,
+the response to a harmonic force, exact and reduced, and what must be known before trusting each.
+Written with changes 0015 to 0018, on decision DR-0007.
 
 The problem is `K(rho) x = w^2 M(rho) x`, solved as `M x = mu K x` with `mu = 1/w^2`. Quantities are
 dimensionless (DR-0003, section 9). There is no damping. Studies that raise a
@@ -136,3 +136,56 @@ final design is not valid.
 - Given a study whose assessment is made impossible to pass
 - When it ends
 - Then the criterion "valid modal result" fails and the study is not accepted
+
+## Requirement: harmonic response (TEC-VIB-010)
+
+The amplitude `u` with `(K - w^2 M) u = f` shall agree with a direct solution of independently assembled
+matrices to a relative 1e-5.
+
+### Scenario: on both sides of the resonances
+- Given a random design in 2D or 3D and a force at the tip
+- When the response is computed at rest, below the first resonance, between the first two and above the third
+- Then each agrees with the direct solution
+
+### Scenario: sum over the modes
+- Given all the modes of a small problem
+- When the response is computed between two resonances
+- Then it is the sum of `x_i (x_i . f) / (w_i^2 - w^2)`
+
+## Requirement: gradient of the response (TEC-VIB-011)
+
+### Scenario: indefinite operator
+- Given a frequency between the first two resonances
+- When the gradient in the density is compared with finite differences on 12 cells
+- Then the relative error is below 1e-4
+
+## Requirement: distance to a resonance (TEC-VIB-012)
+
+### Scenario: near a resonance
+- Given a frequency at a relative distance of 1e-3 from the second resonance
+- When the response is computed
+- Then the solve converges, the distance and the mode are reported, and the frequency is not marked as safe
+
+### Scenario: beyond the known modes
+- Given a frequency above the first mode that was not computed
+- When its distance is asked for
+- Then it is reported as not covered
+
+## Requirement: error of the reduced response (TEC-VIB-013)
+
+### Scenario: curve
+- Given two structures, their lowest modes and the static state
+- When the reduced and the full response are compared between all known resonances
+- Then the error in the energy norm is within the reported bound
+
+## Requirement: range of the reduced response (TEC-VIB-014)
+
+### Scenario: out of range
+- Given a frequency near a resonance and one beyond the known modes
+- When the curve is computed
+- Then neither is marked as trusted
+
+### Scenario: gradient
+- Given an objective that uses the reduced response
+- When its gradient in the density is asked for
+- Then an error says to use the full response
