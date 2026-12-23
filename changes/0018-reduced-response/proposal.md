@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M2 (formulation)**: an approximation with a known error, used for curves only |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decision | [DR-0007](../../se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex), alternatives L and J, condition 7 |
 | Requirements | TEC-VIB-013 and TEC-VIB-014 (new) |

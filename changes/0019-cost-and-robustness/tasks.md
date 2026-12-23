@@ -4,8 +4,8 @@
 - [x] Group `vibracao` in the Colab notebook
 - [x] Measurements on the CI processor in `evidence/`; results added to DR-0002 and DR-0004, section 9
 - [ ] Measurements on a GPU: run by the owner
-- [ ] CI green, no regression
-- [ ] Status set to accepted
+- [x] CI green, no regression
+- [x] Status set to accepted
 
 ## Evidence
 
@@ -38,3 +38,6 @@ evidence of a relevant gain in total time, the owner's criterion, and changes no
 
 **Multigrid against diagonal** ([`evidence/solver-time.md`](evidence/solver-time.md), run 51373052900), with compilation and memory now
 apart: 2.3 to 8.3 times faster per evaluation; up to 50 % more memory; 1 to 2 s more to compile.
+
+CI run 51377310968 on commit dbc4b0d: lint and type check; 370 fast and 24 slow tests passed; no regression against
+the baseline. Verification matrix: 66 requirements, 65 hold, 1 recorded deviation (TEC-ADJ-004).

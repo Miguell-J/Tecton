@@ -49,8 +49,8 @@ As of 2026-12-23.
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
 | Requirements | 66, one of them a recorded deviation (TEC-ADJ-004, whose exception for the coarse level of the multigrid is now written; what is left is the spectral constraint); see the verification matrix of the latest CI run |
 | Validation cases | 11; 7 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 to 0015: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces, acceptance rules (M2), tolerance (M2), measurement for vibration, revision of the decisions, modal analysis (M2) |
-| Changes in progress | 0016 to 0019 (vibration studies, harmonic response, reduced response, measurements): written, tested and studied; wait for CI on `main` |
+| Changes accepted | 0001 to 0019: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces, acceptance rules (M2), tolerance (M2), measurement for vibration, revision of the decisions, modal analysis (M2), vibration studies, harmonic response (M2), reduced response (M2), cost and robustness measurements |
+| Changes in progress | None. The GPU measurements of 0019 wait for the owner |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, implemented |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9); DR-0008 absolute tolerances stay zero (alternative A). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |

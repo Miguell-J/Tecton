@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 on top of change 0015: no formula, tolerance or existing number changes |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decision | [DR-0007](../../se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex), conditions 4 and 8 |
 | Requirements | TEC-VIB-009 (new); validation cases TEC-VAL-008 and TEC-VAL-009 (new) |

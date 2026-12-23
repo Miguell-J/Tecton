@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0: only measurements. No formula, tolerance, default or existing number changes |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Decisions | [DR-0007](../../se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex), stage 10; [DR-0004](../../se/decisions/math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) and [DR-0002](../../se/decisions/math/C-solvers/C3-initial-guess/DR-0002-warm-start.tex), section 9 |
 | Requirements | none new |
