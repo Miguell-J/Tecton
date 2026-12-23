@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): a tool outside the engine and a decision record |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Requested by | Project owner, 2026-12-23: damping, among the three next steps offered at the end of stage 7a |
 | Prepares | [DR-0009](../../se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex) |

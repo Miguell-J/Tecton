@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | **M2 (formulation)**: a new problem is solved. No existing number changes |
-| Status | in progress |
+| Status | in progress: implemented and tested; the two studies were not evaluated yet |
 | Opened | 2026-12-23, on the decision of the owner |
 | Decision | [DR-0009](../../se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex), alternatives A, H and J |
 | Requirements | TEC-ADJ-011, TEC-VIB-015 to TEC-VIB-019 (new); TEC-VIB-012 and TEC-VIB-014 (text changed by alternative J) |

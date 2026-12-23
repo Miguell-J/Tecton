@@ -40,6 +40,11 @@ the problem being solved.
 - **Class M2, decision DR-0007.** `reduce_response`: the same amplitude over many frequencies from the
   modes and the static state, with the residual in the full equations and a bound on the error for each
   frequency. It has no gradient. (Change 0018.)
+- **Class M2, decision DR-0009.** `DampedResponse`: amplitude and delay under a harmonic force with damping
+  proportional to mass and stiffness, at a resonance too, with its gradient and with how much the result
+  rests on the damping value. `reduce_response` accepts it. There is no default damping, and an undamped study
+  gives the numbers it gave. New Krylov method `cocr` for complex symmetric systems. The rule that marks a
+  frequency as safe changes for damped responses only. (Change 0021.)
 - Tools that report compile time, run time, memory and iterations apart (`measure_vibration_cost.py`,
   `measure_solver_time.py`) and the iterations with thin members and high contrast
   (`measure_robustness.py`); a group `vibracao` in the GPU notebook. (Change 0019.)
@@ -54,6 +59,7 @@ the problem being solved.
 - Optional geometric multigrid preconditioner for linear elasticity and for diffusion:
   `q1_multigrid`, with the study-file key `physics.elasticity.solver.preconditioner`. (Change 0006.)
 - `tools/vibration_prototype.py`: prototype and measurement for the vibration decision, DR-0007.
+- `tools/damping_prototype.py`: prototype and measurement for the damping decision, DR-0009. (Change 0020.)
   (Change 0013.)
 - `tools/measure_solver_time.py`: times the two preconditioners on the device at hand.
 - `tools/mg_prototype.py` and `tools/measure_multigrid.py`: reference prototype and measurement of
