@@ -113,8 +113,8 @@ def test_derivatives_in_frequency_and_force() -> None:
 
 
 def test_distance_to_a_resonance_is_reported() -> None:
-    """Longe, perto e além dos modos conhecidos. Perto, o solve converge e a amplitude é enorme:
-    só a distância às frequências naturais diz que o resultado não serve."""
+    """Longe, perto e além dos modos conhecidos. Perto, o solve converge, com a parte do modo
+    ressonante mil vezes a estática: só a distância às frequências naturais acusa o problema."""
     response = _clamped((16, 8))
     rho = jnp.asarray(_design((16, 8)))
     modal = response.dynamics.solve(rho)
@@ -128,10 +128,12 @@ def test_distance_to_a_resonance_is_reported() -> None:
     near = response.resonance(modal, np.sqrt(square))
     np.testing.assert_allclose(near.margin, 1e-3, rtol=1e-4)
     assert int(near.nearest) == 1 and bool(near.covered) and not bool(near.safe)
-    away, _ = response.solve(rho, {"angular_frequency": jnp.sqrt(0.5 * lam[0])})
-    close, info = response.solve(rho, {"angular_frequency": jnp.sqrt(square)})
+    u, info = response.solve(rho, {"angular_frequency": jnp.sqrt(square)})
     assert bool(info.converged)
-    assert float(response.mean_square(close)) > 1e3 * float(response.mean_square(away))
+    mode = modal.modes[1]
+    static_part = float(jnp.sum(mode * response.dynamics.elasticity.loads))
+    part = float(jnp.sum(mode * response.dynamics.stiffness(u, rho)))
+    np.testing.assert_allclose(part, static_part / float(near.margin), rtol=1e-3)
 
     beyond = response.resonance(modal, np.sqrt(3.0 * lam[-1]))
     assert not bool(beyond.covered) and not bool(beyond.safe)
