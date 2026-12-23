@@ -120,9 +120,10 @@ is higher. It has the form fixed by DR-0007 and serves a computation in time as 
 
 \alternative{B}{Constant loss factor}
 The stiffness is multiplied by $1 + i\eta$. Every mode has the same ratio, $\eta/2$. It is how loss is
-often tabulated for materials. It exists for a harmonic force only: in time it makes the part move
-before it is pushed (it is not causal; Caughey and Crandall, as cited by Chen and Zhang, J. Sound
-Vib., 2008).
+often tabulated for materials. It suits a harmonic force. In time it makes the part move before it is
+pushed: it is not causal (Crandall, and Chen and Zhang, J. Sound Vib. 312, 2008, 576--583). The same
+paper reports that the effect is minor when the damping is light, but a computation that advances step by
+step in time cannot use this law as it stands.
 
 \alternative{D}{A ratio chosen for each mode}
 The most direct for a user who has measured each mode. It exists in the reduced model and has no
@@ -141,7 +142,8 @@ Nothing new in the core. Five to eight times the iterations.
 
 \alternative{G}{GMRES on the pair}
 Nothing new in the core. Up to twice the iterations of H at a resonance, about the same far from it. It
-keeps 50 pairs of vectors: about 570~MB at $96 \times 48 \times 48$ cells, against about 80~MB for H.
+keeps 50 pairs of vectors: by count, about 570~MB at $96 \times 48 \times 48$ cells in double precision,
+against about 80~MB for H.
 
 \alternative{H}{COCR, a method for complex symmetric matrices}
 A short recurrence, as cheap in memory as conjugate gradients, with the iterations of the undamped

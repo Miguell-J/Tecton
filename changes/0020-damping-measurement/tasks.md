@@ -1,7 +1,7 @@
 # 0020: Tasks
 
 - [x] Prototype and measurement
-- [x] References checked in the literature
+- [x] References checked: Chen and Zhang read; for COCR only the bibliographic record and the abstract
 - [x] DR-0009 written, evidence in its folder
 - [ ] PDF of the record built and read
 - [ ] Decision of the owner recorded

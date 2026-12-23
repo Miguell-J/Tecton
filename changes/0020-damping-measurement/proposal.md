@@ -22,8 +22,8 @@ harmonic response without a meaning near a resonance.
 
 ## What the measurement changed
 
-Change 0017 expected MINRES to serve the damped problem as well. It does, at five to eight times the
-iterations of the best method, so the record asks for the solver too.
+The design of change 0017 left the solver of a damped problem open. The MINRES used there does serve it,
+at five to eight times the iterations of the best method, so the record asks for the solver too.
 
 ## What it does not do
 
