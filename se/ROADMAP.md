@@ -53,10 +53,10 @@ As of 2026-12-23.
 | Changes in progress | 0011 (acceptance rules, M2) and 0012 (tolerance, M2): CI green, both wait for the validation studies, run 51353060916. 0014 (revisions of DR-0002 to DR-0006, origin of a lost solve, M0): waits for CI |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, approved and next to be implemented |
-| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |
+| Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9); DR-0008 absolute tolerances stay zero (alternative A). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0008 (absolute tolerance of the solves). Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
-| User interface | Version 2, approved 2026-12-08: [`../ui/prototype/index.html`](../ui/prototype/index.html). Version 3, glass look and a dynamics area, asked for by the owner and waiting for review: [`../ui/studio-v3/index.html`](../ui/studio-v3/index.html). Both show simulated data |
+| Decisions waiting for the owner | None now. Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
+| User interface | Version 3, glass look and a dynamics area, approved by the owner on 2026-12-23: [`../ui/studio-v3/index.html`](../ui/studio-v3/index.html). It shows simulated data. Version 2 is kept as history: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
@@ -219,7 +219,7 @@ it); stabilised advection; export to 3MF and STEP.
 
 | Stage | Content |
 | :--- | :--- |
-| 5a | Read-only viewer: load `*_history.json`, `*_summary.json` and `*.vti` written by a study (ICD-002) into the prototype. May run in parallel with any block. |
+| 5a | Read-only viewer: load `*_history.json`, `*_summary.json` and `*.vti` written by a study (ICD-002) into the approved interface. May run in parallel with any block. |
 | 5b | Extend the study file to diffusion, flow and coupled studies and add the manifest to the example scripts (carried over from block 1); edit and validate a study file in the interface. |
 | 5c | Run and monitor: a local service that starts a study in a separate process and streams its history. |
 
@@ -227,7 +227,7 @@ The prototype is one self-contained page. Its visual direction is approved: a CA
 viewport drawn on the GPU in 2D and 3D with technical-drawing annotations, a model tree, a
 property grid with units, mathematical symbols typeset as mathematics. On 2026-12-23 the
 owner asked for a lightly changed, more refined version with a glass look; it keeps all of the
-above and is in `ui/studio-v3/`. Once the owner chooses between the two, build stage 5a on that one.
+above, is in `ui/studio-v3/`, and was approved the same day. Stage 5a is built on it.
 
 ### Block 6: Autonomous research
 

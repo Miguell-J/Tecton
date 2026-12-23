@@ -32,9 +32,7 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-| Record | Title | Sector | Class |
-| :--- | :--- | :--- | :--- |
-| [DR-0008](math/C-solvers/C4-tolerances/DR-0008-absolute-tolerance.tex) | An absolute tolerance beside the relative one | C4 | M2 |
+None.
 
 ## Decided
 
@@ -47,6 +45,7 @@ A subsector folder is created when its first record is written.
 | [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | alternative B: judge the adjoint solve by the rule of the forward solve; alternative F: measure the Newton target against the initial state of the module | 2026-12-23 |
 | [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | alternative B: relative tolerance 1e-8, acceptance window 1e-7 | 2026-12-23 |
 | [DR-0007](math/B-physics/B4-time-frequency/DR-0007-vibration.tex) | How vibration is computed and optimised | B4 | M2 | alternatives C, E and H; L for sweeps, J for gradients; conditions in section 7 | 2026-12-23 |
+| [DR-0008](math/C-solvers/C4-tolerances/DR-0008-absolute-tolerance.tex) | An absolute tolerance beside the relative one | C4 | M2 | alternative A: absolute tolerances stay zero; alternative C comes back when a study meets the case, or with stage 7c | 2026-12-23 |
 
 Records 0002 to 0006 were confirmed by the owner on 2026-12-23 with the conditions and corrections in
 their section 9.

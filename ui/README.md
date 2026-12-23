@@ -6,8 +6,8 @@ bar.
 
 | Version | File | State |
 | :--- | :--- | :--- |
-| 2 | `prototype/index.html` | approved by the project owner on 2026-12-08 |
-| 3 | `studio-v3/index.html` | asked for by the owner on 2026-12-23, waiting for review |
+| 2 | `prototype/index.html` | approved by the project owner on 2026-12-08; superseded by version 3, kept as history |
+| 3 | `studio-v3/index.html` | asked for and approved by the project owner on 2026-12-23 |
 
 Version 3 is a light change of version 2. It keeps the CAE workbench: model tree, property grid with
 units, technical-drawing annotations, mathematical symbols typeset as mathematics, convergence

@@ -16,7 +16,8 @@
   scales for every physics, with mass, time and frequency; conventions of two dimensions.
 - TEC-ADJ-004: the bounded dense matrix of the coarsest multigrid level is an exception in the text.
 - TEC-ADJ-010: each lost solve is reported with its origin.
-- Evaluation of an absolute tolerance: DR-0008, proposed. Nothing changes until it is decided.
+- Evaluation of an absolute tolerance: DR-0008. Decided by the owner on 2026-12-23, alternative A:
+  absolute tolerances stay zero, so no code changes.
 - DR-0007: the decision and its conditions.
 
 ## What was already true
