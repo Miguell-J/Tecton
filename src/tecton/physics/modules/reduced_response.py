@@ -151,7 +151,8 @@ class ReducedResponse(eqx.Module):
             values = functional(u)
             dependence: Any = None
             if damping is not None:
-                coupled |= {"mass_damping": damping.mass, "stiffness_damping": damping.stiffness}
+                coupled["mass_damping"] = jnp.asarray(damping.mass)
+                coupled["stiffness_damping"] = jnp.asarray(damping.stiffness)
                 # dλ/d ln ζ é a parte imaginária de λ
                 lost = self.eigenvalue(omega, self.ritz)
                 change = self.field(-1j * lost.imag / lost * a)
