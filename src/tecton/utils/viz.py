@@ -152,14 +152,16 @@ def draw_mode(
     color = _plt().get_cmap("Blues")(0.25 + 0.7 * used.mean(axis=1) / top)
     if grid.ndim == 2:
         ax.add_collection(PolyCollection(rest[quads], facecolors="#DEDEE3", edgecolors="none"))
-        ax.add_collection(PolyCollection(moved[quads], facecolors=color, edgecolors=color, linewidths=0.4))
+        ax.add_collection(
+            PolyCollection(moved[quads], facecolors=color, edgecolors=color, linewidths=0.4)
+        )
         ax.set_aspect("equal")
     else:
         ax.add_collection3d(
             Poly3DCollection(moved[quads], facecolors=color, edgecolors="#00000022", linewidths=0.2)
         )
-        ax.set_box_aspect(grid.extent)
-    margin = 1.2 * abs(amplitude) * max(grid.extent)
+        ax.set_box_aspect(grid.extent, zoom=1.35)
+    margin = (1.1 if grid.ndim == 2 else 0.4) * abs(amplitude) * max(grid.extent)
     for axis, lo, hi in zip("xyz", grid.lower, grid.upper, strict=False):
         getattr(ax, f"set_{axis}lim")(lo - margin, hi + margin)
     ax.set_axis_off()
@@ -179,13 +181,13 @@ def animate_mode(
     plt = _plt()
     fig = plt.figure(figsize=(6.4, 4.0))
     ax = fig.add_subplot(projection="3d" if grid.ndim == 3 else None)
+    margin = (0.13 if grid.ndim == 2 else 0.05) * max(grid.extent)
 
     def frame(i: int) -> list[Any]:
         ax.clear()
         phase = float(np.cos(2 * np.pi * i / frames))
         draw_mode(ax, grid, solid, mode, 0.12 * phase)
         for axis, lo, hi in zip("xyz", grid.lower, grid.upper, strict=False):
-            margin = 0.144 * max(grid.extent)
             getattr(ax, f"set_{axis}lim")(lo - margin, hi + margin)
         ax.set_title(title, fontsize=10)
         return []

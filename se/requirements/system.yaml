@@ -815,3 +815,17 @@
     - tests/test_structural_dynamics.py::test_leftover_above_the_mass_cut_is_also_caught
     - tests/test_structural_dynamics.py::test_energy_shares_add_up_and_balance
   status: linked
+
+- id: TEC-VIB-009
+  text: >-
+    A frequency study shall record, at every outer iteration, the frequencies, the number of modes used
+    and the share of energy of each in cells of density below 0.1, and shall not be accepted when the
+    modal result of its final design is not valid.
+  rationale: >-
+    Conditions 4 and 8 of DR-0007: a study that rests on a false mode is marked as not validated.
+  source: "changes/0016-vibration-studies/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_examples_smoke.py::test_vibration_study_is_refused_without_a_valid_modal_result
+    - tests/test_examples_smoke.py::test_example_smoke_pipeline
+  status: linked

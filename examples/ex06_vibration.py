@@ -131,6 +131,7 @@ def plot_dynamics(
 ) -> None:
     """Frequências ao longo do estudo e, no fim, as do modelo contra as da peça sem interface."""
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
 
     ink, blue, orange = "#3A3A44", "#2F5BD0", "#D2600F"
     fig, (left, right) = plt.subplots(1, 2, figsize=(12.5, 4.4), width_ratios=(3, 2))
@@ -175,6 +176,21 @@ def plot_dynamics(
         xlabel="iteração externa", ylabel="frequência angular ω (adimensional)", ylim=(0, None)
     )
     left.set_xlim(1, len(step) * 1.1 + 0.5)
+    left.xaxis.set_major_locator(MaxNLocator(integer=True))
+    # enquanto p sobe e a interface afina, o modelo amolece: as frequências caem sem o projeto piorar
+    still = np.asarray(history["penalty"]) == history["penalty"][-1]
+    still &= np.asarray(history["eps"]) == history["eps"][-1]
+    settled = int(step[still][0])
+    if settled > 1:
+        left.axvspan(1, settled, color="#F1F1F4", zorder=0)
+        left.annotate(
+            "continuação de p e ε",
+            (1, 0),
+            xytext=(5, 6),
+            textcoords="offset points",
+            color="#5A5A66",
+            fontsize=9,
+        )
     left.set_title("Frequências ao longo do estudo", loc="left", fontsize=11)
     left.legend(frameon=False, fontsize=9)
 
@@ -201,7 +217,8 @@ def plot_modes(path: Path, grid: Grid, solid: np.ndarray, modes: np.ndarray, inf
     import matplotlib.pyplot as plt
 
     count = len(modes)
-    fig = plt.figure(figsize=(3.6 * count, 3.4))
+    fig = plt.figure(figsize=(3.6 * count, 2.7))
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.08, top=0.9, wspace=0.02)
     for i in range(count):
         ax = fig.add_subplot(1, count, i + 1, projection="3d" if grid.ndim == 3 else None)
         draw_mode(ax, grid, solid, modes[i])

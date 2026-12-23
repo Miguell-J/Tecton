@@ -7,8 +7,8 @@ function of them with its gradient, and what must be known before trusting them.
 0015, on decision DR-0007.
 
 The problem is `K(rho) x = w^2 M(rho) x`, solved as `M x = mu K x` with `mu = 1/w^2`. Quantities are
-dimensionless (DR-0003, section 9). There is no damping. No structure has been optimised for a
-frequency yet: that is change 0016.
+dimensionless (DR-0003, section 9). There is no damping. Studies that raise a
+frequency: change 0016.
 
 ## Requirement: mass law (TEC-VIB-001)
 
@@ -120,3 +120,19 @@ differ by more than 25 %, and shall not remove any mode.
 - Given the same triangle with 12 % or 30 % of material left in the void
 - When the result is assessed
 - Then no energy share exceeds one half, the ratio to the emptied design is below 0.2, and the result is not valid
+
+## Requirement: frequency studies (TEC-VIB-009)
+
+A frequency study shall record, at every outer iteration, the frequencies, the number of modes used and
+the share of energy of each in leftover material, and shall not be accepted when the modal result of its
+final design is not valid.
+
+### Scenario: a miniature study
+- Given the example of change 0016 on a coarse grid
+- When it runs for three outer iterations
+- Then its history has the three quantities at each of them
+
+### Scenario: a result that is not valid
+- Given a study whose assessment is made impossible to pass
+- When it ends
+- Then the criterion "valid modal result" fails and the study is not accepted

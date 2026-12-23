@@ -90,3 +90,33 @@ def test_drawn_faces_of_solid_cells() -> None:
     assert len(solid_quads(solid)) == 10
     assert len(solid_quads(np.ones((4, 5, 6), bool))) == 2 * (4 * 5 + 5 * 6 + 4 * 6)
     np.testing.assert_array_equal(solid_quads(np.ones((1, 1), bool)), [[0, 2, 3, 1]])
+
+
+@pytest.mark.slow
+def test_vibration_study_is_refused_without_a_valid_modal_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEC-VIB-009: o histórico tem os modos de cada iteração, e um resultado inválido reprova.
+
+    A avaliação é trocada por uma que nunca aprova; nada mais no estudo muda."""
+    common = importlib.import_module("common")
+    ex = importlib.import_module("ex06_vibration")
+    original = ex.StructuralDynamics.assess
+
+    def refuse(*args: Any) -> Any:
+        return original(*args)._replace(valid=np.asarray(False))
+
+    monkeypatch.setattr(ex.StructuralDynamics, "assess", refuse)
+    parser = argparse.ArgumentParser()
+    common.add_common_arguments(parser, {"volume_fraction": 0.4, "out": str(tmp_path)})
+    args = parser.parse_args(["--out", str(tmp_path)])
+    args.dim, args.fixed_mass = 2, 0.5
+    summary = ex.run(args, ex.PRESETS["smoke"], verbose=False)
+    assert summary["acceptance"]["resultado modal válido"] is False
+    assert summary["accepted"] is False
+    history = json.loads((tmp_path / "ex06_history.json").read_text())
+    assert len(history["metrics"]) == ex.PRESETS["smoke"]["outer"]
+    for metrics in history["metrics"]:
+        assert metrics["modes_used"] >= 4
+        assert sum(v > 0 for v in metrics["inverse_squares"]) == metrics["modes_used"]
+        assert len(metrics["void_shares"]) == len(metrics["inverse_squares"])
