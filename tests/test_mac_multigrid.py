@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from tecton.physics.adjoint import tree_dot
+from tecton.physics.adjoint import KrylovConfig, tree_dot
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
 from tecton.utils.grid import Grid
 
@@ -45,12 +45,21 @@ def test_flow_and_implicit_gradient(convection: bool) -> None:
     def bc(x):
         return np.stack([x[..., 1], np.zeros_like(x[..., 0])], axis=-1)
 
+    # os dois pré-condicionadores são comparados a 1e-8, mais apertado que o padrão (DR-0006)
+    method = "gmres" if convection else "minres"
+    krylov = KrylovConfig(method, maxiter=20000, restart=500, rtol=1e-10)
     rho = jnp.full(grid.shape, 0.15)
     direction = jax.random.normal(jax.random.key(3), grid.shape)
     powers = []
     for use_mg in (False, True):
         mod = BrinkmanFlow(
-            grid, viscosity=0.2, boundary_velocity=bc, convection=convection, multigrid=use_mg
+            grid,
+            viscosity=0.2,
+            boundary_velocity=bc,
+            convection=convection,
+            krylov=krylov,
+            newton_rtol=1e-9,
+            multigrid=use_mg,
         )
 
         def objective(density, mod=mod):

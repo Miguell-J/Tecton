@@ -119,6 +119,7 @@ class BrinkmanFlow(PhysicsModule):
     wall_hi: tuple[tuple[jax.Array | None, ...], ...]
     body_force: jax.Array  # (d,) força de corpo uniforme
     krylov: KrylovConfig = eqx.field(static=True)
+    newton_rtol: float | None = eqx.field(static=True)  # None: padrão de SolverConfig
 
     def __init__(
         self,
@@ -131,6 +132,7 @@ class BrinkmanFlow(PhysicsModule):
         body_force: tuple[float, ...] | None = None,
         design_mask: DesignMask | None = None,
         krylov: KrylovConfig | None = None,
+        newton_rtol: float | None = None,
         multigrid: bool = False,
         flux_rtol: float = 1e-9,
         balance_flux: bool = False,
@@ -160,6 +162,7 @@ class BrinkmanFlow(PhysicsModule):
             else KrylovConfig("minres", maxiter=20000)
         )
         self.krylov = krylov if krylov is not None else default
+        self.newton_rtol = newton_rtol
         bf = np.zeros(nd) if body_force is None else np.asarray(body_force, np.float64)
         self.body_force = jnp.asarray(bf, dt)
 
@@ -242,7 +245,12 @@ class BrinkmanFlow(PhysicsModule):
         return self.brinkman(rho, penalty)
 
     def solver_config(self, coupled: Coupled) -> SolverConfig:
-        return SolverConfig(forward=self.krylov, linear=not self.convection, newton_maxiter=30)
+        return SolverConfig(
+            forward=self.krylov,
+            linear=not self.convection,
+            newton_rtol=self.newton_rtol,
+            newton_maxiter=30,
+        )
 
     # -------------------------------------------------------------- operadores
     def _bc_velocity(self, vel: tuple[jax.Array, ...]) -> tuple[jax.Array, ...]:

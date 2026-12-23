@@ -55,9 +55,9 @@ for its derivatives.
 Quantities are dimensionless. A unit system is TBR: to be resolved by the project owner
 before the declarative study file is defined (packaging stage).
 
-Default relative tolerance of a Krylov solve: 1e-10 in float64, 1e-5 in float32.
+Default relative tolerance of a Krylov solve: 1e-8 in float64, 1e-5 in float32 (DR-0006).
 
-Acceptance window (`SolverConfig.newton_rtol`): 1e-9 in float64, 1e-4 in float32. It accepts a
+Acceptance window (`SolverConfig.newton_rtol`): 1e-7 in float64, 1e-4 in float32. It accepts a
 linear forward solve or an adjoint solve whose Krylov method stopped short of its own tolerance,
 relative to the right-hand side, and it is the target of the Newton iteration, relative to the
 residual of `initial_state` (DR-0005).

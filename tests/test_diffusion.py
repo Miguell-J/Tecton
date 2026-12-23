@@ -10,10 +10,14 @@ import numpy as np
 import pytest
 
 from tecton.geom.projection import DesignMask
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.materials import SIMP, Constant
 from tecton.physics.modules.diffusion import Diffusion, boundary_flux_load
 from tecton.utils import fem
 from tecton.utils.grid import Grid
+
+# Soluções exatas e balanços, mais apertados que o padrão de 1e-8 (DR-0006)
+TIGHT = KrylovConfig("cg", rtol=1e-10)
 
 
 def _unit_grid(ndim: int, n: int) -> Grid:
@@ -33,6 +37,7 @@ def test_linear_profile_is_exact_patch_test(ndim: int) -> None:
         dirichlet=lambda x: (x[..., 0] < 1e-12) | (x[..., 0] > 1 - 1e-12),
         dirichlet_value=lambda x: x[..., 0],
         conductivity=Constant(2.5),
+        krylov=TIGHT,
     )
     temp, info = mod.solve(_solid(grid))
     assert bool(info.converged)
@@ -50,6 +55,7 @@ def test_two_material_series_layers_exact(ndim: int, n: int) -> None:
         dirichlet=lambda x: (x[..., 0] < 1e-12) | (x[..., 0] > 1 - 1e-12),
         dirichlet_value=lambda x: (x[..., 0] > 0.5).astype(float),
         conductivity=SIMP(k2, k1, p=1.0),
+        krylov=TIGHT,
     )
     temp, info = mod.solve(rho)
     assert bool(info.converged)
@@ -82,7 +88,11 @@ def test_energy_balance_and_operator_invariants(ndim: int) -> None:
     grid = _unit_grid(ndim, 10 if ndim == 2 else 5)
     rho = jax.random.uniform(jax.random.PRNGKey(0), grid.shape)
     mod = Diffusion(
-        grid, dirichlet=lambda x: x[..., 0] < 1e-12, source=1.7, conductivity=SIMP(1e-3, 1.0)
+        grid,
+        dirichlet=lambda x: x[..., 0] < 1e-12,
+        source=1.7,
+        conductivity=SIMP(1e-3, 1.0),
+        krylov=TIGHT,
     )
     temp, _ = mod.solve(rho)
     reactions = mod.reactions(temp, rho)
@@ -108,7 +118,11 @@ def test_neumann_flux_gives_linear_profile() -> None:
     load = boundary_flux_load(grid, g, axis=0, side="upper")
     np.testing.assert_allclose(load.sum(), g * 1.0)  # ∫_Γ g = g·|Γ|
     mod = Diffusion(
-        grid, dirichlet=lambda x: x[..., 0] < 1e-12, conductivity=Constant(k), nodal_flux=load
+        grid,
+        dirichlet=lambda x: x[..., 0] < 1e-12,
+        conductivity=Constant(k),
+        nodal_flux=load,
+        krylov=TIGHT,
     )
     temp, _ = mod.solve(_solid(grid))
     np.testing.assert_allclose(temp, g * grid.nodes()[..., 0] / k, atol=1e-10)
@@ -136,7 +150,11 @@ def test_design_mask_and_high_contrast_conditioning() -> None:
 def test_advection_coupling_uses_nonsymmetric_solver_and_reduces_to_diffusion() -> None:
     grid = _unit_grid(2, 16)
     mod = Diffusion(
-        grid, dirichlet=grid.boundary_node_mask(), source=1.0, conductivity=Constant(1.0)
+        grid,
+        dirichlet=grid.boundary_node_mask(),
+        source=1.0,
+        conductivity=Constant(1.0),
+        krylov=TIGHT,
     )
     rho = _solid(grid)
     zero_w = jnp.zeros((*grid.shape, 2))

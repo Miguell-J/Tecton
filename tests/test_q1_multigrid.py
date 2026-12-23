@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from tecton.geom.projection import DesignMask
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.materials import SIMP, Constant
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
@@ -30,7 +31,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import mg_prototype as mg
 
 
-def _elastic(multigrid: Any = False, shape: tuple[int, ...] = (16, 8)) -> LinearElasticity:
+def _elastic(
+    multigrid: Any = False,
+    shape: tuple[int, ...] = (16, 8),
+    krylov: KrylovConfig | None = None,
+) -> LinearElasticity:
     nd = len(shape)
     upper = (2.0, 1.0) if nd == 2 else (2.0, 1.0, 1.0)
     grid = Grid(shape, (0.0,) * nd, upper)
@@ -50,17 +55,23 @@ def _elastic(multigrid: Any = False, shape: tuple[int, ...] = (16, 8)) -> Linear
         youngs=SIMP(1e-4, 1.0, 3.0),
         poisson=0.3,
         model="plane_stress" if nd == 2 else None,
+        krylov=krylov,
         multigrid=multigrid,
     )
 
 
-def _diffusion(multigrid: Any = False, shape: tuple[int, ...] = (16, 16)) -> Diffusion:
+def _diffusion(
+    multigrid: Any = False,
+    shape: tuple[int, ...] = (16, 16),
+    krylov: KrylovConfig | None = None,
+) -> Diffusion:
     grid = Grid(shape, (0.0,) * len(shape), (1.0,) * len(shape))
     return Diffusion(
         grid,
         dirichlet=lambda x: np.isclose(x[..., 0], 0.0),
         source=Constant(1.0),
         conductivity=SIMP(1e-3, 1.0, 3.0),
+        krylov=krylov,
         multigrid=multigrid,
     )
 
@@ -72,8 +83,11 @@ def _frame(shape: tuple[int, ...]) -> jax.Array:
     return jnp.asarray(np.where(solid, 1.0, 0.02))
 
 
-def _build(case: str, multigrid: Any, shape: tuple[int, ...]) -> Any:
-    return _elastic(multigrid, shape) if case == "elasticity" else _diffusion(multigrid, shape)
+def _build(
+    case: str, multigrid: Any, shape: tuple[int, ...], krylov: KrylovConfig | None = None
+) -> Any:
+    build = _elastic if case == "elasticity" else _diffusion
+    return build(multigrid, shape, krylov)
 
 
 CASES = [("elasticity", (16, 8)), ("elasticity", (8, 4, 4)), ("diffusion", (16, 16)), ("diffusion", (8, 8, 8))]
@@ -221,7 +235,9 @@ def test_cycle_equals_the_reference_prototype(case: str, shape: tuple[int, ...])
 def test_solve_and_gradient_agree_with_the_diagonal_preconditioner(
     case: str, shape: tuple[int, ...]
 ) -> None:
-    plain, multi = _build(case, False, shape), _build(case, True, shape)
+    # dois solves comparados a 1e-6 com contraste alto: mais apertado que o padrão (DR-0006)
+    tight = KrylovConfig("cg", maxiter=5000, rtol=1e-10)
+    plain, multi = _build(case, False, shape, tight), _build(case, True, shape, tight)
     rho = _frame(shape)
     u_plain, info_plain = plain.solve(rho, penalty=3.0)
     u_multi, info_multi = multi.solve(rho, penalty=3.0)

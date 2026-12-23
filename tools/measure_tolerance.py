@@ -46,7 +46,7 @@ from tecton.physics.adjoint import KrylovConfig, krylov_solve  # noqa: E402
 from tecton.utils.grid import Grid  # noqa: E402
 
 TOLERANCES = (1e-4, 1e-6, 1e-8, 1e-10, 1e-12)
-TODAY = 1e-10
+TODAY = 1e-8  # default since DR-0006
 FLOOR_ITERATIONS = 1500
 FLOOR_ITERATIONS_DIAGONAL = 8000
 STUDIES: dict[str, dict[str, Any]] = {

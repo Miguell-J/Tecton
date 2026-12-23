@@ -311,6 +311,19 @@
     - tests/test_fluid.py::test_navier_stokes_restarted_from_its_own_solution
   status: linked
 
+- id: TEC-ADJ-009
+  text: >-
+    In double precision the default relative tolerance of a Krylov solve, forward or adjoint, shall
+    be 1e-8 and the default acceptance window 1e-7. In single precision they shall be 1e-5 and 1e-4.
+  rationale: >-
+    Nine digits in the gradient are five more than the gradient tests ask for, and the tolerance
+    stays above the point where rounding stops the solver on finer grids.
+  source: "se/decisions/math/C-solvers/C4-tolerances/DR-0006-tolerance.tex, alternative B"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_default_tolerances
+  status: linked
+
 - id: TEC-OPT-001
   text: >-
     The optimiser shall evaluate the Augmented Lagrangian of the mathematical baseline for

@@ -8,12 +8,15 @@ import numpy as np
 import pytest
 
 from tecton.geom.projection import DesignMask
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.materials import SIMP, Constant
 from tecton.physics.modules.diffusion import boundary_flux_load
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.utils.grid import Grid
 
 E, NU = 2.0, 0.3
+# Soluções exatas e balanços, mais apertados que o padrão de 1e-8 (DR-0006)
+TIGHT = KrylovConfig("cg", maxiter=5000, rtol=1e-10)
 
 
 def _box(ndim: int, n: int = 4) -> Grid:
@@ -47,6 +50,7 @@ def test_uniaxial_tension_patch_test_exact(ndim: int, model: str, strain_factor:
         youngs=Constant(E),
         poisson=NU,
         model=model,
+        krylov=TIGHT,
     )
     disp, info = mod.solve(jnp.ones(grid.shape))
     assert bool(info.converged)
@@ -98,6 +102,7 @@ def test_free_thermal_expansion_exact(ndim: int, model: str, factor: float) -> N
         model=model,
         thermal_expansion=alpha,
         reference_temperature=1.0,
+        krylov=TIGHT,
     )
     temp = jnp.full(grid.node_shape, 1.0 + d_t)
     disp, _ = mod.solve(jnp.ones(grid.shape), {"temperature": temp})
@@ -117,7 +122,12 @@ def test_force_balance_with_body_force(ndim: int) -> None:
     g[-1] = -2.0
     point = nodal_point_load(grid, (1.0,) * ndim, (0.5,) + (0.0,) * (ndim - 1))
     mod = LinearElasticity(
-        grid, dirichlet=clamp, loads=point, body_force=tuple(g), youngs=SIMP(1e-3, 1.0)
+        grid,
+        dirichlet=clamp,
+        loads=point,
+        body_force=tuple(g),
+        youngs=SIMP(1e-3, 1.0),
+        krylov=TIGHT,
     )
     rho = jnp.full(grid.shape, 0.8)
     extra = jnp.zeros((*grid.shape, ndim)).at[..., 0].set(0.25)

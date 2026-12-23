@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import jax
 import jax.numpy as jnp
@@ -15,6 +16,15 @@ from tecton.physics.modules.fluid_brinkman import BrinkmanFlow, FlowState
 from tecton.utils.grid import Grid
 
 NU = 0.1
+
+
+def _tight(convection: bool = False) -> dict[str, Any]:
+    """Tolerâncias dos testes que medem divergência ou solução exata; o padrão é 1e-8 (DR-0006)."""
+    if convection:
+        krylov = KrylovConfig("gmres", maxiter=20000, restart=500, rtol=1e-10)
+    else:
+        krylov = KrylovConfig("minres", maxiter=20000, rtol=1e-10)
+    return {"krylov": krylov, "newton_rtol": 1e-9}
 
 
 def _poiseuille_bc(x: np.ndarray) -> np.ndarray:
@@ -30,6 +40,7 @@ def _channel(n: int, convection: bool = False, alpha_max: float = 1e3) -> Brinkm
         boundary_velocity=_poiseuille_bc,
         convection=convection,
         brinkman=Brinkman(alpha_max, q=1.0),
+        **_tight(convection),
     )
 
 
@@ -75,7 +86,13 @@ def test_couette_exact_and_navier_stokes_equals_stokes() -> None:
     rho = jnp.zeros(grid.shape)
     sols = []
     for convection in (False, True):
-        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=couette, convection=convection)
+        mod = BrinkmanFlow(
+            grid,
+            viscosity=NU,
+            boundary_velocity=couette,
+            convection=convection,
+            **_tight(convection),
+        )
         state, info = mod.solve(rho)
         assert bool(info.converged)
         np.testing.assert_allclose(state.velocity[0], grid.face_centers_np(0)[..., 1], atol=1e-9)
@@ -161,7 +178,7 @@ def test_brinkman_obstacle_blocks_flow_and_conserves_mass() -> None:
     assert float(jnp.max(speed[block])) < 0.05 * float(jnp.max(speed[~block]))
     # vazão em cada coluna de faces x igual à de entrada (divergência nula)
     flux = jnp.sum(state.velocity[0], axis=1) * grid.spacing[1]
-    np.testing.assert_allclose(flux, flux[0], rtol=1e-7)  # precisão do solver (rtol 1e-10 global)
+    np.testing.assert_allclose(flux, flux[0], rtol=1e-7)  # precisão do solver (1e-10)
     drag = mod.brinkman_force(state, rho)
     assert float(drag[0]) > 0 and abs(float(drag[1])) < 1e-6 * float(
         drag[0]
@@ -196,7 +213,7 @@ def test_3d_lid_driven_cavity_solves_and_is_divergence_free() -> None:
         out[..., 0] = np.isclose(x[..., 2], 1.0).astype(float)
         return out
 
-    mod = BrinkmanFlow(grid, viscosity=1.0, boundary_velocity=lid)
+    mod = BrinkmanFlow(grid, viscosity=1.0, boundary_velocity=lid, **_tight())
     state, info = mod.solve(jnp.zeros(grid.shape))
     assert bool(info.converged)
     assert float(jnp.max(jnp.abs(mod.divergence(state)))) < 1e-6
@@ -221,6 +238,7 @@ def test_navier_stokes_restarted_from_its_own_solution() -> None:
         boundary_velocity=through_flow,
         convection=True,
         brinkman=Brinkman(200.0, q=1.0),
+        **_tight(True),
     )
     rho = 0.15 + 0.7 * jax.random.uniform(jax.random.PRNGKey(63), grid.shape)
     first, info = mod.solve(rho)
@@ -308,7 +326,9 @@ def test_gradient_body_force_is_balanced_by_pressure() -> None:
         return np.zeros(x.shape)
 
     grid = Grid((12, 8), (0.0, 0.0), (1.5, 1.0))
-    mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=still, body_force=(0.3, -1.0))
+    mod = BrinkmanFlow(
+        grid, viscosity=NU, boundary_velocity=still, body_force=(0.3, -1.0), **_tight()
+    )
     state, info = mod.solve(jnp.zeros(grid.shape))
     assert bool(info.converged)
     np.testing.assert_allclose(state.velocity[0], 0.0, atol=1e-9)
@@ -319,7 +339,7 @@ def test_gradient_body_force_is_balanced_by_pressure() -> None:
     speeds = []
     for n in (8, 16, 32):
         grid = Grid((n, n), (0.0, 0.0), (1.0, 1.0))
-        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=still)
+        mod = BrinkmanFlow(grid, viscosity=NU, boundary_velocity=still, **_tight())
         xc = np.asarray(grid.cell_centers())
         x, y = xc[..., 0], xc[..., 1]
         force = np.stack(  # ∇(sin πx · cos πy)

@@ -3,7 +3,7 @@
 ## Purpose
 
 When a solve is accepted, and how the linear systems of the physics modules are preconditioned.
-Written with changes 0006, 0007 and 0011; the rest of the solver behaviour is described by
+Written with changes 0006, 0007, 0011 and 0012; the rest of the solver behaviour is described by
 requirements TEC-ADJ-001 to 006.
 
 ## Requirement: one rule for the forward and the adjoint solve (TEC-ADJ-007)
@@ -27,6 +27,18 @@ adjoint shall be reported with its iterations and residual. (Decision DR-0005, a
 - Given a forward solver limited to three iterations
 - When the gradient is computed
 - Then neither is finite and no message blames the adjoint
+
+## Requirement: default accuracy of a solve (TEC-ADJ-009)
+
+In double precision the default relative tolerance of a Krylov solve, forward or adjoint, shall be
+1e-8 and the default acceptance window 1e-7. In single precision they shall be 1e-5 and 1e-4.
+(Decision DR-0006, alternative B.) A module accepts its own tolerance through `krylov`, and the flow
+module its own Newton target through `newton_rtol`.
+
+### Scenario: nothing is configured
+- Given a symmetric positive definite system in double precision and a solver with no tolerance given
+- When it is solved
+- Then it is converged with a true residual at most 1e-8 of the right-hand side, in fewer iterations than at 1e-10
 
 ## Requirement: a fixed reference for the Newton target (TEC-ADJ-008)
 

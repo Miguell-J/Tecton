@@ -6,6 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.materials import SIMP
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.transfers import buoyancy_force, cell_gradient, lorentz_force
@@ -55,6 +56,7 @@ def test_cell_flux_of_a_uniform_conductor() -> None:
         dirichlet_value=lambda x: np.where(x[..., 0] < 1e-12, 3.0, 1.0),
         source=0.0,
         conductivity=SIMP(1e-3, 1.0, 1.0),
+        krylov=KrylovConfig("cg", rtol=1e-10),  # solução exata; o padrão é 1e-8 (DR-0006)
     )
     rho = jnp.ones(grid.shape)
     potential, info = module.solve(rho)

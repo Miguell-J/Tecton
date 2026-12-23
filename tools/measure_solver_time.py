@@ -153,7 +153,7 @@ def main() -> int:
         "",
         f"Device `{device}`, JAX {jax.__version__}, {platform.platform()}. One evaluation is the "
         "compliance and its adjoint gradient: one forward and one adjoint solve, conjugate gradients, "
-        f"relative tolerance 1e-10, material exponent {PENALTY:g}. Design: a frame of solid bars in "
+        f"relative tolerance {KrylovConfig().tolerances(np.dtype(np.float64))[0]:.0e}, material exponent {PENALTY:g}. Design: a frame of solid bars in "
         f"near-void material. Times are the best of {args.repeats} calls after the first; the first "
         "call includes compilation.",
         "",

@@ -116,7 +116,7 @@ class KrylovConfig:
     """Configuração de um solver de Krylov (``frozen`` ⇒ hashable/estática para o XLA).
 
     Critério: :math:`\\|\\mathbf b - A\\mathbf x\\| \\le \\max(\\mathrm{rtol}\\,\\|\\mathbf b\\|,\\ \\mathrm{atol})`.
-    ``rtol=None`` usa o padrão do dtype (``1e-10`` em float64, ``1e-5`` em float32).
+    ``rtol=None`` usa o padrão do dtype (``1e-8`` em float64, ``1e-5`` em float32; DR-0006).
     """
 
     method: KrylovMethod = "cg"
@@ -138,7 +138,7 @@ class KrylovConfig:
     def tolerances(self, dtype: np.dtype) -> tuple[float, float]:
         if self.rtol is not None:
             return self.rtol, self.atol
-        return (1e-10 if np.dtype(dtype) == np.float64 else 1e-5), self.atol
+        return (1e-8 if np.dtype(dtype) == np.float64 else 1e-5), self.atol
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,8 @@ class SolverConfig:
     * caso contrário Newton–Krylov (Jacobiano *matrix-free* via ``jax.linearize``);
     * ``adjoint=None`` reutiliza ``forward`` no sistema transposto;
     * ``newton_rtol``: alvo do Newton e janela de aceitação de um solve linear, direto ou
-      adjunto, cujo Krylov não atingiu a própria tolerância (DR-0005);
+      adjunto, cujo Krylov não atingiu a própria tolerância (DR-0005); ``None`` usa ``1e-7`` em
+      float64 e ``1e-4`` em float32 (DR-0006);
     * ``on_failure="nan"`` envenena estado/adjunto não convergidos com NaN.
     """
 
@@ -174,7 +175,7 @@ class SolverConfig:
     def newton_tolerances(self, dtype: np.dtype) -> tuple[float, float]:
         if self.newton_rtol is not None:
             return self.newton_rtol, self.newton_atol
-        return (1e-9 if np.dtype(dtype) == np.float64 else 1e-4), self.newton_atol
+        return (1e-7 if np.dtype(dtype) == np.float64 else 1e-4), self.newton_atol
 
     def with_method(self, method: KrylovMethod) -> SolverConfig:
         adj = None if self.adjoint is None else replace(self.adjoint, method=method)

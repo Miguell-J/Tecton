@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from tecton.physics.adjoint import KrylovConfig
 from tecton.physics.coupler import Coupling, MultiPhysics
 from tecton.physics.materials import SIMP, Brinkman
 from tecton.physics.modules.diffusion import Diffusion
@@ -14,18 +15,27 @@ from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
 from tecton.utils.grid import Grid
 
+# Balanços conferidos a 1e-8 ou menos, mais apertados que o padrão de 1e-8 no resíduo (DR-0006)
+TIGHT = KrylovConfig("cg", maxiter=5000, rtol=1e-10)
+
 
 def _grid() -> Grid:
     return Grid((10, 5), (0.0, 0.0), (2.0, 1.0))
 
 
-def _thermal(grid: Grid) -> Diffusion:
+def _thermal(grid: Grid, krylov: KrylovConfig | None = None) -> Diffusion:
     return Diffusion(
-        grid, dirichlet=lambda x: x[..., 0] < 1e-12, source=1.0, conductivity=SIMP(1e-2, 1.0)
+        grid,
+        dirichlet=lambda x: x[..., 0] < 1e-12,
+        source=1.0,
+        conductivity=SIMP(1e-2, 1.0),
+        krylov=krylov,
     )
 
 
-def _mech(grid: Grid, alpha_t: float = 0.05) -> LinearElasticity:
+def _mech(
+    grid: Grid, alpha_t: float = 0.05, krylov: KrylovConfig | None = None
+) -> LinearElasticity:
     clamp = np.broadcast_to(
         np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 2)
     )
@@ -35,6 +45,7 @@ def _mech(grid: Grid, alpha_t: float = 0.05) -> LinearElasticity:
         loads=nodal_point_load(grid, (2.0, 0.0), (0.0, -0.3)),
         youngs=SIMP(1e-2, 1.0),
         thermal_expansion=alpha_t,
+        krylov=krylov,
     )
 
 
@@ -72,7 +83,7 @@ def test_mode_detection_and_validation() -> None:
 
 def test_cascade_satisfies_monolithic_residual_and_energy_balance() -> None:
     grid = _grid()
-    th, me = _thermal(grid), _mech(grid)
+    th, me = _thermal(grid, TIGHT), _mech(grid, krylov=TIGHT)
     system = MultiPhysics(
         {"thermal": th, "mech": me}, [Coupling("thermal", "mech", "temperature", lambda t, r: t)]
     )
@@ -122,11 +133,17 @@ def test_fluid_structure_force_balance_and_mass_conservation() -> None:
         out[..., 0] = 1.0
         return out
 
-    fluid = BrinkmanFlow(grid, viscosity=0.2, boundary_velocity=bc, brinkman=Brinkman(200.0))
+    fluid = BrinkmanFlow(
+        grid,
+        viscosity=0.2,
+        boundary_velocity=bc,
+        brinkman=Brinkman(200.0),
+        krylov=KrylovConfig("minres", maxiter=20000, rtol=1e-10),
+    )
     clamp = np.broadcast_to(
         np.isclose(grid.nodes_np()[..., 1], 0.0)[..., None], (*grid.node_shape, 2)
     )
-    mech = LinearElasticity(grid, dirichlet=clamp, youngs=SIMP(1e-2, 1.0))
+    mech = LinearElasticity(grid, dirichlet=clamp, youngs=SIMP(1e-2, 1.0), krylov=TIGHT)
     system = MultiPhysics(
         {"fluid": fluid, "mech": mech},
         [Coupling("fluid", "mech", "body_force", lambda s, r: fluid.body_force_on_solid(s, r))],

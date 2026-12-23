@@ -358,7 +358,7 @@ def test_rtol_constants_follow_guardrail() -> None:
 # --------------------------------------------------------------------------- #
 # Escoamento com forças acopladas: Lorentz (condução elétrica → fluido) e empuxo com convecção
 # --------------------------------------------------------------------------- #
-def _electrodes(grid: Grid) -> Diffusion:
+def _electrodes(grid: Grid, krylov: KrylovConfig | None = None) -> Diffusion:
     """Condução elétrica entre dois eletrodos: potencial 1 em x = 0 e 0 em x = L."""
     right = grid.upper[0]
     return Diffusion(
@@ -367,6 +367,7 @@ def _electrodes(grid: Grid) -> Diffusion:
         dirichlet_value=lambda x: np.where(x[..., 0] < 1e-12, 1.0, 0.0),
         source=0.0,
         conductivity=SIMP(1e-2, 1.0, 1.0),
+        krylov=krylov,
     )
 
 
@@ -374,8 +375,14 @@ def test_uniform_current_drives_no_flow_in_a_closed_cavity() -> None:
     """Corrente uniforme num campo uniforme: a força de Lorentz é irrotacional e a pressão a
     equilibra. Verifica a cadeia potencial → corrente → força → escoamento num caso exato."""
     grid = Grid((10, 6), (0.0, 0.0), (2.0, 1.0))
-    electric = _electrodes(grid)
-    fluid = BrinkmanFlow(grid, viscosity=0.2, boundary_velocity=lambda x: np.zeros(x.shape))
+    # caso exato, conferido a 1e-8 ou menos: mais apertado que o padrão (DR-0006)
+    electric = _electrodes(grid, KrylovConfig("cg", rtol=1e-10))
+    fluid = BrinkmanFlow(
+        grid,
+        viscosity=0.2,
+        boundary_velocity=lambda x: np.zeros(x.shape),
+        krylov=KrylovConfig("minres", maxiter=20000, rtol=1e-10),
+    )
     system = MultiPhysics(
         {"electric": electric, "fluid": fluid},
         [

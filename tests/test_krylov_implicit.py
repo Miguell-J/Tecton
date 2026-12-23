@@ -15,6 +15,9 @@ from tecton.physics.adjoint import (
     newton_krylov,
 )
 
+# Comparações com uma solução densa ou exata, mais apertadas que o padrão de 1e-8 (DR-0006)
+TIGHT = 1e-10
+
 
 def _spd(n: int, key: int, cond: float = 1e3) -> jax.Array:
     q, _ = jnp.linalg.qr(jax.random.normal(jax.random.PRNGKey(key), (n, n)))
@@ -32,10 +35,10 @@ def test_krylov_solves_against_dense_reference(method: str) -> None:
     n = 60
     a = _spd(n, 0) if method == "cg" else _nonsym(n, 1)
     b = jax.random.normal(jax.random.PRNGKey(2), (n,))
-    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method=method, restart=20))  # type: ignore[arg-type]
+    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method=method, restart=20, rtol=TIGHT))  # type: ignore[arg-type]
     np.testing.assert_allclose(x, jnp.linalg.solve(a, b), rtol=1e-8, atol=1e-9)
     assert bool(info.converged) and int(info.iterations) > 0
-    assert float(info.residual_norm) <= 1e-10 * float(jnp.linalg.norm(b)) * (1 + 1e-6)
+    assert float(info.residual_norm) <= TIGHT * float(jnp.linalg.norm(b)) * (1 + 1e-6)
 
 
 @pytest.mark.parametrize("method", ["cg", "bicgstab", "gmres"])
@@ -67,7 +70,7 @@ def test_zero_rhs_and_pytree_state(method: str) -> None:
     assert bool(info.converged) and int(info.iterations) == 0
     assert float(jnp.max(jnp.abs(x["u"]))) == 0.0
     b = {"u": jnp.arange(1.0, 7.0), "v": -jnp.ones(4)}
-    x, info = krylov_solve(op, b, KrylovConfig(method=method))  # type: ignore[arg-type]
+    x, info = krylov_solve(op, b, KrylovConfig(method=method, rtol=TIGHT))  # type: ignore[arg-type]
     np.testing.assert_allclose(
         jnp.concatenate([x["u"], x["v"]]),
         jnp.linalg.solve(a, jnp.concatenate([b["u"], b["v"]])),
@@ -86,7 +89,7 @@ def test_minres_symmetric_indefinite_saddle_point() -> None:
     schur = jnp.diag(bmat @ jnp.diag(1.0 / jnp.diag(a)) @ bmat.T)
     prec = jnp.concatenate([1.0 / jnp.diag(a), 1.0 / schur])
     x, info = krylov_solve(
-        lambda v: k @ v, rhs, KrylovConfig("minres", maxiter=2000), diag_inv=prec
+        lambda v: k @ v, rhs, KrylovConfig("minres", rtol=TIGHT, maxiter=2000), diag_inv=prec
     )
     assert bool(info.converged)
     np.testing.assert_allclose(x, jnp.linalg.solve(k, rhs), rtol=1e-7, atol=1e-8)
@@ -109,7 +112,7 @@ def test_cg_detects_indefinite_operator() -> None:
 def test_gmres_lucky_breakdown_exact_in_n_steps() -> None:
     a = _nonsym(7, 7)
     b = jnp.arange(1.0, 8.0)
-    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="gmres", restart=50))
+    x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="gmres", restart=50, rtol=TIGHT))
     assert bool(info.converged) and int(info.iterations) <= 7
     np.testing.assert_allclose(a @ x, b, rtol=1e-9, atol=1e-10)
 
@@ -120,6 +123,22 @@ def test_float32_tolerance_default() -> None:
     x, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="cg"))
     assert x.dtype == jnp.float32 and bool(info.converged)
     assert float(info.residual_norm) <= 1e-5 * float(jnp.linalg.norm(b)) * 1.01
+
+
+def test_default_tolerances() -> None:
+    """DR-0006: 1e-8 no Krylov e 1e-7 na janela em precisão dupla; a simples não mudou."""
+    double, single = np.dtype(np.float64), np.dtype(np.float32)
+    assert KrylovConfig().tolerances(double) == (1e-8, 0.0)
+    assert SolverConfig().newton_tolerances(double) == (1e-7, 0.0)
+    assert KrylovConfig().tolerances(single) == (1e-5, 0.0)
+    assert SolverConfig().newton_tolerances(single) == (1e-4, 0.0)
+    a = _spd(30, 8, cond=1e2)
+    b = jnp.ones(30)
+    _, info = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="cg"))
+    assert bool(info.converged)
+    assert float(info.residual_norm) <= 1e-8 * float(jnp.linalg.norm(b)) * (1 + 1e-6)
+    _, tight = krylov_solve(lambda v: a @ v, b, KrylovConfig(method="cg", rtol=TIGHT))
+    assert int(info.iterations) < int(tight.iterations)  # o padrão para antes
 
 
 # --------------------------------------------------------------------------- #
@@ -141,7 +160,9 @@ def test_implicit_linear_gradient_matches_dense_formula() -> None:
         def res(u: jax.Array, th: jax.Array) -> jax.Array:
             return a_of(th) @ u - jnp.sin(th)
 
-        u, _ = implicit_solve(res, jnp.zeros(n), theta, SolverConfig(KrylovConfig("cg")))
+        u, _ = implicit_solve(
+            res, jnp.zeros(n), theta, SolverConfig(KrylovConfig("cg", rtol=TIGHT))
+        )
         return jnp.dot(c, u)
 
     theta = jnp.linspace(-1.0, 1.0, n)
@@ -161,7 +182,7 @@ def test_implicit_nonlinear_newton_and_closure_capture() -> None:
         def res(u: jax.Array, th: jax.Array) -> jax.Array:
             return u**3 + u - th * s  # `s` vem da closure (tracer externo)
 
-        cfg = SolverConfig(KrylovConfig("gmres"), linear=False)
+        cfg = SolverConfig(KrylovConfig("gmres", rtol=TIGHT), linear=False, newton_rtol=1e-9)
         u, _info = implicit_solve(res, jnp.zeros_like(theta), theta, cfg)
         return u
 
@@ -197,7 +218,8 @@ def test_newton_krylov_reports_iterations() -> None:
     def res(u: jax.Array) -> jax.Array:
         return jnp.tanh(u) + 0.1 * u - 0.5
 
-    u, info = newton_krylov(res, jnp.zeros(5), SolverConfig(KrylovConfig("gmres"), linear=False))
+    cfg = SolverConfig(KrylovConfig("gmres", rtol=TIGHT), linear=False, newton_rtol=1e-9)
+    u, info = newton_krylov(res, jnp.zeros(5), cfg)
     assert bool(info.converged) and int(info.newton_iterations) >= 2
     np.testing.assert_allclose(res(u), 0.0, atol=1e-12)
 
@@ -262,7 +284,7 @@ def test_newton_target_is_measured_against_the_reference_state() -> None:
     def res(u: jax.Array) -> jax.Array:
         return u**3 + u - s
 
-    cfg = SolverConfig(KrylovConfig("gmres"), linear=False)
+    cfg = SolverConfig(KrylovConfig("gmres", rtol=TIGHT), linear=False, newton_rtol=1e-9)
     rest = jnp.zeros(3)
     u, cold = newton_krylov(res, rest, cfg)
     same, info = newton_krylov(res, rest, cfg, u_ref=rest)
