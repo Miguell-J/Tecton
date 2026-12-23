@@ -28,4 +28,5 @@ __all__ = [
     "boundary_flux_load",
     "box_mass",
     "nodal_point_load",
+    "reduce_response",
 ]
