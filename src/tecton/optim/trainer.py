@@ -287,12 +287,15 @@ class Trainer:
             "grad_norm": gnorm,
             "non_finite": _nonfinite_report(ev),
             "tau": float(self.al_state.tau),
+            # perda finita ⇒ o estado foi aceito e só o gradiente (solve adjunto) se perdeu
+            "lost": "gradient" if math.isfinite(loss) else "state",
         }
         msg = (
             f"[trainer] valor não finito no laço externo k={k}, passo interno i={i}: "
             f"L_A={loss}, ‖∇L_A‖={gnorm}; campos não finitos: {list(details['non_finite']) or 'gradiente'}. "
             "Possíveis causas: divergência da otimização (reduza learning_rate / ative grad_clip_norm), "
-            "falha de convergência de um solver (estado/adjunto envenenado com NaN), "
+            "falha de convergência de um solver (estado/adjunto envenenado com NaN; o aviso impresso "
+            "acima diz se foi o solve direto, o Newton, o acoplamento ou o adjunto), "
             "ou ε/penalidade fora de faixa."
         )
         if self.schedule is None:

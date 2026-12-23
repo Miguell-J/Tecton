@@ -27,6 +27,8 @@ the problem being solved.
 
 ### Added
 
+- A lost solve says which one it was: linear, Newton, coupling, adjoint or coupled adjoint. The error of
+  the training loop says whether the state or only the gradient was lost. (Change 0014.)
 - Coupling transfers `cell_gradient`, `lorentz_force`, `buoyancy_force` and `Diffusion.cell_flux`,
   with verification of the flow module under drag, body forces, Lorentz force and natural
   convection. (Change 0010.)

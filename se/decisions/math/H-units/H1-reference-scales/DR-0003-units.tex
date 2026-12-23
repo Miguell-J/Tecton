@@ -193,4 +193,69 @@ Any of the three can be reopened with a new record.
         load or the stiffness is changed.
 \end{itemize}
 
+\drrevision{2026-12-23}
+
+Alternative B stands: the core of the engine computes with dimensionless numbers.
+
+\subsection*{9.1 SI only, and a test in millimetres}
+
+Section 7 says that the study file accepts SI values only. Section 8 asks for a test that ``the
+same study written in metres and in millimetres gives the same design''. The two contradict each
+other: a file cannot be written in millimetres. The test that was meant, and the one that exists, is
+one of \emph{similarity}, with every file in SI:
+\begin{itemize}
+  \item Two studies whose data differ only by a change of scale (a part a thousand times larger,
+        stiffer and more loaded) are the same dimensionless problem.
+  \item The inputs of the solver are equal bit for bit only when the divisions by the scales are
+        exact, as for ratios of integers. For an arbitrary conversion factor, such as
+        $0.0254$, they are equal up to rounding, and the test asks for a relative $10^{-12}$.
+  \item Complete designs are not compared in the second case. An optimisation amplifies a change in
+        the last digit into a visibly different design of equal quality (risk R-12), so equality of
+        designs is not a property the engine has or promises.
+\end{itemize}
+
+\subsection*{9.2 Reference scales of each quantity}
+
+$L$ is the shortest side of the domain, $d$ the dimension. A dimensionless number is the physical
+value divided by its scale.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+  \toprule
+  Physics & Quantity & Scale & Remark \\
+  \midrule
+  Elasticity & stiffness, load & $E^{\ast}$, $F^{\ast}$ & solid modulus; largest load \\
+  & displacement & $U = F^{\ast}/(E^{\ast}L^{d-2})$ & section 4.1 \\
+  & energy, compliance & $F^{\ast}U$ & \\
+  & stress & $F^{\ast}/L^{d-1}$ & \\
+  Dynamics & mass density & $\varrho^{\ast}$ & density of the solid \\
+  & mass & $\varrho^{\ast}L^{d}$ & also for a mass attached to the part \\
+  & time & $T^{\ast} = L\sqrt{\varrho^{\ast}/E^{\ast}}$ & time of a wave across $L$, up to a factor \\
+  & angular frequency & $1/T^{\ast}$ & $\omega = \hat\omega/T^{\ast}$; in hertz, $\omega/2\pi$ \\
+  & damping coefficient & $E^{\ast}L^{d-2}T^{\ast}$ & reserved; no damping exists yet \\
+  Diffusion & conductivity, source & $k^{\ast}$, $q^{\ast}$ & solid conductivity; largest source \\
+  & temperature & $q^{\ast}L^{2}/k^{\ast}$ & \\
+  Flow & velocity & $V^{\ast}$ & largest prescribed velocity \\
+  & pressure & $\varrho_f (V^{\ast})^{2}$ & the module takes unit fluid density \\
+  & viscosity & $\varrho_f V^{\ast} L$ & its dimensionless value is $1/\mathrm{Re}$ \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+The scales of dynamics follow from $\hat K\hat\varphi = \hat\omega^{2}\hat M\hat\varphi$ with
+$K = E^{\ast}L^{d-2}\hat K$ and $M = \varrho^{\ast}L^{d}\hat M$, which gives
+$\omega^{2} = \hat\omega^{2}E^{\ast}/(\varrho^{\ast}L^{2})$. The load does not enter: natural
+frequencies do not depend on it. The rows for diffusion and flow document the convention; the study
+file does not apply them yet, because it covers elasticity only. How to choose the scales of a coupled
+study remains open (section 5).
+
+\subsection*{9.3 Two dimensions: thickness, force and mass}
+
+Every extensive quantity of a two-dimensional problem is \emph{per unit of thickness}: force in N/m,
+mass in kg/m, compliance and energy in J/m. For a real plate of thickness $t$ (plane stress), divide the
+total load and any attached mass by $t$ before writing them; displacements, stresses and frequencies
+are then those of the plate, and $t$ appears nowhere else. An attached mass that is not divided by $t$
+gives a wrong frequency without any other sign. In plane strain the problem is a slice of unit
+thickness of a long body.
+
 \end{document}

@@ -42,7 +42,9 @@ dimensions, `z`.
 
 #### 3.1.4 Engineering units, tolerances and conversion
 
-Every value is SI: metres, pascals, newtons. In two dimensions a force is per metre of thickness.
+Every value is SI: metres, pascals, newtons. No other unit is accepted. In two dimensions a force is per
+metre of thickness: divide the total load of a plate by its thickness before writing it (DR-0003,
+section 9.3).
 
 By DR-0003, alternative B, the reference scales are taken from the study and cannot be
 overridden: the length is the shortest side of the domain, the stiffness is the Young's modulus

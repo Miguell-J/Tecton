@@ -52,8 +52,9 @@ for its derivatives.
 
 #### 3.1.4 Engineering units, tolerances and conversion
 
-Quantities are dimensionless. A unit system is TBR: to be resolved by the project owner
-before the declarative study file is defined (packaging stage).
+Quantities are dimensionless. The reference scales of each quantity, and the conventions of two
+dimensions (force, mass and energy per unit of thickness), are in DR-0003, section 9. The study file
+(ICD-003) converts from SI.
 
 Default relative tolerance of a Krylov solve: 1e-8 in float64, 1e-5 in float32 (DR-0006).
 

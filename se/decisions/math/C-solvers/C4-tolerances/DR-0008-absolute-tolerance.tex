@@ -1,0 +1,96 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0008}
+\drtitle{An absolute tolerance beside the relative one}
+\drsector{C. Linear and nonlinear solvers}
+\drsubsector{C4. Tolerances and failure}
+\drclass{M2 (formulation) for alternatives B and C}
+\drstatus{proposed}
+\drdate{2026-12-23}
+\drrequirements{TEC-ADJ-005, TEC-ADJ-008}
+
+\begin{document}
+\drheader
+
+\drplain
+
+Every solve stops when its error has become small \emph{compared with something}: the load, or the error
+of a starting guess. That works at any size of the problem. It breaks in one situation: when the thing
+compared with is itself zero, or so small that it is only rounding. ``A hundred million times smaller
+than nothing'' cannot be reached, and a perfectly good answer is refused.
+
+The project owner asked for this to be evaluated when revising DR-0005. The evaluation found one place
+where it can happen, a nonlinear problem whose resting state is already the solution. The run then
+stops with a message. No wrong number is ever returned, so this is a nuisance and not a danger.
+
+The question is whether to keep stopping, or to accept an error below some absolute size. The second
+needs somebody to say what size is ``nothing''.
+
+\drcontext
+
+\begin{itemize}
+  \item A linear solve, forward or adjoint, is judged relative to its right-hand side. If that is zero
+        the solution is zero and is accepted. If it is tiny the solution is tiny in proportion and the
+        rule keeps its meaning. Both are tested (\code{test_zero_and_tiny_right_hand_sides}).
+  \item A Newton iteration is judged relative to the residual of the initial state of the module
+        (DR-0005, F). If that state solves the problem up to rounding, the target lies below rounding.
+        Tested: the state is refused (\code{test_newton_reference_that_already_solves_the_problem}).
+  \item Absolute tolerances exist in the configuration and are zero by default
+        (\code{KrylovConfig.atol}, \code{SolverConfig.newton_atol}).
+  \item Only the flow with its convective term is nonlinear today. Large deformation (stage 7c) will be.
+        No study made so far has met the case.
+\end{itemize}
+
+\dralternatives
+
+\alternative{A}{Keep zero as the default}
+The case stops the run with a message that names Newton. A caller who knows the size of the problem sets
+\code{newton_atol}.
+
+\alternative{B}{A fixed small number}
+For example $10^{-14}$ for the norm of the residual. Simple. It has a meaning only because the core
+computes with dimensionless numbers (DR-0003), and even there the norm of a residual grows with the
+number of cells.
+
+\alternative{C}{The rounding error of the residual itself}
+Accept when $\norm{\Res(\state)} \le c\,\epsilon_{\mathrm{mach}}\,(\norm{A\state} + \norm{\mathbf f})$, with
+$A$ the Jacobian and $c$ about $100$. It needs no choice of size: it says ``as good as the arithmetic
+allows''. It costs one product with the Jacobian, only when the relative rule has failed.
+
+\drmathematics
+
+Let $\eta$ be the rounding error with which the residual is computed. A rule
+$\norm{\Res} \le \rtol\,\norm{\Res_{\mathrm{ref}}}$ can be met only if
+$\rtol\,\norm{\Res_{\mathrm{ref}}} \ge \eta$. With $\eta \approx \epsilon_{\mathrm{mach}}\norm{A}\norm{\state}$ and
+$\rtol = 10^{-7}$, it fails when the reference residual is below about
+$2\times 10^{-9}\,\norm{A}\norm{\state}$, that is, when the initial state is already right to eight or
+nine digits.
+
+Rule C is a bound on the normwise backward error: a state that meets it is the exact solution of a
+problem whose data differ from the given ones by $c\,\epsilon_{\mathrm{mach}}$ relative. Nothing better can
+be asked of the arithmetic. Rule B has no such reading.
+
+\drunknowns
+
+\begin{itemize}
+  \item Whether the case occurs in a real study. It has not so far.
+  \item The constant $c$ for the operators of the engine.
+\end{itemize}
+
+\drrecommendation
+
+\textbf{Alternative A for now, and C when the first study meets the case} or when stage 7c opens. The
+failure is loud, rare and has a remedy in the configuration. B is not recommended: its number would mean
+something different on every grid.
+
+\drdecision
+
+Pending.
+
+\drverification
+
+If C is chosen: the test named in section 2 becomes one in which the state is accepted; a test in which a
+residual a thousand times above rounding is still refused; the baseline tests unchanged.
+
+\end{document}

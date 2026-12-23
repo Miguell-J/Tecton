@@ -28,6 +28,22 @@ adjoint shall be reported with its iterations and residual. (Decision DR-0005, a
 - When the gradient is computed
 - Then neither is finite and no message blames the adjoint
 
+## Requirement: a lost solve names its origin (TEC-ADJ-010)
+
+A solve that is lost shall be reported with its origin: linear forward solve, Newton iteration, fixed
+point between modules, adjoint of one module, or adjoint of the coupled system. (Decision DR-0005,
+section 9.)
+
+### Scenario: five ways to lose a solve
+- Given a solve of each kind limited so that it cannot converge
+- When it is made
+- Then the result is not finite and exactly one message names the kind, with its iterations and residual
+
+### Scenario: inside a study
+- Given a study whose state, or whose gradient alone, is lost
+- When the training loop stops
+- Then the error says which of the two it was
+
 ## Requirement: default accuracy of a solve (TEC-ADJ-009)
 
 In double precision the default relative tolerance of a Krylov solve, forward or adjoint, shall be

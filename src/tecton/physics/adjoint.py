@@ -32,6 +32,8 @@ Implementação
 * O solve direto e o adjunto são aceitos pela mesma regra (DR-0005, alternativa B): o Krylov
   convergiu, ou o resíduo verdadeiro está dentro da janela ``newton_rtol``. O alvo do Newton é
   medido contra um estado de referência fixo, não contra o ponto de partida (alternativa F).
+* Uma falha é relatada com a sua origem: solve direto linear, Newton, ponto fixo do acoplamento,
+  adjunto de um módulo ou adjunto do sistema acoplado.
 """
 
 from __future__ import annotations
@@ -564,8 +566,39 @@ def _poison(flag: jax.Array, tree: PyTree, cfg: SolverConfig) -> PyTree:
     return _tm(lambda a: jnp.where(flag, a, jnp.nan), tree)
 
 
+def _report_lost_forward(info: SolveInfo, coupled: bool, cfg: SolverConfig) -> None:
+    """Avisa que o estado se perdeu e em que solve: linear, Newton ou ponto fixo entre módulos."""
+    if cfg.on_failure == "ignore":
+        return
+    if coupled:
+        text = "[acoplamento] o ponto fixo entre módulos não convergiu: {n} varreduras, "
+    elif cfg.linear:
+        text = "[solve direto] o solve linear do estado não convergiu: "
+    else:
+        text = "[Newton] a iteração não atingiu o alvo: {n} passos, "
+    text += "{k} iterações de Krylov, ‖R‖ = {r:.2e}; o estado é NaN"
+
+    def warn(krylov: jax.Array, outer: jax.Array, residual: jax.Array) -> None:
+        values = {"k": krylov, "r": residual} | ({} if cfg.linear and not coupled else {"n": outer})
+        jax.debug.print(text, **values)
+
+    jax.lax.cond(
+        ~info.converged,
+        warn,
+        lambda krylov, outer, residual: None,
+        info.krylov_iterations,
+        info.newton_iterations,
+        info.residual_norm,
+    )
+
+
 def _report_lost_adjoint(
-    ok: jax.Array, u: PyTree, info: KrylovInfo, rhs_norm: jax.Array, cfg: SolverConfig
+    ok: jax.Array,
+    u: PyTree,
+    info: KrylovInfo,
+    rhs_norm: jax.Array,
+    coupled: bool,
+    cfg: SolverConfig,
 ) -> None:
     """Avisa quando só o adjunto se perdeu (estado finito), com iterações e resíduo.
 
@@ -573,10 +606,11 @@ def _report_lost_adjoint(
     chega ao chamador apenas como NaN."""
     if cfg.on_failure == "ignore":
         return
+    tag = "[adjunto acoplado]" if coupled else "[adjunto]"
 
     def warn(iterations: jax.Array, relative: jax.Array) -> None:
         jax.debug.print(
-            "[adjunto] o estado convergiu, mas o solve adjunto não: {k} iterações, "
+            tag + " o estado convergiu, mas o solve adjunto não: {k} iterações, "
             "resíduo relativo {r:.2e}; o gradiente é NaN",
             k=iterations,
             r=relative,
@@ -614,6 +648,7 @@ def _forward_solve(
         u, info = newton_krylov(res_fn, u0, cfg, _diag(precond, params, pc), u_ref)
     else:
         u, info = forward(u0, params, *fc)
+    _report_lost_forward(info, forward is not None, cfg)
     return _poison(info.converged, u, cfg), info
 
 
@@ -644,7 +679,7 @@ def _implicit_bwd(residual, precond, forward, cfg, saved, cotangents):  # type: 
     rhs_norm = tree_norm(rhs)
     ok = ainfo.converged | (ainfo.residual_norm <= window * rhs_norm)
     ok = ok & jnp.isfinite(ainfo.residual_norm)
-    _report_lost_adjoint(ok, u, ainfo, rhs_norm, cfg)
+    _report_lost_adjoint(ok, u, ainfo, rhs_norm, forward is not None, cfg)
     psi = _poison(ok, psi, cfg)
     # Ψ^T ∂R/∂π — Ref: Eq. (adjoint_grad) (o termo explícito ∂L/∂π é somado pelo AD externo)
     _, vjp_p = jax.vjp(lambda p, c: residual(u, p, *c), params, rc)

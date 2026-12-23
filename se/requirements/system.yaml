@@ -237,9 +237,11 @@
 - id: TEC-ADJ-004
   text: >-
     Linear operators on the solve path shall be applied matrix-free; no matrix with one row
-    per degree of freedom shall be assembled.
+    per degree of freedom of the study grid shall be assembled. The one exception is a dense matrix
+    of the coarsest level of a preconditioner, of at most 3 000 unknowns whatever the size of the
+    grid.
   rationale: Assembled matrices do not fit a 16 GB GPU in 3D.
-  source: "CLAUDE.md, section 3.2"
+  source: "CLAUDE.md, section 3.2; exception by DR-0004, section 9 (project owner, 2026-12-23)"
   method: inspection
   evidence:
     - src/tecton/physics/adjoint.py
@@ -249,10 +251,8 @@
     The PDE solve path complies. The optional spectral connectivity constraint
     (src/tecton/geom/spectral.py) assembles a sparse Laplacian and factorises it on the CPU at every
     evaluation. Removing the deviation changes how the eigenvalue is computed and is a
-    mathematical decision (see se/decisions/README.md, candidate DR-C05). Second deviation,
-    by decision DR-0004: the multigrid cycle factorises a dense matrix of its coarsest level,
-    limited to 3 000 unknowns whatever the size of the problem. Whether the requirement should be
-    reworded to state its purpose (the memory budget) is open with the project owner.
+    mathematical decision (see se/decisions/README.md, candidate DR-C05). The dense matrix of the
+    coarsest multigrid level, a second deviation until 2026-12-23, is now an exception in the text.
 
 - id: TEC-ADJ-005
   text: >-
@@ -322,6 +322,20 @@
   method: test
   evidence:
     - tests/test_krylov_implicit.py::test_default_tolerances
+  status: linked
+
+- id: TEC-ADJ-010
+  text: >-
+    A solve that is lost shall be reported with its origin: linear forward solve, Newton iteration,
+    fixed point between modules, adjoint of one module, or adjoint of the coupled system.
+  rationale: >-
+    All of them reach the caller as NaN. The remedy differs from one to the other.
+  source: "se/decisions/math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex, section 9"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_each_lost_solve_is_reported_with_its_origin
+    - tests/test_krylov_implicit.py::test_adjoint_beyond_the_window_is_lost_and_reported
+    - tests/test_trainer.py::test_lost_state_is_told_from_a_lost_gradient
   status: linked
 
 - id: TEC-OPT-001

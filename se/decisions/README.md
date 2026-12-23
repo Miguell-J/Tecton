@@ -4,7 +4,9 @@ A decision record states a choice, the alternatives that were considered and wha
 each (NASA/SP-2016-6105, section 6.8, Decision Analysis). Every change of class M1 or M2
 needs one, approved by the project owner, before it is merged (SEMP section 5.5).
 
-A record is never edited after approval; a later decision supersedes it with a new record.
+The body of a record is never rewritten after approval; a later decision supersedes it with a new
+record. The one addition allowed is a dated section 9, "Revision ordered by the project owner",
+appended when the owner confirms a decision with conditions or corrections (first used on 2026-12-23).
 
 - **Organisational records (M0)** are Markdown files in this folder. Copy
   [`TEMPLATE.md`](TEMPLATE.md) to `DR-NNNN-short-title.md`.
@@ -32,7 +34,7 @@ A subsector folder is created when its first record is written.
 
 | Record | Title | Sector | Class |
 | :--- | :--- | :--- | :--- |
-| [DR-0007](math/B-physics/B4-time-frequency/DR-0007-vibration.tex) | How vibration is computed and optimised | B4 | M2 |
+| [DR-0008](math/C-solvers/C4-tolerances/DR-0008-absolute-tolerance.tex) | An absolute tolerance beside the relative one | C4 | M2 |
 
 ## Decided
 
@@ -44,6 +46,10 @@ A subsector folder is created when its first record is written.
 | [DR-0004](math/C-solvers/C2-preconditioning/DR-0004-multigrid.tex) | A multigrid preconditioner for elasticity and diffusion | C2 | M1 | alternative B: rediscretised coarse problems; the three points of section 6 as recommended, see section 7 | 2026-12-09 |
 | [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | alternative B: judge the adjoint solve by the rule of the forward solve; alternative F: measure the Newton target against the initial state of the module | 2026-12-23 |
 | [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | alternative B: relative tolerance 1e-8, acceptance window 1e-7 | 2026-12-23 |
+| [DR-0007](math/B-physics/B4-time-frequency/DR-0007-vibration.tex) | How vibration is computed and optimised | B4 | M2 | alternatives C, E and H; L for sweeps, J for gradients; conditions in section 7 | 2026-12-23 |
+
+Records 0002 to 0006 were confirmed by the owner on 2026-12-23 with the conditions and corrections in
+their section 9.
 
 ## Candidates
 

@@ -6,7 +6,8 @@
 \drsector{B. Physics}
 \drsubsector{B4. Time and frequency}
 \drclass{M2 (formulation)}
-\drstatus{proposed}
+\drstatus{approved: alternatives C, E, H, and L with J}
+\drapproval{Project owner, 2026-12-23}
 \drdate{2026-12-23}
 \drrequirements{new requirements TEC-VIB-001 onwards; no existing one}
 
@@ -254,7 +255,43 @@ weighs nothing. The first example will therefore carry a fixed mass, as a bracke
 
 \drdecision
 
-Pending.
+Decided by the project owner on 2026-12-23, on the recommendations of section 6:
+\begin{itemize}
+  \item \textbf{C}: natural frequencies and harmonic response, natural frequencies first;
+  \item \textbf{E}: the mass cut below $0.1$, with SIMP kept for the stiffness;
+  \item \textbf{H}: one differentiable aggregate of the inverse squared frequencies, four modes and
+        $P = 8$ to begin with;
+  \item \textbf{L} for figures and sweeps over frequency, \textbf{J} wherever a gradient is computed.
+\end{itemize}
+\textbf{G} stays a candidate, to be brought back if E proves systematically insufficient.
+
+Conditions set with the decision:
+\begin{enumerate}
+  \item \emph{Structure.} Dynamics has the form
+        $M(\rho)\ddot{\mathbf u} + C(\rho)\dot{\mathbf u} + K(\rho)\mathbf u = \mathbf f(t)$. No damping is
+        needed now, and adding it later must not require rebuilding the core. The static modules are
+        not changed without need.
+  \item \emph{Eigenvalue solver.} It checks the normalised residual of each pair and the orthogonality
+        of the modes, treats a semidefinite mass consistently, detects equal and nearly equal values,
+        and reports failure to converge.
+  \item \emph{Number of modes.} Four is not assumed to be enough. When the last mode considered belongs
+        to a group of equal or close values, more modes are computed until the group is complete.
+  \item \emph{False modes.} The mass cut is not assumed to remove them all. No eigenvalue is dropped in
+        silence. If a false mode affects the objective or a constraint, the study is marked as not
+        validated.
+  \item \emph{Gradient.} Independent of rotations inside a group of equal frequencies; checked against
+        finite differences; memory independent of the number of iterations. The aggregate frequency
+        stays at or below the lowest one.
+  \item \emph{Harmonic response} only after the modal analysis is validated and one complete
+        optimisation study has been made. Singular or nearly singular systems at a resonance are
+        treated explicitly.
+  \item \emph{Projection.} The residual of the full system is reported for every approximate response,
+        frequencies outside the reliable range are detected, and a smaller system is not reported as a
+        measured acceleration of the whole.
+  \item \emph{Evidence.} Complete studies over several seeds, in two and three dimensions, before any
+        capability is declared.
+\end{enumerate}
+Implemented by changes 0015 to 0019, in the order of \code{se/ROADMAP.md}, stage 7a.
 
 \drverification
 

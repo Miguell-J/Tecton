@@ -3,7 +3,7 @@
 | | |
 | :--- | :--- |
 | Class | M0 (neutral): a tool outside the engine and a decision record |
-| Status | in progress |
+| Status | accepted 2026-12-23 |
 | Opened | 2026-12-23 |
 | Requested by | Project owner, 2026-12-23: what is not possible yet has to become possible (ConOps, NGO-6; roadmap, stage 7a) |
 | Prepares | [DR-0007](../../se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex) |

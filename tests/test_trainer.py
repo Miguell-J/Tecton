@@ -62,6 +62,21 @@ def test_lost_adjoint_stops_the_run_and_names_the_gradient() -> None:
         Trainer(problem, _Vec(jnp.ones(8)), cfg).run()
     assert np.isfinite(info.value.details["loss"])
     assert not np.isfinite(info.value.details["grad_norm"])
+    assert info.value.details["lost"] == "gradient"
+
+
+def test_lost_state_is_told_from_a_lost_gradient() -> None:
+    diag = jnp.linspace(1.0, 100.0, 8)
+    solver = SolverConfig(KrylovConfig("cg", maxiter=1))
+
+    def problem(model: _Vec, cont, key) -> Evaluation:  # type: ignore[no-untyped-def]
+        u, _ = implicit_solve(lambda v, th: diag * v - th, jnp.zeros(8), model.x, solver)
+        return Evaluation(jnp.sum((u - 1.0) ** 2), jnp.zeros(0), jnp.zeros(0), {"u0": u[0]})
+
+    cfg = TrainerConfig(outer_iterations=1, inner_steps=2, learning_rate=0.05, verbose=False)
+    with pytest.raises(NonFiniteError) as info:
+        Trainer(problem, _Vec(jnp.ones(8)), cfg).run()
+    assert info.value.details["lost"] == "state" and "u0" in info.value.details["non_finite"]
 
 
 def test_checkpoint_roundtrip_and_resume(tmp_path: Path) -> None:

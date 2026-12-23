@@ -9,6 +9,7 @@ import pytest
 
 from tecton.physics.adjoint import (
     KrylovConfig,
+    SolveInfo,
     SolverConfig,
     implicit_solve,
     krylov_solve,
@@ -274,7 +275,84 @@ def test_adjoint_beyond_the_window_is_lost_and_reported(capsys: pytest.CaptureFi
     value, grad = jax.value_and_grad(_linear_objective(a, c, SolverConfig(short)))(jnp.ones(n))
     jax.effects_barrier()
     assert bool(jnp.isnan(value)) and bool(jnp.all(jnp.isnan(grad)))
-    assert "[adjunto]" not in capsys.readouterr().out  # o estado é que se perdeu
+    out = capsys.readouterr().out
+    assert "[adjunto]" not in out and "[solve direto]" in out  # o estado é que se perdeu
+
+
+def test_each_lost_solve_is_reported_with_its_origin(capsys: pytest.CaptureFixture[str]) -> None:
+    """Newton, ponto fixo entre módulos e adjunto acoplado têm avisos próprios (DR-0005, §9.3)."""
+    cfg = SolverConfig(KrylovConfig("gmres"), linear=False, newton_maxiter=5)
+    u, info = implicit_solve(lambda v, p: v**2 + p, jnp.array([0.7]), jnp.ones(1), cfg)
+    jax.effects_barrier()
+    assert not bool(info.converged) and bool(jnp.isnan(u[0]))
+    out = capsys.readouterr().out
+    assert "[Newton]" in out and "5 passos" in out and "[solve direto]" not in out
+
+    a, b = _spd(40, 14), jnp.ones(40)
+
+    def objective(p: jax.Array, converged: bool) -> jax.Array:
+        def forward(u0: jax.Array, prm: jax.Array) -> tuple[jax.Array, SolveInfo]:
+            x = jnp.linalg.solve(a, prm)
+            count = jnp.asarray(7, jnp.int32)
+            return x, SolveInfo(count, count, jnp.linalg.norm(a @ x - prm), jnp.asarray(converged))
+
+        short = SolverConfig(KrylovConfig("cg", maxiter=2), linear=False)
+        x, _ = implicit_solve(lambda v, prm: a @ v - prm, jnp.zeros(40), p, short, forward=forward)
+        return jnp.sum(x**2)
+
+    assert bool(jnp.isnan(objective(b, False)))
+    jax.effects_barrier()
+    out = capsys.readouterr().out
+    assert "[acoplamento]" in out and "7 varreduras" in out
+
+    value, grad = jax.value_and_grad(objective)(b, True)
+    jax.effects_barrier()
+    assert bool(jnp.isfinite(value)) and bool(jnp.all(jnp.isnan(grad)))
+    out = capsys.readouterr().out
+    assert "[adjunto acoplado]" in out and "[acoplamento]" not in out
+
+
+def test_zero_and_tiny_right_hand_sides() -> None:
+    """Regra relativa com referência nula ou minúscula (DR-0005, §9.2): os solves lineares, direto
+    e adjunto, não têm problema, porque a solução acompanha o lado direito."""
+    a = _spd(20, 15)
+    c = jnp.arange(1.0, 21.0)
+
+    def solve(p: jax.Array) -> tuple[jax.Array, SolveInfo]:
+        return implicit_solve(lambda v, prm: a @ v - prm, jnp.zeros(20), p, SolverConfig())
+
+    u, info = solve(jnp.zeros(20))
+    assert bool(info.converged) and int(info.krylov_iterations) == 0
+    np.testing.assert_array_equal(u, jnp.zeros(20))
+    grad = jax.grad(lambda p: jnp.sum(solve(p)[0] ** 2))(jnp.zeros(20))  # adjunto com lado direito 0
+    np.testing.assert_array_equal(grad, jnp.zeros(20))
+
+    tiny, info = solve(1e-40 * c)
+    assert bool(info.converged)
+    np.testing.assert_allclose(tiny * 1e40, solve(c)[0], rtol=1e-6)
+
+
+def test_newton_reference_that_already_solves_the_problem() -> None:
+    """O caso que uma tolerância absoluta resolveria: a referência só tem arredondamento, o alvo
+    fica abaixo dele e um estado correto é recusado, com aviso; nunca é aceito um estado errado."""
+    s = jax.random.normal(jax.random.PRNGKey(16), (50,))
+
+    def res(u: jax.Array) -> jax.Array:
+        return u**3 + u - s
+
+    exact = jnp.zeros(50)
+    for _ in range(60):
+        exact = exact - res(exact) / (3.0 * exact**2 + 1.0)
+    floor = float(jnp.linalg.norm(res(exact)))
+    assert 0.0 < floor < 1e-14  # a referência é só arredondamento
+
+    relative = SolverConfig(KrylovConfig("gmres", rtol=TIGHT), linear=False)
+    _, info = newton_krylov(res, exact, relative)
+    assert not bool(info.converged)
+    absolute = SolverConfig(KrylovConfig("gmres", rtol=TIGHT), linear=False, newton_atol=1e-12)
+    again, info = newton_krylov(res, exact, absolute)
+    assert bool(info.converged) and int(info.newton_iterations) == 0
+    np.testing.assert_array_equal(again, exact)
 
 
 def test_newton_target_is_measured_against_the_reference_state() -> None:

@@ -188,4 +188,21 @@ To be implemented by change 0012, after change 0011.
   \item The validation studies give the same verdicts; a new baseline is tagged.
 \end{itemize}
 
+\drrevision{2026-12-23}
+
+The tolerance of $10^{-8}$ and the window of $10^{-7}$ stand, in double precision, for the forward and
+the adjoint solve. Conditions added:
+\begin{itemize}
+  \item The thresholds of the gradient tests are not touched. Implementing the tolerance showed that
+        their \emph{reference} was too loose: a central difference divides the error of the solve by a
+        step of $10^{-6}$. The finite differences are now solved at $10^{-12}$; the gradient under test
+        keeps the default (change 0012, \code{design.md}).
+  \item The measurement of section 2 covers elasticity and diffusion. It is not evidence for another
+        class of equations. What exists for the others is the gradient tests: advection and diffusion,
+        Stokes, Navier--Stokes and the couplings, on grids of a few hundred cells. An eigenvalue problem
+        is a different kind of solve and gets its own tolerance (DR-0007).
+  \item Still to be measured: single precision, three dimensions at the size of a study, and nonlinear
+        problems at the size of a study.
+\end{itemize}
+
 \end{document}

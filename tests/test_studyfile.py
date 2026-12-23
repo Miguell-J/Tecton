@@ -131,6 +131,24 @@ def test_dimensionless_problem_ignores_the_physical_scale() -> None:
     assert scales_b.length == 1000.0
 
 
+def test_arbitrary_conversion_factor_changes_the_inputs_only_by_rounding() -> None:
+    """DR-0003, §9.1: com um fator qualquer (polegadas) a igualdade vale até o arredondamento."""
+    base = _data()
+    inch = copy.deepcopy(base)
+    size = [s * 0.0254 for s in base["domain"]["size"]]
+    inch["domain"]["size"] = size
+    el = inch["physics"]["elasticity"]
+    el["supports"][0]["at"] = {"x": 0.0}
+    el["supports"][1]["at"]["point"] = [size[0], 0.0]
+    el["loads"][0]["at"]["point"] = [0.0, size[1]]
+    grid_a, module_a, _ = build(parse_study(base))
+    grid_b, module_b, _ = build(parse_study(inch))
+    np.testing.assert_allclose(grid_b.upper, grid_a.upper, rtol=1e-12)
+    np.testing.assert_allclose(module_b.stiffness_ref, module_a.stiffness_ref, rtol=1e-12, atol=1e-15)
+    np.testing.assert_allclose(module_b.loads, module_a.loads, rtol=1e-12)
+    np.testing.assert_array_equal(np.asarray(module_a.dirichlet_mask), np.asarray(module_b.dirichlet_mask))
+
+
 def test_memory_estimate_before_a_study(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

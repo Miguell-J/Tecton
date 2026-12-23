@@ -422,4 +422,20 @@ stated here so that they are not mistaken for decisions of the owner:
   \item A new baseline is tagged, because the last digits of every result move.
 \end{itemize}
 
+\drrevision{2026-12-23}
+
+Alternative B stands.
+
+\begin{itemize}
+  \item \textbf{The coarsest level.} Point 1 of section 6 is settled: requirement TEC-ADJ-004 now
+        admits, as an exception stated in its text, the dense matrix of the coarsest level of a
+        preconditioner when its size is bounded independently of the grid. The bound is 3\,000
+        unknowns, that is 72~MB in double precision, and the module refuses to build a larger one.
+  \item \textbf{Timing on a GPU} is to be made with a script that reports compilation, execution,
+        memory and iterations separately. The confirmation of the default (section 7) waits for it.
+  \item \textbf{Robustness} is to be measured on three-dimensional designs, high contrast and thin
+        members. The bound of section 6.1 guarantees that the cycle is positive definite for every
+        density; it says nothing about how many iterations it needs.
+\end{itemize}
+
 \end{document}

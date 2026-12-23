@@ -237,4 +237,15 @@ The question may be reopened with a new record once a stronger preconditioner is
         the validation cases of \code{se/requirements/validation.yaml} are rerun and compared.
 \end{itemize}
 
+\drrevision{2026-12-23}
+
+The decision stands: the cold start is the default. Two conditions were added.
+\begin{itemize}
+  \item The warm start is measured again with the multigrid preconditioner. The measurement of
+        section 5.1 was made with the diagonal one, and its saving, 1.5 to 2\,\%, says nothing about
+        a solver that needs twenty-five times fewer iterations.
+  \item The default changes only on evidence of a relevant gain in the \emph{total time} of a study,
+        not in iterations, and through a new record.
+\end{itemize}
+
 \end{document}

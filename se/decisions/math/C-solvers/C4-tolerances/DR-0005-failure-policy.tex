@@ -320,4 +320,65 @@ Second question:
 
 Both: the baseline tests pass unchanged; the validation studies give the same verdicts.
 
+\drrevision{2026-12-23}
+
+Alternatives B and F stand. The acceptance of a solve, forward or adjoint, uses the \emph{true}
+residual: every Krylov method recomputes $\mathbf{b} - A\mathbf{x}$ at the end and judges that number,
+not the one its recurrence carried. No mechanism of silent recovery is added.
+
+\subsection*{9.1 Correction of section 4.1}
+
+Section 4.1 says that the relative error of the \emph{gradient} is bounded by
+$\kappa(A)\,\norm{\mathbf{s}}/\norm{\mathbf{g}}$. That is wrong. The bound holds for the
+\emph{adjoint state}:
+\[
+  \tilde{\boldsymbol\psi} - \boldsymbol\psi = A^{-T}(-\mathbf{s})
+  \quad\Rightarrow\quad
+  \frac{\norm{\tilde{\boldsymbol\psi} - \boldsymbol\psi}}{\norm{\boldsymbol\psi}}
+  \le \kappa(A)\,\frac{\norm{\mathbf{s}}}{\norm{\mathbf{g}}},
+\]
+because $\norm{\mathbf{g}} = \norm{A^{T}\boldsymbol\psi} \le \norm{A}\,\norm{\boldsymbol\psi}$.
+The gradient is $\mathbf{d} = \mathbf{e} + B^{T}\boldsymbol\psi$, with
+$B = \partial\Res/\partial\rho$ and $\mathbf{e}$ the explicit derivative of the objective. With an exact
+state,
+\[
+  \frac{\norm{\tilde{\mathbf{d}} - \mathbf{d}}}{\norm{\mathbf{d}}}
+  \;\le\;
+  \underbrace{\frac{\norm{B}\,\norm{\boldsymbol\psi}}{\norm{\mathbf{e} + B^{T}\boldsymbol\psi}}}_{\textstyle\gamma}
+  \;\kappa(A)\,\frac{\norm{\mathbf{s}}}{\norm{\mathbf{g}}} .
+\]
+The factor $\gamma$ is not bounded by anything the solver knows. It is large when the terms of
+$B^{T}\boldsymbol\psi$ cancel each other, or cancel $\mathbf{e}$, as they do near an optimum. The error
+of the forward state adds a further term, through $\mathbf{g}$, $A$, $B$ and $\mathbf{e}$, that this
+bound leaves out.
+
+What supports the accuracy of the gradient is therefore measurement, not this inequality. At the
+tolerances of DR-0006 the gradient differs from that of solves at $10^{-12}$ by at most
+$2 \times 10^{-7}$ relative, cell by cell, on the 18 cases of the gradient tests (change 0012,
+\code{evidence/gradient-reference.md}): diffusion, elasticity, flow and their couplings, on small grids.
+The choice of alternative B does not change: it rests on treating both solves alike.
+
+\subsection*{9.2 An absolute tolerance beside the relative one: evaluation}
+
+A relative rule fails when its reference is zero or is itself rounding. The cases, checked by tests of
+change 0014:
+\begin{itemize}
+  \item \emph{Right-hand side exactly zero}, forward or adjoint: the solution is zero, the residual is
+        zero, and the solve is accepted. No problem.
+  \item \emph{A linear solve with a very small right-hand side}: the solve scales with it, and the rule
+        means the same at every size. No problem.
+  \item \emph{A Newton iteration whose reference state already solves the problem up to rounding}: the
+        target falls below what rounding allows, and a correct state is refused. The run stops with a
+        message. The failure is loud and no wrong number is returned, but it is a failure.
+\end{itemize}
+So only the third case would gain. The configuration already has an absolute tolerance, zero by
+default (\code{newton_atol}), for a caller who knows the size of the problem. Giving it another default
+changes which states are accepted, class M2. The alternatives are prepared in a separate record,
+DR-0008, and nothing changes until it is decided.
+
+\subsection*{9.3 Reports}
+
+A lost solve now says which one it was: linear forward, Newton, coupling of several modules, adjoint
+of one module, or adjoint of the coupled system.
+
 \end{document}
