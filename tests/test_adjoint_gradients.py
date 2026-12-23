@@ -28,6 +28,7 @@ from tecton.physics.adjoint import KrylovConfig, SolverConfig
 from tecton.physics.coupler import Coupling, MultiPhysics
 from tecton.physics.eigen import EigenConfig
 from tecton.physics.materials import SIMP, Brinkman, Linear
+from tecton.physics.modules.damped_response import DampedResponse, ProportionalDamping
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
@@ -293,6 +294,24 @@ def test_harmonic_response_gradient(n: tuple[int, ...], between: bool) -> None:
         return response.mean_square(u) + 0.1 * response.dynamic_compliance(u)
 
     check_gradient_fd(objective, rho, key=81, rtol=RTOL_MODULE)
+
+
+@pytest.mark.parametrize("n", [(8, 4), (6, 4, 4)])
+@pytest.mark.parametrize("at", [0.7, 1.0], ids=["abaixo", "na-ressonancia"])
+def test_damped_response_gradient(n: tuple[int, ...], at: float) -> None:
+    """Abaixo da primeira ressonância e nela, com 2 % de amortecimento (DR-0009, §8)."""
+    dyn = StructuralDynamics(_cantilever(len(n), n), eigen=EigenConfig(modes=4, max_modes=8))
+    rho = _rho(dyn.grid, 83).at[: n[0] // 2, 0].multiply(0.1)
+    frequencies = dyn.frequencies(dyn.solve(rho, 3.0))
+    damping = ProportionalDamping.from_ratio(0.02, float(frequencies[0]), float(frequencies[3]))
+    response = DampedResponse(HarmonicResponse(dyn), damping)
+    omega = at * frequencies[0]
+
+    def objective(r: jax.Array) -> jax.Array:
+        u, _ = response.solve(r, {"angular_frequency": omega}, penalty=3.0)
+        return response.mean_square(u) + 0.1 * jnp.sum(dyn.elasticity.loads * (u[0] - 0.5 * u[1]))
+
+    check_gradient_fd(objective, rho, key=83, rtol=RTOL_MODULE)
 
 
 # --------------------------------------------------------------------------- #

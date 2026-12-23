@@ -4,7 +4,7 @@
 - [x] References checked: Chen and Zhang read; for COCR only the bibliographic record and the abstract
 - [x] DR-0009 written, evidence in its folder
 - [x] PDF of the record built and read
-- [ ] Decision of the owner recorded
+- [x] Decision of the owner recorded: A, H and J, 2026-12-23
 - [ ] Status set to accepted
 
 ## Evidence

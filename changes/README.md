@@ -47,3 +47,4 @@ as history.
 | [0018](0018-reduced-response/proposal.md) | Reduced response for curves over many frequencies | **M2** | accepted |
 | [0019](0019-cost-and-robustness/proposal.md) | Cost of the vibration analyses, robustness of the multigrid, warm start again | M0 | accepted |
 | [0020](0020-damping-measurement/proposal.md) | Measurement for the damping decision | M0 | in progress |
+| [0021](0021-damped-response/proposal.md) | Harmonic response with damping | **M2** | in progress |

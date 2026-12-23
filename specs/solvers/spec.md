@@ -152,3 +152,18 @@ coarser grid qualifies.
 - Given a grid with an odd number of cells, or a point support at a node of odd index
 - When the module is built with the option
 - Then construction fails with a message that says why
+
+## Requirement: complex symmetric systems (TEC-ADJ-011)
+
+The method `cocr` shall solve a complex symmetric system given as pairs of real and imaginary parts, axis 0 of
+every array, and the transposed system. (Decision DR-0009, alternative H.)
+
+### Scenario: indefinite real part
+- Given a dense complex symmetric matrix whose real part is indefinite
+- When it and its transpose are solved
+- Then both agree with a dense solution
+
+### Scenario: breakdown
+- Given a right-hand side whose product with itself, without conjugation, is zero
+- When the identity is solved
+- Then the method stops and reports that it did not converge

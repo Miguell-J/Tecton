@@ -1,6 +1,6 @@
 """Ex06 — Vibração de um corpo com uma massa fixa na ponta, em 2D ou 3D.
 
-Etapa 7a, mudanças 0016 a 0018 (DR-0007). O corpo ocupa a caixa
+Etapa 7a, mudanças 0016 a 0018 (DR-0007) e 0021 (DR-0009). O corpo ocupa a caixa
 :math:`[0,2]\\times[0,1]^{d-1}`, preso em :math:`x=0`, e carrega uma massa no meio da face oposta, como
 um suporte carrega um motor. Sem ela o problema tem um ótimo pobre: material que não sustenta nada
 também não pesa nada. Uma pequena região em volta da massa é sempre sólida.
@@ -16,6 +16,11 @@ Há dois outros objetivos, sob uma força vertical unitária que oscila nas freq
 Neles as frequências devem ficar abaixo da primeira ressonância; se o projeto final tiver alguma a
 menos de 2 % de uma (em :math:`1-\\omega^2/\\omega_i^2`), o estudo não é aceito.
 
+Com ``--damping`` a estrutura perde energia: a fração do amortecimento crítico informada vale nas duas
+pontas da faixa ``--drive``, e a faixa pode conter ressonâncias. Entre as frequências escolhidas pode
+sobrar um pico que o estudo não vê; por isso o aceite compara a média da amplitude nelas com a de uma
+varredura fina da mesma faixa.
+
 O estudo só é aceito se o resultado modal for válido: nenhum modo do material residual entre os
 usados, e a frequência se mantém quando se esvazia tudo o que está abaixo de densidade 0,5.
 
@@ -25,6 +30,7 @@ Uso::
     python examples/ex06_vibration.py --dim 3         # 3D
     python examples/ex06_vibration.py --objective response --drive 0.08
     python examples/ex06_vibration.py --objective material --drive 0.05 0.08 --limit 150
+    python examples/ex06_vibration.py --objective response --damping 0.02 --drive 0.03 0.035 0.04
     python examples/ex06_vibration.py --smoke         # miniatura (valida o pipeline)
 
 Saídas em ``outputs/ex06/``: ``ex06_result.png`` (geometria, energia do primeiro modo, perda,
@@ -70,6 +76,7 @@ from tecton.optim.augmented_lagrangian import ALConfig
 from tecton.optim.continuation import ContinuationSchedule
 from tecton.optim.trainer import Trainer, TrainerConfig
 from tecton.physics.materials import SIMP
+from tecton.physics.modules.damped_response import DampedResponse, ProportionalDamping
 from tecton.physics.modules.elasticity import LinearElasticity
 from tecton.physics.modules.harmonic_response import HarmonicResponse
 from tecton.physics.modules.reduced_response import reduce_response
@@ -241,7 +248,7 @@ def plot_dynamics(
 
 def response_curve(
     path: Path,
-    response: HarmonicResponse,
+    response: HarmonicResponse | DampedResponse,
     modal: ModalResult,
     rho: jax.Array,
     penalty: float,
@@ -262,13 +269,20 @@ def response_curve(
     sweep = reduced.sweep(jnp.asarray(omega), amplitude)
     middles = 0.5 * (natural[:-1] + natural[1:])
     points = np.concatenate(([0.0, 0.5 * natural[0], 0.9 * natural[0]], middles))
+    damped = isinstance(response, DampedResponse)
+    if damped:
+        points = np.sort(np.concatenate((points, natural)))
     at = reduced.sweep(jnp.asarray(points), amplitude)
     solve = jax.jit(lambda w: response.solve(rho, {"angular_frequency": w}, penalty=penalty))
     full, error, iterations = [], [], []
     for w in points:
         exact, info = solve(jnp.asarray(w))
         gap = reduced.state(w) - exact
-        energy = [jnp.sum(v * response.dynamics.stiffness(v, rho, penalty)) for v in (gap, exact)]
+        parts = [v if damped else v[None] for v in (gap, exact)]
+        energy = [
+            sum(jnp.sum(v * response.dynamics.stiffness(v, rho, penalty)) for v in both)
+            for both in parts
+        ]
         full.append(float(amplitude(exact)))
         error.append(float(jnp.sqrt(energy[0] / energy[1])))
         iterations.append(int(info.krylov_iterations))
@@ -297,7 +311,9 @@ def response_curve(
             fontsize=9,
             color="#5A5A66",
         )
-    for i, w in enumerate(drives):
+    if damped and len(drives) > 1:
+        ax.axvspan(min(drives), max(drives), color="#F1F1F4", zorder=0, label="faixa da força")
+    for i, w in enumerate(() if damped and len(drives) > 1 else drives):
         ax.axvline(w, color=ink, lw=1.2, ls="--")
         ax.annotate(
             "força" if len(drives) == 1 else f"força {i + 1}",
@@ -313,7 +329,9 @@ def response_curve(
     ax.set(xlabel="frequência angular ω (adimensional)", ylabel="amplitude na massa (adimensional)")
     ax.set_xlim(0.0, omega[-1])
     ax.set_title(
-        "Resposta harmônica sem amortecimento: nas ressonâncias a amplitude não tem limite",
+        "Resposta harmônica com amortecimento"
+        if damped
+        else "Resposta harmônica sem amortecimento: nas ressonâncias a amplitude não tem limite",
         loc="left",
         fontsize=11,
         pad=20,
@@ -332,8 +350,37 @@ def response_curve(
         "residual": np.asarray(at.residual),
         "trusted": np.asarray(at.trusted).tolist(),
         "full_solve_iterations": iterations,
+        "damping_dependence": at.damping_dependence,
         "static_share_outside_the_modes": float(reduced.static_share),
         "largest_trusted_frequency": float(omega[trusted].max()) if trusted.any() else 0.0,
+    }
+
+
+def band_check(
+    response: DampedResponse,
+    modal: ModalResult,
+    rho: jax.Array,
+    penalty: float,
+    share: np.ndarray,
+    drives: tuple[float, ...],
+    count: int = 400,
+) -> dict[str, Any]:
+    """A faixa da força varrida com o modelo reduzido, em busca do que as frequências escolhidas não
+    mostram; e quanto a amplitude depende do amortecimento informado."""
+    reduced = reduce_response(response, rho, modal, penalty=penalty)
+    omega = np.linspace(min(drives), max(drives), count)
+    sweep = reduced.sweep(
+        jnp.asarray(omega), lambda u: jnp.sqrt(response.mean_square(u, share)), rtol=1e-2
+    )
+    values, dependence = np.asarray(sweep.values), np.asarray(sweep.damping_dependence)
+    top = int(np.argmax(values))
+    return {
+        "rms_amplitude": float(np.sqrt(np.mean(values**2))),
+        "largest_amplitude": float(values[top]),
+        "at_frequency": float(omega[top]),
+        "damping_dependence_there": float(dependence[top]),
+        "largest_error_bound": float(np.max(sweep.error_bound)),
+        "trusted": bool(np.all(sweep.trusted)),
     }
 
 
@@ -375,7 +422,13 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     goal = args.objective
     drives = () if goal == "frequency" else tuple(args.drive)
     limit = args.limit if goal == "material" else None
-    response = HarmonicResponse(dyn)
+    response: HarmonicResponse | DampedResponse = HarmonicResponse(dyn)
+    ratio = getattr(args, "damping", None)
+    if ratio is not None:
+        if goal == "frequency":
+            raise ValueError("--damping exige --objective response ou material")
+        damping = ProportionalDamping.from_ratio(ratio, min(drives), max(drives))
+        response = DampedResponse(HarmonicResponse(dyn), damping)
     h = grid.min_spacing
     model = init_model(
         grid,
@@ -544,6 +597,7 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
             amplitudes_final=last,
             amplitude_limit=limit,
             resonance_margin=margin,
+            damping_ratio=ratio,
         )
         if limit is None:
             checks["amplitude reduzida"] = (
@@ -556,10 +610,30 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
                 f"{last.round(1)}, limite {limit:g}",
             )
             checks["menos material que o permitido"] = (vol < vf, f"{vol:.3f} contra {vf:g}")
-        checks["força longe de ressonância e abaixo da primeira"] = (
-            all(bool(n.safe) for n in near) and max(drives) < final["frequencies"][0],
-            f"ω até {max(drives):.4g}, ω₁ = {final['frequencies'][0]:.4g}, margem {margin:.3f}",
-        )
+        if isinstance(response, DampedResponse):
+            band = band_check(response, result, rho, p_f, share, drives)
+            chosen = float(np.sqrt(np.mean(last**2)))
+            inside = [w for w in final["frequencies"] if min(drives) <= w <= max(drives)]
+            summary["band"] = {
+                **band,
+                "rms_amplitude_at_the_chosen_frequencies": chosen,
+                "rms_amplitude_initial_design": float(np.sqrt(np.mean(first**2))),
+                "resonances_inside": inside,
+            }
+            checks["nenhuma ressonância desconhecida até a maior frequência da força"] = (
+                all(bool(n.safe) for n in near),
+                f"{len(inside)} ressonância(s) na faixa; margem {margin:.3f}",
+            )
+            checks["faixa sem pico escondido (10 %)"] = (
+                band["trusted"] and band["rms_amplitude"] <= 1.1 * chosen,
+                f"média {band['rms_amplitude']:.1f} na varredura fina, {chosen:.1f} no estudo; "
+                f"limite do erro {band['largest_error_bound']:.1e}",
+            )
+        else:
+            checks["força longe de ressonância e abaixo da primeira"] = (
+                all(bool(n.safe) for n in near) and max(drives) < final["frequencies"][0],
+                f"ω até {max(drives):.4g}, ω₁ = {final['frequencies'][0]:.4g}, margem {margin:.3f}",
+            )
     spectral_acceptance(summary, checks, np.asarray(rho), grid, target_gap, history)
     summary["acceptance"] = {k: bool(v[0]) for k, v in checks.items()}
     summary["accepted"] = report_acceptance(f"ex06 vibração {nd}D", checks)
@@ -569,6 +643,8 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
     elastic_share, kinetic_share, _ = dyn.energy_shares(result, rho, p_f)
     modes = np.asarray(result.modes)[: final["modes_used"]]
     at = ", ".join(f"{w:.3g}" for w in drives)
+    if len(drives) > 4:
+        at = f"{min(drives):.3g} a {max(drives):.3g} ({len(drives)} frequências)"
     heading = {
         "frequency": "Frequência natural máxima",
         "response": f"Resposta mínima em ω = {at}",
@@ -643,6 +719,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--limit", type=float, default=150.0, help="amplitude máxima da massa (objetivo material)"
+    )
+    parser.add_argument(
+        "--damping",
+        type=float,
+        default=None,
+        help="fração do amortecimento crítico nas duas pontas de --drive; sem ela não há amortecimento",
     )
     parser.add_argument("--resume-dir", type=Path, help="persistir e retomar ciclos completos")
     args = parser.parse_args()

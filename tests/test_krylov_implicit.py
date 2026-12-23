@@ -98,6 +98,74 @@ def test_minres_symmetric_indefinite_saddle_point() -> None:
     assert not bool(cg_info.converged)
 
 
+def _complex_symmetric(n: int, key: int) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """Partes real (simétrica indefinida) e imaginária (SPD) de A, e o par real de A."""
+    real = _spd(n, key, cond=1e2) - 20.0 * jnp.eye(n)
+    imaginary = 0.1 * _spd(n, key + 1, cond=10.0)
+    return real, imaginary, jnp.block([[real, -imaginary], [imaginary, real]])
+
+
+def test_cocr_complex_symmetric_indefinite() -> None:
+    """Contra a solução densa, no sistema e no transposto (o do adjunto, com a matriz conjugada)."""
+    n = 60
+    real, _, pair = _complex_symmetric(n, 30)
+    assert float(jnp.linalg.eigvalsh(real)[0]) < 0 < float(jnp.linalg.eigvalsh(real)[-1])
+    b = jax.random.normal(jax.random.PRNGKey(32), (2, n))
+    for matrix in (pair, pair.T):
+        x, info = krylov_solve(
+            lambda v, a=matrix: (a @ v.reshape(-1)).reshape(2, n),
+            b,
+            KrylovConfig("cocr", rtol=TIGHT),
+        )
+        assert bool(info.converged)
+        np.testing.assert_allclose(
+            x.reshape(-1), jnp.linalg.solve(matrix, b.reshape(-1)), rtol=1e-7, atol=1e-8
+        )
+        assert float(info.residual_norm) <= TIGHT * float(jnp.linalg.norm(b)) * (1 + 1e-6)
+
+
+def test_cocr_preconditioned_pytree_and_zero_rhs() -> None:
+    """Um pré-condicionador real nas duas partes, um estado com dois campos e lado direito nulo."""
+    n = 40
+    scale = jnp.logspace(0, 2, n)
+    real, imaginary, _ = _complex_symmetric(n, 40)
+    real = real + 21.0 * jnp.eye(n)  # definida positiva: a diagonal serve de pré-condicionador
+    real, imaginary = (scale[:, None] * a * scale[None, :] for a in (real, imaginary))
+
+    def op(t: dict) -> dict:  # type: ignore[type-arg]
+        flat = jnp.concatenate((t["u"], t["v"]), axis=1)
+        out = jnp.stack(
+            (real @ flat[0] - imaginary @ flat[1], imaginary @ flat[0] + real @ flat[1])
+        )
+        return {"u": out[:, :25], "v": out[:, 25:]}
+
+    def diagonal(t: dict) -> dict:  # type: ignore[type-arg]
+        inverse = 1.0 / jnp.diag(real)
+        return {"u": inverse[:25] * t["u"], "v": inverse[25:] * t["v"]}
+
+    b = {"u": jnp.ones((2, 25)), "v": -jnp.ones((2, 15))}
+    cfg = KrylovConfig("cocr", maxiter=5000)
+    _, plain = krylov_solve(op, b, cfg)
+    x, info = krylov_solve(op, b, cfg, diag_inv=diagonal)
+    assert bool(info.converged)
+    assert int(info.iterations) < int(plain.iterations) or not bool(plain.converged)
+    for name, value in op(x).items():
+        np.testing.assert_allclose(value, b[name], atol=1e-6)
+    zero = {"u": jnp.zeros((2, 25)), "v": jnp.zeros((2, 15))}
+    x, info = krylov_solve(op, zero, cfg)
+    assert bool(info.converged) and int(info.iterations) == 0
+    assert float(jnp.abs(x["u"]).max()) == 0.0
+
+
+def test_cocr_breakdown_and_wrong_shape_are_reported() -> None:
+    """Com A = I e b = (1, i), b^T A b = 0 sem conjugar: o método não anda e diz que não convergiu."""
+    b = jnp.asarray([[1.0, 0.0], [0.0, 1.0]])
+    _, info = krylov_solve(lambda v: v, b, KrylovConfig("cocr"))
+    assert not bool(info.converged) and int(info.iterations) == 1
+    with pytest.raises(ValueError, match="eixo 0"):
+        krylov_solve(lambda v: v, jnp.ones(3), KrylovConfig("cocr"))
+
+
 def test_maxiter_exhaustion_reports_failure() -> None:
     a = _spd(50, 6, cond=1e6)
     _, info = krylov_solve(lambda v: a @ v, jnp.ones(50), KrylovConfig(method="cg", maxiter=3))
@@ -324,7 +392,9 @@ def test_zero_and_tiny_right_hand_sides() -> None:
     u, info = solve(jnp.zeros(20))
     assert bool(info.converged) and int(info.krylov_iterations) == 0
     np.testing.assert_array_equal(u, jnp.zeros(20))
-    grad = jax.grad(lambda p: jnp.sum(solve(p)[0] ** 2))(jnp.zeros(20))  # adjunto com lado direito 0
+    grad = jax.grad(lambda p: jnp.sum(solve(p)[0] ** 2))(
+        jnp.zeros(20)
+    )  # adjunto com lado direito 0
     np.testing.assert_array_equal(grad, jnp.zeros(20))
 
     tiny, info = solve(1e-40 * c)
