@@ -4,18 +4,27 @@ Para cada ``PhysicsModule`` (e, nas fases seguintes, cada acoplamento do ``coupl
 compara-se :math:`dJ/d\\rho` obtido pelo método adjunto (``custom_vjp``) com diferenças finitas
 centrais em **≥ 10 células aleatórias**, exigindo erro relativo :math:`< 10^{-4}` (módulo
 isolado) e :math:`< 10^{-3}` (acoplado).
+
+O gradiente é calculado com a tolerância padrão dos solves, que é a dos estudos. A referência não
+pode ser: a diferença central divide o erro de cada solve pelo passo (:math:`10^{-8}/10^{-6}`), e a
+referência ficaria menos precisa do que aquilo que ela julga. Por isso as diferenças finitas usam
+solves mais apertados (:func:`reference_solves`); medição em
+``changes/0012-solver-tolerance/evidence/gradient-reference.md``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import contextlib
+from collections.abc import Callable, Iterator
+from typing import Any
+from unittest import mock
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from tecton.physics.adjoint import KrylovConfig
+from tecton.physics.adjoint import KrylovConfig, SolverConfig
 from tecton.physics.coupler import Coupling, MultiPhysics
 from tecton.physics.materials import SIMP, Brinkman, Linear
 from tecton.physics.modules.diffusion import Diffusion
@@ -32,6 +41,28 @@ RTOL_COUPLED = 1e-3
 N_CELLS = 12
 
 
+@contextlib.contextmanager
+def reference_solves() -> Iterator[None]:
+    """Solves da referência: Krylov a 1e-12 e Newton a 1e-9. Só troca os padrões do dtype; um
+    módulo construído com tolerância explícita a mantém."""
+
+    def krylov(self: KrylovConfig, dtype: Any) -> tuple[float, float]:
+        return (1e-12 if self.rtol is None else self.rtol), self.atol
+
+    def newton(self: SolverConfig, dtype: Any) -> tuple[float, float]:
+        return (1e-9 if self.newton_rtol is None else self.newton_rtol), self.newton_atol
+
+    jax.clear_caches()
+    try:
+        with (
+            mock.patch.object(KrylovConfig, "tolerances", krylov),
+            mock.patch.object(SolverConfig, "newton_tolerances", newton),
+        ):
+            yield
+    finally:
+        jax.clear_caches()
+
+
 def check_gradient_fd(
     objective: Callable[[jax.Array], jax.Array],
     rho: jax.Array,
@@ -41,23 +72,25 @@ def check_gradient_fd(
     n_cells: int = N_CELLS,
     step: float = 1e-6,
 ) -> tuple[float, np.ndarray]:
-    """Compara ``jax.grad(objective)`` com DF centrais em ``n_cells`` células aleatórias.
+    """Compara ``jax.grad(objective)``, nas tolerâncias padrão, com DF centrais de solves apertados
+    em ``n_cells`` células aleatórias.
 
     O erro relativo de cada célula é :math:`|g_{adj} - g_{fd}| / \\max(|g_{fd}|, 10^{-3}\\|g\\|_\\infty)`
     (o piso evita divisão por sensibilidades praticamente nulas).
     """
     grad = jax.jit(jax.grad(objective))(rho)
     assert grad.shape == rho.shape and bool(jnp.all(jnp.isfinite(grad)))
-    f = jax.jit(objective)
     flat = np.random.default_rng(key).choice(rho.size, size=n_cells, replace=False)
     scale = float(jnp.max(jnp.abs(grad)))
     errs = []
-    for i in flat:
-        idx = np.unravel_index(i, rho.shape)
-        e = jnp.zeros_like(rho).at[idx].set(step)
-        fd = (float(f(rho + e)) - float(f(rho - e))) / (2 * step)
-        ad = float(grad[idx])
-        errs.append(abs(ad - fd) / max(abs(fd), 1e-3 * scale))
+    with reference_solves():
+        f = jax.jit(objective)
+        for i in flat:
+            idx = np.unravel_index(i, rho.shape)
+            e = jnp.zeros_like(rho).at[idx].set(step)
+            fd = (float(f(rho + e)) - float(f(rho - e))) / (2 * step)
+            ad = float(grad[idx])
+            errs.append(abs(ad - fd) / max(abs(fd), 1e-3 * scale))
     worst = float(np.max(errs))
     assert worst < rtol, f"erro relativo máximo {worst:.3e} >= {rtol:.0e}"
     return worst, np.asarray(errs)
