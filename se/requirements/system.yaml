@@ -338,6 +338,24 @@
     - tests/test_trainer.py::test_lost_state_is_told_from_a_lost_gradient
   status: linked
 
+- id: TEC-ADJ-011
+  text: >-
+    The engine shall solve complex symmetric linear systems, given as pairs of real and imaginary parts,
+    and their transposes, with a method of short recurrence that reports a breakdown as a solve that did
+    not converge.
+  rationale: >-
+    The damped harmonic response is such a system. With MINRES it takes five to eight times the iterations
+    (DR-0009, alternative H).
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_krylov_implicit.py::test_cocr_complex_symmetric_indefinite
+    - tests/test_krylov_implicit.py::test_cocr_preconditioned_pytree_and_zero_rhs
+    - tests/test_krylov_implicit.py::test_cocr_breakdown_and_wrong_shape_are_reported
+    - tests/test_damped_response.py::test_the_two_solvers_agree
+    - tests/test_damped_response.py::test_a_lost_solve_is_reported
+  status: linked
+
 - id: TEC-OPT-001
   text: >-
     The optimiser shall evaluate the Augmented Lagrangian of the mathematical baseline for
@@ -862,15 +880,19 @@
 - id: TEC-VIB-012
   text: >-
     For a harmonic response the engine shall give the distance to the nearest known resonance, and
-    shall not mark as safe a frequency for which |1 - w^2/w_i^2| is below 0.02 for any known mode
-    or which may lie above a resonance that was not computed.
+    shall not mark as safe a frequency which may lie above a resonance that was not computed or whose
+    modes did not converge. Without damping it shall also not mark as safe a frequency for which
+    |1 - w^2/w_i^2| is below 0.02 for any known mode.
   rationale: >-
-    Near a resonance the solve converges to an amplitude that means nothing (DR-0007, condition 6).
-  source: "changes/0017-harmonic-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+    Without damping the solve converges near a resonance to an amplitude that means nothing (DR-0007,
+    condition 6). With damping the amplitude is finite and the engine says how much it rests on the
+    damping value, TEC-VIB-018 (text changed on 2026-12-23 by DR-0009, alternative J).
+  source: "changes/0017-harmonic-response/proposal.md; changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
   method: test
   evidence:
     - tests/test_harmonic_response.py::test_distance_to_a_resonance_is_reported
     - tests/test_harmonic_response.py::test_exactly_at_a_resonance_nothing_passes_as_a_result
+    - tests/test_damped_response.py::test_near_a_resonance_the_result_is_accepted_with_its_dependence
   status: linked
 
 - id: TEC-VIB-013
@@ -890,13 +912,88 @@
 
 - id: TEC-VIB-014
   text: >-
-    A reduced response shall not be marked as trusted near a resonance, above the first mode left
-    out, or when its error bound exceeds the tolerance; a gradient through it shall raise an error.
+    A reduced response shall not be marked as trusted at a frequency that TEC-VIB-012 does not mark as
+    safe, which without damping includes those near a resonance, above the first mode left out, or
+    when its error bound exceeds the tolerance; a gradient through it shall raise an error.
   rationale: >-
-    Condition 7 of DR-0007, and alternative J wherever a gradient is computed.
-  source: "changes/0018-reduced-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+    Condition 7 of DR-0007, and alternative J of that record wherever a gradient is computed. Text
+    changed on 2026-12-23 as a consequence of alternative J of DR-0009 (its section 7).
+  source: "changes/0018-reduced-response/proposal.md; changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
   method: test
   evidence:
     - tests/test_reduced_response.py::test_frequencies_out_of_range_are_not_trusted
     - tests/test_reduced_response.py::test_gradient_through_the_reduced_model_is_refused
+    - tests/test_damped_response.py::test_reduced_curve_through_the_resonances
+    - tests/test_damped_response.py::test_gradient_through_the_damped_reduced_model_is_refused
+  status: linked
+
+- id: TEC-VIB-015
+  text: >-
+    With damping proportional to mass and stiffness, the amplitude and the delay under a harmonic
+    force shall agree with a direct solution of independently assembled matrices with relative error
+    below 1e-5, at rest, below, at and above resonances, in two and in three dimensions.
+  rationale: >-
+    Alternative A of DR-0009.
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_damped_response.py::test_response_against_a_direct_solve
+    - tests/test_damped_response.py::test_response_is_the_sum_over_the_modes
+    - tests/test_damped_response.py::test_one_mode_at_its_resonance
+    - tests/test_damped_response.py::test_power_in_equals_power_lost
+    - tests/test_damped_response.py::test_zero_damping_is_the_undamped_response
+    - tests/test_damped_response.py::test_ratio_at_the_two_frequencies
+  status: linked
+
+- id: TEC-VIB-016
+  text: >-
+    The engine shall have no default damping. A harmonic study without a stated damping value shall be
+    solved as an undamped one, and an invalid value shall be rejected.
+  rationale: >-
+    The value comes from a test or from a standard; near a resonance it decides the result (DR-0009,
+    section 5).
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_damped_response.py::test_invalid_arguments_are_rejected
+    - tests/test_examples_smoke.py::test_example_smoke_pipeline
+  status: linked
+
+- id: TEC-VIB-017
+  text: >-
+    The gradient of a function of the damped response with respect to the density shall agree with
+    central finite differences on at least 10 cells with relative error below 1e-4, below the first
+    resonance and at it.
+  rationale: >-
+    CLAUDE.md, section 4.2. At a resonance the undamped gradient does not exist.
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_damped_response_gradient
+    - tests/test_damped_response.py::test_derivatives_against_closed_forms
+  status: linked
+
+- id: TEC-VIB-018
+  text: >-
+    For a damped response, full or reduced, the engine shall give the relative change of a result per
+    relative change of the damping value.
+  rationale: >-
+    Alternative J of DR-0009: near a resonance a result is as uncertain as the damping value.
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_damped_response.py::test_dependence_on_the_damping_value
+    - tests/test_damped_response.py::test_reduced_curve_through_the_resonances
+  status: linked
+
+- id: TEC-VIB-019
+  text: >-
+    For a damped reduced response the error against the full solution shall not exceed the reported bound
+    by more than 1 % of it plus 1e-5, at the known resonances and between them.
+  rationale: >-
+    TEC-VIB-013 with damping; DR-0009, section 4.5.
+  source: "changes/0021-damped-response/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0009-damping.tex"
+  method: test
+  evidence:
+    - tests/test_damped_response.py::test_reduced_curve_through_the_resonances
   status: linked

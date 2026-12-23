@@ -82,7 +82,7 @@ A module may override:
 | Member | Meaning |
 | :--- | :--- |
 | `jacobi_inverse` | Inverse of the diagonal of the Jacobian, used as preconditioner. |
-| `preconditioner` | A callable applying an approximate inverse. Symmetric positive definite when the method is CG or MINRES. |
+| `preconditioner` | A callable applying an approximate inverse. Symmetric positive definite when the method is CG or MINRES. With COCR it is real and symmetric, and acts on the real and on the imaginary part, which are axis 0 of the state. |
 
 The engine provides:
 

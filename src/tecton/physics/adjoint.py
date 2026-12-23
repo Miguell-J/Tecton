@@ -24,8 +24,8 @@ Implementação
 * :math:`(\\partial\\mathcal R/\\partial\\mathbf U)^T\\mathbf v` é avaliado por AD reversa
   (``jax.vjp``) e :math:`(\\partial\\mathcal R/\\partial\\mathbf U)\\mathbf v` por AD direta
   (``jax.linearize``): nenhum operador é montado como matriz (guardrail §3.2).
-* Solvers de Krylov próprios (CG, BiCGSTAB, GMRES com reinício), *pytree-aware*,
-  pré-condicionados à direita por Jacobi (diagonal), com diagnóstico (iterações, resíduo
+* Solvers de Krylov próprios (CG, MINRES, COCR, BiCGSTAB, GMRES com reinício), *pytree-aware*,
+  pré-condicionados por Jacobi (diagonal) ou por um operador chamável, com diagnóstico (iterações, resíduo
   verdadeiro, convergência). Por padrão uma falha de convergência **envenena** o resultado
   com NaN (``on_failure="nan"``), para que o laço de treino aborte de forma informativa em
   vez de usar silenciosamente um estado não convergido.
@@ -110,7 +110,7 @@ def _safe_div(a: jax.Array | float, b: jax.Array) -> jax.Array:
 # --------------------------------------------------------------------------- #
 # Configuração
 # --------------------------------------------------------------------------- #
-KrylovMethod = Literal["cg", "minres", "bicgstab", "gmres"]
+KrylovMethod = Literal["cg", "minres", "cocr", "bicgstab", "gmres"]
 
 
 @dataclass(frozen=True)
@@ -128,7 +128,7 @@ class KrylovConfig:
     restart: int = 50
 
     def __post_init__(self) -> None:
-        if self.method not in ("cg", "minres", "bicgstab", "gmres"):
+        if self.method not in ("cg", "minres", "cocr", "bicgstab", "gmres"):
             raise ValueError(f"método de Krylov desconhecido: {self.method!r}")
         if self.maxiter < 1 or self.restart < 1:
             raise ValueError("maxiter e restart devem ser >= 1")
@@ -392,6 +392,77 @@ def minres(
     return _finish(op, b, x, total, tol)
 
 
+def cocr(
+    op: Operator, b: PyTree, x0: PyTree, diag_inv: PyTree | None, cfg: KrylovConfig
+) -> tuple[PyTree, KrylovInfo]:
+    """Resíduos conjugados para uma matriz **complexa simétrica** (:math:`A = A^T`, não hermitiana).
+
+    Ref: DR-0009, alternativa H; Sogabe e Zhang, J. Comput. Appl. Math. 199 (2007) 297–303.
+
+    O sistema chega em forma real: o eixo 0 de cada array de ``b`` tem tamanho 2, a parte real e a
+    imaginária, e ``op`` é o par real de :math:`A`. O sistema transposto desse par é o de
+    :math:`\\bar A`, também simétrica: o mesmo método serve ao adjunto.
+
+    Recorrência curta, uma aplicação do operador e uma do pré-condicionador (real e simétrico) por
+    iteração. Os produtos internos não são conjugados: nada é minimizado, o resíduo pode subir, e um
+    produto nulo interrompe a iteração, que então é relatada como não convergida.
+    """
+    for leaf in jax.tree_util.tree_leaves(b):
+        if leaf.ndim == 0 or leaf.shape[0] != 2:
+            raise ValueError(
+                f"cocr: o eixo 0 deve ter as partes real e imaginária; forma recebida {leaf.shape}"
+            )
+    m = _precond(diag_inv)
+    tol = _tol(cfg, b)
+
+    def join(pair: PyTree) -> PyTree:
+        return _tm(lambda a: jax.lax.complex(a[0], a[1]), pair)
+
+    def split(z: PyTree) -> PyTree:
+        return _tm(lambda a: jnp.stack((a.real, a.imag)), z)
+
+    def apply(f: Operator, z: PyTree) -> PyTree:
+        return join(f(split(z)))
+
+    rhs = join(b)
+
+    def start(x: PyTree) -> tuple[PyTree, PyTree]:
+        r = tree_sub(rhs, apply(op, x))
+        return r, apply(m, r)
+
+    x = join(x0)
+    r, z = start(x)
+    zero = tree_zeros_like(r)
+    one = jnp.ones((), tree_dtype(r))
+    state0 = (x, r, z, zero, zero, one, jnp.asarray(0), jnp.asarray(False))
+
+    def cond(s: tuple) -> jax.Array:
+        r, k, broke = s[1], s[6], s[7]
+        return (k < cfg.maxiter) & (tree_norm(split(r)) > tol) & ~broke
+
+    def body(s: tuple) -> tuple:
+        x, r, z, p, ap, rho, k, _ = s
+        az = apply(op, z)
+        rho_new = tree_dot(z, az)
+        beta = _safe_div(rho_new, rho)
+        p, ap = tree_axpy(beta, p, z), tree_axpy(beta, ap, az)
+        q = apply(m, ap)
+        curvature = tree_dot(ap, q)
+        alpha = _safe_div(rho_new, curvature)
+        x = tree_axpy(alpha, p, x)
+        r, z = tree_axpy(-alpha, ap, r), tree_axpy(-alpha, q, z)
+        # como no CG: a primeira indicação de convergência é conferida com o resíduo verdadeiro, e a
+        # iteração recomeça dele se a recorrência se tiver afastado
+        candidate = tree_norm(split(r)) <= tol
+        r, z = jax.lax.cond(candidate, lambda: start(x), lambda: (r, z))
+        p, ap = (tree_where(candidate, zero, v) for v in (p, ap))
+        broke = (rho_new == 0) | (curvature == 0)
+        return x, r, z, p, ap, rho_new, k + 1, broke
+
+    out = jax.lax.while_loop(cond, body, state0)
+    return _finish(op, b, split(out[0]), out[6], tol)
+
+
 def gmres(
     op: Operator, b: PyTree, x0: PyTree, diag_inv: PyTree | None, cfg: KrylovConfig
 ) -> tuple[PyTree, KrylovInfo]:
@@ -487,7 +558,7 @@ def gmres(
     return _finish(op, b, unravel(x_flat), total, tol)
 
 
-_KRYLOV = {"cg": cg, "minres": minres, "bicgstab": bicgstab, "gmres": gmres}
+_KRYLOV = {"cg": cg, "minres": minres, "cocr": cocr, "bicgstab": bicgstab, "gmres": gmres}
 
 
 def krylov_solve(
@@ -715,7 +786,7 @@ def implicit_solve(
     preconditioner:
         ``preconditioner(params) -> diag_inv`` (Jacobi, mesma estrutura de ``u``). A diagonal
         de :math:`A^T` é a de :math:`A`. Também aceita um pytree chamável que aplica uma
-        inversa aproximada simétrica (SPD para CG/MINRES) no direto e no adjunto. Não afeta a
+        inversa aproximada simétrica (SPD para CG/MINRES/COCR) no direto e no adjunto. Não afeta a
         solução, portanto não recebe cotangente.
     forward:
         solver direto alternativo ``forward(u0, params) -> (u, SolveInfo)`` (ex.: ponto fixo

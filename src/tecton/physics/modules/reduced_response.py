@@ -19,6 +19,12 @@ em que :math:`a_s` é o coeficiente do estado estático e :math:`\\beta` um núm
 um segundo solve estático. O limite só existe para :math:`\\omega` abaixo do primeiro modo deixado de
 fora; acima dele a aproximação não é confiável e ``trusted`` é falso.
 
+**Com amortecimento** proporcional (DR-0009, §4.5) os modos são os mesmos e os coeficientes, complexos:
+no lugar de :math:`1-\\omega^2\\mu` está :math:`\\lambda(\\mu) = 1-\\omega^2\\mu + i\\omega(\\beta+\\alpha\\mu)`, e
+o limite do erro divide pelo menor :math:`|\\lambda|` entre os modos deixados de fora. Uma ressonância
+conhecida deixa de tornar o resultado não confiável; ``damping_dependence`` diz quanto ele depende
+do amortecimento informado.
+
 **Só para curvas.** O gradiente exige a resposta completa (alternativa J): derivar através deste
 módulo levanta um erro.
 """
@@ -33,6 +39,7 @@ import jax
 import jax.numpy as jnp
 
 from tecton.physics.base import Coupled
+from tecton.physics.modules.damped_response import DampedResponse, ProportionalDamping
 from tecton.physics.modules.harmonic_response import HarmonicResponse
 from tecton.physics.modules.structural_dynamics import ModalResult
 
@@ -49,7 +56,7 @@ def _curves_only_fwd(x: jax.Array) -> tuple[jax.Array, None]:
 def _curves_only_bwd(_: None, cotangent: jax.Array) -> tuple[jax.Array]:
     raise TypeError(
         "a resposta reduzida não tem gradiente (DR-0007, alternativa L): "
-        "use HarmonicResponse.solve para derivar"
+        "use o solve completo de HarmonicResponse ou DampedResponse para derivar"
     )
 
 
@@ -64,13 +71,15 @@ class Sweep(NamedTuple):
     error_bound: jax.Array  # limite do erro relativo na norma da energia; infinito sem limite
     margin: jax.Array  # min |1 − ω²/ω_i²| entre os modos conhecidos
     covered: jax.Array  # ω abaixo do primeiro modo deixado de fora
-    trusted: jax.Array  # coberta, longe de ressonância e com error_bound até a tolerância
+    trusted: jax.Array  # ``safe`` na regra da resposta e com error_bound até a tolerância
+    damping_dependence: Any = None  # d ln(values) / d ln ζ; None sem amortecimento
 
 
 class ReducedResponse(eqx.Module):
     """Modelo reduzido de um projeto e de uma força; construído por :func:`reduce_response`."""
 
-    response: HarmonicResponse
+    response: HarmonicResponse | DampedResponse
+    damping: ProportionalDamping | None
     rho: jax.Array
     penalty: jax.Array | None
     force: jax.Array
@@ -79,16 +88,48 @@ class ReducedResponse(eqx.Module):
     ritz: jax.Array  # (m,) valores próprios de V^T M V
     projected_force: jax.Array  # (m,) V^T f na mesma base
     static_row: jax.Array  # (m,) peso de cada coeficiente em a_s
-    beta: jax.Array
+    beta: jax.Array  # γ na DR-0009
     static_share: jax.Array  # fração do trabalho estático que os modos não representam
 
+    def eigenvalue(self, angular_frequency: jax.Array, mu: jax.Array) -> jax.Array:
+        """Valor próprio do operador num modo com :math:`1/\\omega_i^2` = ``mu``; complexo com
+        amortecimento."""
+        real = 1.0 - angular_frequency**2 * mu
+        if self.damping is None:
+            return real
+        lost = angular_frequency * (self.damping.stiffness + self.damping.mass * mu)
+        return jax.lax.complex(real, lost)
+
     def coefficients(self, angular_frequency: jax.Array) -> jax.Array:
-        return self.projected_force / (1.0 - angular_frequency**2 * self.ritz)
+        return self.projected_force / self.eigenvalue(angular_frequency, self.ritz)
+
+    def field(self, coefficients: jax.Array) -> jax.Array:
+        """O campo nodal, na forma do estado da resposta completa."""
+        if self.damping is None:
+            return jnp.tensordot(coefficients, self.basis, axes=1)
+        parts = jnp.stack((coefficients.real, coefficients.imag))
+        return jnp.tensordot(parts, self.basis, axes=1)
 
     def state(self, angular_frequency: jax.Array | float) -> jax.Array:
-        """A resposta aproximada, como campo nodal."""
-        a = self.coefficients(jnp.asarray(angular_frequency, self.ritz.dtype))
-        return jnp.tensordot(a, self.basis, axes=1)
+        """A resposta aproximada, na forma do estado da resposta completa."""
+        return self.field(self.coefficients(jnp.asarray(angular_frequency, self.ritz.dtype)))
+
+    def _bound(self, omega: jax.Array, a: jax.Array, beyond: jax.Array) -> jax.Array:
+        """Limite do erro relativo; ``beyond`` é o maior :math:`\\mu` deixado de fora."""
+        static = jnp.abs(self.static_row @ a)
+        if self.damping is None:
+            left = 1.0 - omega**2 * beyond
+            dual = omega**2 * static * self.beta
+            bound = dual / (jnp.where(left > 0, left, 1.0) * jnp.linalg.norm(a))
+            return jnp.where(left > 0, bound, jnp.inf)
+        # λ percorre um segmento quando μ vai de 0 a ``beyond``: a sua menor distância à origem
+        begin = self.eigenvalue(omega, jnp.zeros_like(beyond))
+        along = self.eigenvalue(omega, beyond) - begin
+        length = jnp.abs(along) ** 2
+        at = -(jnp.conj(along) * begin).real / jnp.where(length > 0, length, 1.0)
+        smallest = jnp.abs(begin + jnp.clip(at, 0.0, 1.0) * along)
+        dual = omega * jnp.hypot(omega, self.damping.mass) * static * self.beta
+        return dual / (smallest * jnp.linalg.norm(a))
 
     def sweep(
         self,
@@ -101,37 +142,47 @@ class ReducedResponse(eqx.Module):
         info = self.modal.info
         beyond = self.modal.inverse_squares[info.used - 1] * info.next_ratio
         size = jnp.linalg.norm(self.force)
+        damping = self.damping
 
         def one(omega: jax.Array) -> Sweep:
             a = self.coefficients(omega)
-            u = jnp.tensordot(a, self.basis, axes=1)
+            u = self.field(a)
             coupled = {"angular_frequency": omega, "force": self.force}
+            values = functional(u)
+            dependence: Any = None
+            if damping is not None:
+                coupled["mass_damping"] = jnp.asarray(damping.mass)
+                coupled["stiffness_damping"] = jnp.asarray(damping.stiffness)
+                # dλ/d ln ζ é a parte imaginária de λ
+                lost = self.eigenvalue(omega, self.ritz)
+                change = self.field(-1j * lost.imag / lost * a)
+                slope = jax.jvp(functional, (u,), (change,))[1]
+                dependence = jax.tree_util.tree_map(jnp.divide, slope, values)
             r = response.residual(u, self.rho, coupled, self.penalty)
             check = response.resonance(self.modal, omega)
-            left = 1.0 - omega**2 * beyond
-            dual = omega**2 * jnp.abs(self.static_row @ a) * self.beta
-            bound = dual / (jnp.where(left > 0, left, 1.0) * jnp.linalg.norm(a))
-            bound = jnp.where(left > 0, bound, jnp.inf)
+            bound = self._bound(omega, a, beyond)
             return Sweep(
-                functional(u),
+                values,
                 jnp.linalg.norm(r) / size,
                 bound,
                 check.margin,
                 check.covered,
                 check.safe & (bound <= rtol),
+                dependence,
             )
 
         return jax.lax.map(one, _curves_only(jnp.asarray(angular_frequencies, self.ritz.dtype)))
 
 
 def reduce_response(
-    response: HarmonicResponse,
+    response: HarmonicResponse | DampedResponse,
     rho: jax.Array,
     modal: ModalResult,
     coupled: Coupled | None = None,
     penalty: jax.Array | float | None = None,
 ) -> ReducedResponse:
-    """Monta o modelo reduzido com os modos de ``modal``. Custa dois solves estáticos.
+    """Monta o modelo reduzido com os modos de ``modal``. Custa dois solves estáticos, sem
+    amortecimento: parada, a estrutura não perde energia.
 
     ``modal`` deve ser do mesmo projeto e da mesma penalização. Não diferenciável.
     """
@@ -141,10 +192,19 @@ def reduce_response(
     pen = None if penalty is None else jnp.asarray(penalty, rho_eff.dtype)
     force = jnp.where(elastic.dirichlet_mask, 0.0, response.force(coupled)).astype(rho_eff.dtype)
     force = _curves_only(force)
+    damping: ProportionalDamping | None = None
+    undamped: HarmonicResponse | DampedResponse = response
+    if isinstance(response, DampedResponse):
+        alpha, beta_k = response.constants(coupled)
+        damping = ProportionalDamping(
+            _curves_only(jnp.asarray(alpha, rho_eff.dtype)),
+            _curves_only(jnp.asarray(beta_k, rho_eff.dtype)),
+        )
+        undamped = response.undamped
 
     def static(load: jax.Array) -> jax.Array:
         still = {"angular_frequency": jnp.zeros((), load.dtype), "force": load}
-        return response.solve(rho_eff, still, penalty=pen)[0]
+        return undamped.solve(rho_eff, still, penalty=pen)[0]
 
     def dots(fields: jax.Array, one: jax.Array) -> jax.Array:
         return jnp.tensordot(fields, one, axes=one.ndim)
@@ -167,6 +227,7 @@ def reduce_response(
     beta = jnp.sqrt(jnp.maximum(jnp.sum(rest * dyn.stiffness(rest, rho_eff, pen)), 0.0))
     return ReducedResponse(
         response=response,
+        damping=damping,
         rho=rho_eff,
         penalty=pen,
         force=force,

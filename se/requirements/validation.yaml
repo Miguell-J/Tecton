@@ -147,3 +147,31 @@
     seed of three was rejected.
   evidence:
     - changes/0017-harmonic-response/evidence/studies.md
+
+- id: TEC-VAL-012
+  study: examples/ex06_vibration.py --objective response --damping 0.02 --drive 0.03 to 0.10, 15 frequencies
+  criteria:
+    - volume violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - modal result valid (TEC-VIB-008)
+    - root mean square amplitude over the band lower than for the initial design
+    - no unknown resonance up to the highest frequency of the force (TEC-VIB-012)
+    - root mean square over a fine sweep of the band trusted and at most 10% above that of the study
+  status: not-run
+  result: "Not evaluated: run 51394520705 of the workflow Validation was still going on 2026-12-23."
+  evidence: []
+
+- id: TEC-VAL-013
+  study: examples/ex06_vibration.py --objective response --damping 0.05 --drive 0.10 to 0.20, 21 frequencies
+  criteria:
+    - volume violation below 1%
+    - checkerboard index below 0.05
+    - one solid component
+    - modal result valid (TEC-VIB-008)
+    - root mean square amplitude over the band lower than for the initial design
+    - no unknown resonance up to the highest frequency of the force (TEC-VIB-012)
+    - root mean square over a fine sweep of the band trusted and at most 10% above that of the study
+  status: not-run
+  result: "Not evaluated: run 51394528252 of the workflow Validation was still going on 2026-12-23."
+  evidence: []

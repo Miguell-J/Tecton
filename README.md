@@ -14,7 +14,7 @@ formal em Lean 4 — [`lean/SpecVerification.lean`](lean/SpecVerification.lean),
 | Fase | Conteúdo | Estado |
 | :--- | :--- | :--- |
 | 0 | grade, Neural SDF, projeção, operadores diferenciais, fluxo por curvatura (ex00) | concluída |
-| 1 | `PhysicsModule`, materiais, adjunto (CG/MINRES/BiCGSTAB/GMRES), difusão, ex01 | concluída |
+| 1 | `PhysicsModule`, materiais, adjunto (CG/MINRES/COCR/BiCGSTAB/GMRES), difusão, ex01 | concluída |
 | 2 | Lagrangiano Aumentado, continuação, trainer, elasticidade, ex02 | concluída |
 | 3 | Stokes/Navier–Stokes–Brinkman (MAC), acoplador multifísico, ex03, ex04 | concluída |
 | 4 | Marching Squares/Cubes → STL/OBJ fechado, escala 3D, ex05, notebook Colab | concluída |
@@ -45,7 +45,7 @@ python examples/ex04_multiphysics_2d.py --case thermo      # termo-mecânico aco
 python examples/ex04_multiphysics_2d.py --case fsi         # fluido-estrutura acoplado
 python examples/ex05_3d_showcase.py                        # viga em balanço 3D + STL fechado
 python examples/ex06_vibration.py                          # frequência natural máxima; --dim 3 para 3D
-python examples/ex06_vibration.py --objective response     # menor vibração sob uma força harmônica
+python examples/ex06_vibration.py --objective response     # menor vibração sob uma força harmônica; --damping para amortecimento
 # acrescente --quick (reduzida) ou --smoke (miniatura, valida o pipeline em segundos)
 ```
 

@@ -6,7 +6,8 @@
 \drsector{B. Physics}
 \drsubsector{B4. Time and frequency}
 \drclass{M2 (formulation)}
-\drstatus{proposed}
+\drstatus{approved: alternatives A, H and J}
+\drapproval{Project owner, 2026-12-23}
 \drdate{2026-12-23}
 \drrequirements{TEC-VIB-012 (its text changes under alternative J); new requirements TEC-VIB-015 onwards}
 
@@ -289,7 +290,21 @@ Without damping nothing changes: the same real system, the same MINRES, the same
 
 \drdecision
 
-\emph{Pending.}
+Decided by the project owner on 2026-12-23, on the recommendations of section 6:
+\begin{itemize}
+  \item \textbf{A}: viscous damping proportional to mass and stiffness, from a ratio stated at two
+        frequencies;
+  \item \textbf{H}: COCR for the damped solve and its adjoint;
+  \item \textbf{J}: with damping, a result near a resonance is accepted if the modes converged and no
+        resonance below the frequency is unknown, and it reports how much it rests on the damping value.
+\end{itemize}
+
+Alternative \textbf{B} was offered beside A and the answer did not mention it. It is not implemented, and
+it stays available: nothing in A has to change for it.
+
+Alternative J reaches one requirement the header does not list: TEC-VIB-014 says that a reduced response is
+not trusted near a resonance. It keeps that text for a structure without damping. With damping it follows
+TEC-VIB-012 as changed by J.
 
 \drverification
 

@@ -32,9 +32,7 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-| Record | Title | Sector | Class | Recommendation of the implementer | Date |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [DR-0009](math/B-physics/B4-time-frequency/DR-0009-damping.tex) | How damping enters the harmonic response | B4 | M2 | A: viscous, proportional to mass and stiffness; H: COCR, a method for complex symmetric matrices; J: accept results near a resonance and report how much they rest on the damping value | 2026-12-23 |
+None.
 
 ## Decided
 
@@ -48,6 +46,7 @@ A subsector folder is created when its first record is written.
 | [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | alternative B: relative tolerance 1e-8, acceptance window 1e-7 | 2026-12-23 |
 | [DR-0007](math/B-physics/B4-time-frequency/DR-0007-vibration.tex) | How vibration is computed and optimised | B4 | M2 | alternatives C, E and H; L for sweeps, J for gradients; conditions in section 7 | 2026-12-23 |
 | [DR-0008](math/C-solvers/C4-tolerances/DR-0008-absolute-tolerance.tex) | An absolute tolerance beside the relative one | C4 | M2 | alternative A: absolute tolerances stay zero; alternative C comes back when a study meets the case, or with stage 7c | 2026-12-23 |
+| [DR-0009](math/B-physics/B4-time-frequency/DR-0009-damping.tex) | How damping enters the harmonic response | B4 | M2 | alternatives A, H and J; B not taken up, see section 7 | 2026-12-23 |
 
 Records 0002 to 0006 were confirmed by the owner on 2026-12-23 with the conditions and corrections in
 their section 9.

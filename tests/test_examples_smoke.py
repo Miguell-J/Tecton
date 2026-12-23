@@ -52,12 +52,21 @@ CASES: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = [
     ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 3, **VIBRATION}),
     *(
         ("ex06_vibration", "ex06", {"volume_fraction": 0.4}, {"dim": 2, **VIBRATION, **goal})
-        for goal in ({"objective": "response"}, {"objective": "material"})
+        for goal in (
+            {"objective": "response"},
+            {"objective": "material"},
+            {"objective": "response", "damping": 0.05, "drive": [0.03, 0.05, 0.07]},
+        )
     ),
 ]
 
 
-IDS = [c[1] + (f"_{c[3]['dim']}d_{c[3]['objective']}" if "dim" in c[3] else "") for c in CASES]
+IDS = [
+    c[1]
+    + (f"_{c[3]['dim']}d_{c[3]['objective']}" if "dim" in c[3] else "")
+    + ("_damped" if "damping" in c[3] else "")
+    for c in CASES
+]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -93,6 +102,11 @@ def test_example_smoke_pipeline(
     history = json.loads((tmp_path / f"{prefix}_history.json").read_text())
     assert len(history["violation"]) == ex.PRESETS["smoke"]["outer"]
     assert all(math.isfinite(v) for v in history["objective"])
+    if extra.get("objective") in ("response", "material"):
+        # sem amortecimento informado, as equações e o aceite são os sem amortecimento (TEC-VIB-016)
+        damped = "damping" in extra
+        assert ("band" in saved) == damped
+        assert ("força longe de ressonância e abaixo da primeira" in saved["acceptance"]) != damped
 
 
 def test_drawn_faces_of_solid_cells() -> None:

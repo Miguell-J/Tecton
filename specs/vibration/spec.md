@@ -4,10 +4,10 @@
 
 The lowest natural frequencies of an elastic structure, one smooth function of them with its gradient,
 the response to a harmonic force, exact and reduced, and what must be known before trusting each.
-Written with changes 0015 to 0018, on decision DR-0007.
+Written with changes 0015 to 0018, on decision DR-0007, and 0021, on decision DR-0009.
 
 The problem is `K(rho) x = w^2 M(rho) x`, solved as `M x = mu K x` with `mu = 1/w^2`. Quantities are
-dimensionless (DR-0003, section 9). There is no damping. Studies that raise a
+dimensionless (DR-0003, section 9). The natural frequencies are those without damping. Studies that raise a
 frequency: change 0016.
 
 ## Requirement: mass law (TEC-VIB-001)
@@ -171,6 +171,11 @@ matrices to a relative 1e-5.
 - When its distance is asked for
 - Then it is reported as not covered
 
+### Scenario: the same frequency with damping
+- Given a frequency at a relative distance of 1e-3 from a resonance
+- When its distance is asked for with and without damping
+- Then the distance is the same, and the frequency is marked as safe only with damping
+
 ## Requirement: error of the reduced response (TEC-VIB-013)
 
 ### Scenario: curve
@@ -189,3 +194,61 @@ matrices to a relative 1e-5.
 - Given an objective that uses the reduced response
 - When its gradient in the density is asked for
 - Then an error says to use the full response
+
+## Requirement: damped response (TEC-VIB-015)
+
+With `C = alpha M + beta K`, the complex amplitude `u` with `(K - w^2 M + i w C) u = f` shall agree with a
+direct solution of independently assembled matrices to a relative 1e-5.
+
+### Scenario: through the resonances
+- Given a random design in 2D or 3D and a ratio of 2 % at the first and the fourth frequency
+- When the response is computed at rest, below, at and above resonances
+- Then each agrees with the direct solution
+
+### Scenario: one mode at its resonance
+- Given the force `K x_1` at the first natural frequency
+- When the response is computed
+- Then it is `1/(2 zeta)` times the static one, a quarter of a cycle late
+
+### Scenario: energy over a cycle
+- Given any frequency
+- When the power given by the force and the power lost by damping are computed
+- Then they are equal
+
+## Requirement: no default damping (TEC-VIB-016)
+
+### Scenario: no value stated
+- Given a harmonic study without a damping value
+- When it runs
+- Then the undamped equations are solved, with the method and the acceptance of an undamped study
+
+### Scenario: a value that makes no sense
+- Given a ratio outside (0, 1) or a negative constant
+- When the response is built
+- Then it is rejected
+
+## Requirement: gradient of the damped response (TEC-VIB-017)
+
+### Scenario: at a resonance
+- Given a force at the first natural frequency of the design
+- When the gradient in the density is compared with finite differences on 12 cells
+- Then the relative error is below 1e-4
+
+## Requirement: dependence on the damping value (TEC-VIB-018)
+
+### Scenario: one mode
+- Given a force that excites a single mode, at its resonance
+- When the dependence of the amplitude is computed
+- Then it is -1: one percent more damping, one percent less amplitude
+
+### Scenario: far from a resonance
+- Given a frequency at 0.55 of the first resonance
+- When the dependence is computed
+- Then it is below 0.01 in modulus and agrees with finite differences
+
+## Requirement: error of the damped reduced response (TEC-VIB-019)
+
+### Scenario: curve through the resonances
+- Given two structures with 2 % of damping
+- When the reduced and the full response are compared at the first three resonances and between them
+- Then the error in the energy norm is within the reported bound
