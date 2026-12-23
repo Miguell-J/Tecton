@@ -102,6 +102,14 @@ def build_dynamics(grid: Grid, mass: float, multigrid: Any = "auto") -> Structur
     )
 
 
+def pad_sdf(grid: Grid) -> np.ndarray:
+    """Distância com sinal (norma do máximo) até a região sólida fixa, nos nós: negativa dentro."""
+    nodes = grid.nodes_np()
+    side = np.max(np.abs(nodes[..., 1:] - 0.5), axis=-1) - PAD[0]
+    # as faces da região caem em nós; o recuo de um milésimo evita triângulos sem área
+    return np.maximum(side, grid.upper[0] - PAD[1] - nodes[..., 0]) - 1e-3 * grid.min_spacing
+
+
 def modal_summary(
     dyn: StructuralDynamics, result: ModalResult, rho: jax.Array, penalty: float
 ) -> dict[str, Any]:
@@ -392,7 +400,9 @@ def run(args: argparse.Namespace, preset: dict[str, Any], verbose: bool = True) 
         from ex05_3d_showcase import plot_3d_result
 
         fine = Grid(tuple(2 * n for n in grid.shape), grid.lower, grid.upper)
-        mesh = extract_isosurface(sample_on_nodes(trained.model, fine, jnp.float32), fine)
+        # a peça é a união da superfície φ = 0 com a região sólida fixa, que φ não conhece
+        surface = np.minimum(sample_on_nodes(trained.model, fine, jnp.float32), pad_sdf(fine))
+        mesh = extract_isosurface(surface, fine)
         write_stl(mesh, out / "ex06_design.stl")
         summary["mesh"] = mesh_diagnostics(mesh)
         plot_3d_result(
