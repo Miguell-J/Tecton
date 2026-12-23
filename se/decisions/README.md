@@ -32,7 +32,7 @@ A subsector folder is created when its first record is written.
 
 | Record | Title | Sector | Class | Recommendation |
 | :--- | :--- | :--- | :--- | :--- |
-| [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | Judge the adjoint solve by the rule of the forward solve; otherwise keep stopping. No result obtained so far changes. |
+| [DR-0005](math/C-solvers/C4-tolerances/DR-0005-failure-policy.tex) | What happens when a solve misses its tolerance | C4 | M2 | Two questions. First, alternative B: judge the adjoint solve by the rule of the forward solve; otherwise keep stopping. Second, alternative F: measure the Newton target against the initial state of the module, not against the starting point. No result obtained so far changes. |
 | [DR-0006](math/C-solvers/C4-tolerances/DR-0006-tolerance.tex) | How accurately each solve is made | C4 | M2 | Relative tolerance 1e-8 in place of 1e-10, the same at every step. |
 
 ## Decided

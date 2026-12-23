@@ -41,7 +41,7 @@ Standing constraints:
 
 ## State
 
-As of 2026-12-16.
+As of 2026-12-23.
 
 | Item | State |
 | :--- | :--- |
@@ -49,45 +49,35 @@ As of 2026-12-16.
 | Gate G1, requirements | passed 2026-12-08 ([`reviews/G1-requirements.md`](reviews/G1-requirements.md)) |
 | Requirements | 48; see the verification matrix of the latest CI run |
 | Validation cases | 7; 3 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
-| Changes accepted | 0001 to 0009: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples |
+| Changes accepted | 0001 to 0010: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers** |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | DR-0005 (failure policy) and DR-0006 (solver tolerance), both proposed on 2026-12-16. Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
+| Decisions waiting for the owner | DR-0005 (failure policy; two questions, the second added on 2026-12-23) and DR-0006 (solver tolerance), both proposed. Also noted in DR-0004, section 7: rewording TEC-ADJ-004, and confirming the multigrid default after timing on a GPU |
 | User interface | Prototype approved by the owner, simulated data: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
 
 In order. Each is one change unless stated.
 
-1. **Close change 0010** (flow with coupled forces). State when work stopped on 2026-12-16:
-   - Its tests are on `main`. The CI run of the latest commit was not read; read it first. Two
-     tests were corrected after the first runs (see the proposal); if they still fail, examine.
-   - **Finding, cause not yet confirmed.** Flow and heat coupled both ways do not converge when
-     the convective term is on. `changes/0010-flow-coupled-forces/evidence/natural-convection-first-run.md`
-     shows: Navier-Stokes alone converges; coupled, it fails on the second sweep even with zero
-     buoyancy; Stokes converges in every setting. The likely cause is the stopping rule of the
-     Newton iteration, which is relative to the residual of the starting point: on the second
-     sweep the flow solve starts from a state that has already converged, so the target is below
-     what rounding allows. DR-0002, section 4.2, described this trap. The direct check (the flow
-     solved again from its own solution) was added to `tools/diagnose_natural_convection.py` and
-     started as workflow run 49863920117, which was not read. Read it:
-     `gh run download 49863920117 -n natural-convection`.
-   - If the check confirms it, the remedy is a stopping rule tied to a fixed reference. That is a
-     tolerance policy, class M2: add it to DR-0005 (still proposed) as a second inconsistency and
-     let the owner decide. Do not change the rule before that.
-2. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
-   Both are written and measured. DR-0005: judge the adjoint solve by the acceptance rule of the
-   forward solve. DR-0006: relative tolerance 1e-8 in place of 1e-10. Each is class M2; implement
-   only what the owner chooses, as one change per record, with the verification its section 8
-   lists.
+1. **Owner decisions on DR-0005 and DR-0006** (`se/decisions/math/C-solvers/C4-tolerances/`).
+   - DR-0005, first question: judge the adjoint solve by the acceptance rule of the forward solve
+     (recommended: B).
+   - DR-0005, second question: what the Newton target is measured against (recommended: F, the
+     initial state of the module). Two-way coupling of heat with Navier-Stokes (TEC-FLW-003)
+     waits for this one. The cause of its failure is confirmed (change 0010); that the
+     remedy is enough is not, and neither F nor G has been run.
+   - DR-0006: relative tolerance 1e-8 in place of 1e-10 (recommended: B).
+2. **Implement what the owner chooses**, one change per record, each class M2, with the
+   verification its section 8 lists. Do not change a rule before the decision.
 3. Work that needs no decision and may run in any order:
-   - the study file for diffusion, flow and coupled studies (block 5b), so that a thermal,
-     electrically driven or natural-convection study can be stated in YAML; today these need a
-     Python script on `tecton.study` and `tecton.physics.modules.transfers`;
+   - the study file for diffusion, then for flow (block 5b), so that such a study can be stated in
+     YAML; today it needs a Python script on `tecton.study`. The format passes gate G2 first.
+     Coupled studies come after: DR-0003, section 5, leaves open how to choose the reference
+     scales when two physics share a study, and that is the owner's decision;
    - an example study for each coupling verified in change 0010 (an electromagnetic pump; a
-     natural-convection cell once item 1 is resolved), at a size that runs on the Colab queue;
+     natural-convection cell once item 2 is done), at a size that runs on the Colab queue;
    - the read-only viewer (block 5a); vectorised persistence pairing, if results stay identical,
      and the benchmark suite (block 3).
    - `tools/render_design.py` and the workflow `Gallery` render the exported mesh of the 3D
@@ -113,16 +103,17 @@ miniature first. The runner is `notebooks/rodar_gpu.py`.
 | `ex05_48` | A 3D study at 96 x 48 x 48 cells on a 16 GB GPU: exit criterion of block 2 | state of `ex05_48` in the index |
 | `ex03_ns` | Validation case TEC-VAL-004 (Navier-Stokes) was never run in full | `tarefas/ex03_ns/*/ex03_summary.json` |
 
-Separately, on any machine with LaTeX: build the PDFs of the decision records
-(`latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`, or the workflow
-`Decision records`). DR-0004 has never been built since it was written.
+The PDFs of the decision records need no action: the workflow `Decision records` builds all of them
+on every push that touches `se/decisions/math/` (artefact `decision-records`). To build them on a
+machine with LaTeX, use `latexmk -pdf` with `TEXINPUTS` pointing at `se/decisions/math//`.
 
 The runner was checked without a GPU only as far as the commands it builds; it has not been run
 since it was extended on 2026-12-14.
 
 Done since 2026-12-08: block 1 closed and released as `v0.3.0`; in block 2, the multigrid
-preconditioner measured (0005), written (0006) and made the default (0007, M1), and the memory
-estimate before a study (0008).
+preconditioner measured (0005), written (0006) and made the default (0007, M1), the memory
+estimate before a study (0008), the manifest in the examples (0009), and the coupling transfers with
+the verification of the flow module (0010).
 
 ## Blocks
 
@@ -167,10 +158,10 @@ resolution. Addresses risks R-01, R-02, R-03 and R-08.
 | Work item | Class | Decision record |
 | :--- | :--- | :--- |
 | Start each linear solve from the previous solution | | DR-0002, decided: not done (measured saving 1.5 to 2 %) |
-| Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, proposed; measured: 1 327 iterations to about 50, flat under refinement |
-| Graded policy when a solve misses its tolerance | M2 | candidate DR-C03 |
-| Looser tolerance early in the optimisation | M2 | candidate DR-C04 |
-| Memory and time estimate before a study starts | M0 | none |
+| Geometric multigrid preconditioner for elasticity and diffusion | M1 | DR-0004, decided and implemented (change 0007); measured: 1 327 iterations to about 50, flat under refinement |
+| Policy when a solve misses its tolerance; reference of the Newton target | M2 | DR-0005, proposed |
+| Tolerance of the solves | M2 | DR-0006, proposed |
+| Memory estimate before a study starts | M0 | none; done (change 0008) |
 
 **Entry.** Block 1 closed. The warm-start measurement may be made earlier; it changes no result.
 
@@ -182,7 +173,8 @@ a recorded result.
 **Known trap, already analysed.** The Krylov stopping rule is relative to the residual of the
 starting point. With a warm start it silently tightens the tolerance and can fall below the
 rounding floor. See DR-0002, section 4.2. The coupled fixed-point solver already passes the
-previous state and is therefore already subject to this.
+previous state and is therefore already subject to this: confirmed for Navier-Stokes in change
+0010, and taken to DR-0005.
 
 ### Block 3: Connectivity and validation
 
