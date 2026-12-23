@@ -117,6 +117,7 @@ the verification of the flow module (0010).
 
 ## Blocks
 
+Blocks 1 to 6 were planned on 2026-12-08; block 7 was added at the owner's request on 2026-12-23.
 The order is deliberate. Solvers come before validation because a study that aborts on a failed
 solve cannot be judged for quality. Validation comes before engineering features because there
 is no use importing CAD while the reference study still ends in 21 pieces. Autonomous research
@@ -239,3 +240,44 @@ authorised the campaign and its budget.
 - A result is called a candidate until a literature check and an independent validation; a
   positive assessment by a language model is not evidence.
 - Start with one framework on one small deterministic CPU benchmark.
+
+### Block 7: Wider physics
+
+**Objective.** Bring into Tecton the phenomena that were outside its scope (ConOps, NGO-6).
+
+**What all of them share.** The mathematical baseline (`docs/SPEC_MATH.tex`) covers steady problems
+written as one residual per module. It is not edited: the equations of each new phenomenon are
+stated in its decision record, and `docs/ERRATA.md` points to them. Every item closes with the
+same evidence as the present modules: a reference solution, conservation checks, and the adjoint
+gradient against finite differences on at least 10 cells.
+
+The order below is the implementer's proposal, by dependency: each stage uses what the earlier
+ones built. **The owner has not confirmed it.**
+
+| Stage | Phenomenon | What it needs that does not exist | Depends on | Reference to verify against |
+| :--- | :--- | :--- | :--- | :--- |
+| 7a | Vibration: natural frequencies and harmonic response | Mass operator; eigenvalue solver and its derivative, or an indefinite solve per frequency | | Frequencies of a bar and of a beam |
+| 7b | Time: transient heat, then transient flow | A time-stepping contract, and an adjoint that runs backwards over the steps | | Decay of a heat mode; decaying Taylor-Green vortex |
+| 7c | Large deformation (hyperelastic solids) | Nonlinear strain; load steps; treatment of void cells that turn inside out | change 0011 | Large deflection of a cantilever |
+| 7d | Magnetic induction | A module for the induced field, coupled both ways to the flow | TEC-FLW-003 | Hartmann flow with the induced field |
+| 7e | Two-way fluid and structure | A way to return the deformed structure to the fixed grid | 7c, TEC-FLW-003 | Published elastic obstacle in a channel |
+| 7f | Plasticity, then contact | State that remembers the load path; laws that are not smooth | 7b, 7c | Plastic bar and thick tube; Hertz contact |
+| 7g | Turbulence (averaged equations) | A turbulence model with its wall distance; Navier-Stokes that converges on fine grids | TEC-VAL-004 | Turbulent channel, published profiles |
+| 7h | Compressible flow, then free surface | New discretisations; density as an unknown; an interface that moves on its own | 7b | Shock tube; dam break |
+
+**Two facts to weigh.**
+
+- *Memory.* Today the gradient costs the same memory however many solver iterations are made
+  (CLAUDE.md, section 3.2). With time steps it cannot: the backward pass needs the states of the
+  forward one. Either they are all stored, or some are stored and the rest computed again. That is
+  the first decision of stage 7b.
+- *Size.* Stages 7g and 7h are each comparable to the whole flow module that exists today. They
+  come last for that reason and because they need the others.
+
+**Entry.** Block 2 closed. Stages 7a and 7b touch no code of block 3 and may run in parallel with it.
+
+**Decisions needed.** Every stage is class M2; the candidates are listed in
+[`decisions/README.md`](decisions/README.md).
+
+**Exit.** Per stage: its requirements hold in the verification matrix, and one example study is
+accepted.

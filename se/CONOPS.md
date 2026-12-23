@@ -1,7 +1,7 @@
 # Concept of Operations
 
 Outline after NASA/SP-2016-6105, Appendix S, tailored. Status: approved at gate G1 on
-2026-12-08.
+2026-12-08; scope extended by the project owner on 2026-12-23 (NGO-6 and section 3.5).
 
 ## 1.0 Introduction
 
@@ -34,6 +34,7 @@ Reference: `docs/PLAN.md`, `docs/VALIDACAO_LOCAL.md`.
 | NGO-2 | No mathematical decision is taken without the owner's consent, and each one is explained in plain language. | Project owner, 2026-12-08 |
 | NGO-5 | Autonomous research runs only with the owner's authorisation, and everything it does is auditable and reported in a form a person can read. | Project owner, 2026-12-08 |
 | NGO-3 | Results are reproducible: the same inputs, code version and seed give the same accepted or rejected verdict. | Derived from NGO-1; confirmed at G1 |
+| NGO-6 | Cover the physics that was outside the scope: phenomena that vary in time, including vibration; turbulence, compressible flow and free surfaces; large deformation, plasticity and contact; magnetic induction; the effect of the deformed structure on the flow. | Project owner, 2026-12-23 |
 | NGO-4 | A study that ends is either accepted against explicit criteria or rejected with the reason. | Derived from README.md acceptance tables; confirmed at G1 |
 
 ### 3.2 Overview of the system and key elements
@@ -57,9 +58,14 @@ See [`SEMP.md`](SEMP.md), section 3.2.
 
 ### 3.5 Proposed capabilities
 
-Geometry by neural signed distance function in 2D and 3D; diffusion, linear elasticity and
-Stokes flow with Brinkman penalisation, alone or coupled; volume, connectivity and stress
-constraints; export to STL, OBJ and VTK.
+Present: geometry by neural signed distance function in 2D and 3D; diffusion, linear elasticity
+and incompressible laminar flow with Brinkman penalisation, alone or coupled, all steady; volume,
+connectivity and stress constraints; export to STL, OBJ and VTK.
+
+Planned (NGO-6): the phenomena of block 7 of the [roadmap](ROADMAP.md). None of them exists yet. Each
+enters as a module under ICD-001 or as an extension of the solver contract, with its own decision
+record, an exact or published reference solution, and an adjoint gradient checked against finite
+differences.
 
 ## 4.0 Physical environment
 

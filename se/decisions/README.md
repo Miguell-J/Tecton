@@ -20,7 +20,7 @@ A subsector folder is created when its first record is written.
 | Sector | Subsectors |
 | :--- | :--- |
 | A. Geometry | A1 representation, A2 phase projection, A3 geometric regularisation |
-| B. Physics | B1 discretisation, B2 material laws, B3 coupling |
+| B. Physics | B1 discretisation, B2 material laws, B3 coupling, B4 time and frequency, B5 new phenomena |
 | C. Linear and nonlinear solvers | C1 Krylov methods, C2 preconditioning, C3 initial guess, C4 tolerances and failure |
 | D. Differentiation | D1 adjoint rule, D2 precision |
 | E. Optimisation | E1 Augmented Lagrangian, E2 continuation, E3 optimiser |
@@ -54,3 +54,13 @@ with the plain-language explanation, when its turn comes.
 | DR-C05 | Replace the CPU eigenvalue computation of the spectral constraint? | An iterative method on the GPU returns an approximation of the same eigenvalue, with its own tolerance. | M1 or M2 |
 | DR-C06 | Which connectivity constraint is the default? | The two existing constraints gave 1 and 11 components on the same study; the default decides what "connected" means in practice. | M2 |
 | DR-C07 | Which acceptance statistic over several seeds? | Whether a study passes on the median seed, on every seed, or on a stated fraction. | M2 |
+| DR-C08 | How is vibration optimised? | Raise the lowest natural frequency, or limit the response at given frequencies; and what to do with modes that live only in the void and with frequencies that coincide. | M2 |
+| DR-C09 | How is time advanced, and how does the gradient go back through it? | The stepping scheme, and whether the past states are stored or partly computed again. | M2 |
+| DR-C10 | Which law for large deformation? | The strain energy, and how void cells are kept from turning inside out. | M2 |
+| DR-C11 | How is magnetic induction written? | The induced field or a potential as the unknown, and what happens at the boundary of the domain. | M2 |
+| DR-C12 | How does the deformed structure act on the flow? | Moving the density on the fixed grid, or mapping the flow equations to the deformed shape. | M2 |
+| DR-C13 | Which plasticity law, and how is it differentiated at yield? | The derivative jumps when the material yields; the law has to be smoothed or treated piece by piece. | M2 |
+| DR-C14 | How is contact imposed? | A stiff penalty, or an inequality handled by the Augmented Lagrangian. | M2 |
+| DR-C15 | Which turbulence model? | One or two extra equations, and how walls inside a fixed grid are seen by it. | M2 |
+| DR-C16 | Which discretisation for compressible flow? | How shocks are captured without destroying the gradient. | M2 |
+| DR-C17 | How is a free surface represented? | A second level set or a volume fraction, beside the one that describes the design. | M2 |
