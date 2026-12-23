@@ -1,0 +1,307 @@
+\documentclass[11pt]{article}
+\usepackage{tectondr}
+
+\drnumber{DR-0009}
+\drtitle{How damping enters the harmonic response}
+\drsector{B. Physics}
+\drsubsector{B4. Time and frequency}
+\drclass{M2 (formulation)}
+\drstatus{proposed}
+\drdate{2026-12-23}
+\drrequirements{TEC-VIB-012 (its text changes under alternative J); new requirements TEC-VIB-015 onwards}
+
+\begin{document}
+\drheader
+
+\drplain
+
+A real part that is shaken loses energy: in the material, in the joints, in the air. That loss is
+damping. Tecton ignores it today, and so predicts that at a resonance the motion grows without limit.
+Real parts reach a peak and stay there, and the height of the peak is set by the damping alone.
+
+Damping matters only near a resonance. In the measurement below, with two percent of damping,
+the amplitude at half of the first resonance changes by two parts in ten thousand; at the resonance the
+difference is between a finite number and infinity. So damping is not needed to keep a resonance
+far away, which Tecton already does. It is needed when the force cannot avoid a resonance: a machine that
+starts up and passes through it, or a band of frequencies with a resonance inside.
+
+Three choices have to be made, and they are independent.
+
+\textbf{How the energy is lost.} One can say that the loss grows with the speed of the motion, like oil in
+a shock absorber, or that each cycle loses the same fraction of its energy whatever its speed, as
+many materials nearly do. The first also works when time itself is computed, which is a later stage of
+this project. The second does not.
+
+\textbf{How the equations are solved.} With damping the part no longer moves in step with the force; it
+lags behind. Each unknown becomes two numbers, an amplitude and a delay. The solver used for vibration
+so far accepts this, and then needs five to eight times more steps than the best alternative.
+
+\textbf{When a result near a resonance can be trusted.} Today the engine refuses such a result, because
+without damping it means nothing. With damping it means something, but it is exactly as uncertain as
+the damping value the user typed, and that value is rarely known well.
+
+\drcontext
+
+\begin{itemize}
+  \item \code{HarmonicResponse} solves $(K - \omega^{2}M)\,\state = \mathbf{f}$ with MINRES. The reduced
+        model of change 0018 uses the modes and the static state, with a bound on the error.
+  \item Requirement TEC-VIB-012: a frequency is not marked as safe when
+        $|1 - \omega^{2}/\omega_i^{2}| < 0.02$ for a known mode.
+  \item DR-0007, condition 1, fixed the form
+        $M(\rho)\ddot{\mathbf u} + C(\rho)\dot{\mathbf u} + K(\rho)\mathbf u = \mathbf f(t)$ and asked that
+        damping could be added without rebuilding the core. Nothing below touches the static or the modal
+        analysis.
+\end{itemize}
+
+\subsection*{2.1 Measurement of 2026-12-23}
+
+Made with \code{tools/damping_prototype.py}, a prototype outside the engine; full tables in
+\code{evidence/damping.md}. The designs were drawn by hand; no optimisation was run. ``Ratio'' is the
+fraction of critical damping, the usual way to state how damped a mode is.
+
+\textbf{Where it matters.} Amplitude with damping over amplitude without, on the braced structure:
+
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+  \toprule
+  Frequency over the first & Ratio 0.5\,\% & Ratio 2\,\% & Ratio 5\,\% \\
+  \midrule
+  0.5 & 1.0000 & 0.9998 & 0.9985 \\
+  0.8 & 0.9998 & 0.9968 & 0.9807 \\
+  0.9 & 0.9990 & 0.9841 & 0.9129 \\
+  0.95 & 0.9954 & 0.9342 & 0.7277 \\
+  0.99 & 0.8955 & 0.4508 & 0.2019 \\
+  1 & 45 times static & 11 times static & 4.6 times static \\
+  1.1 & 1.0000 & 0.9998 & 0.9982 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{What a solve costs.} Iterations over 36 cases: grids of $64 \times 32$, $128 \times 64$ and
+$24 \times 8 \times 8$ cells, ratios of 0.1, 2 and 10\,\%, at 0.7, 1, 1.05 and 2 times the first resonance.
+
+\begin{center}
+\begin{tabular}{@{}llrr@{}}
+  \toprule
+  Method & In the engine & Iterations & Over COCR \\
+  \midrule
+  MINRES, no damping, 9 cases & yes & 34 to 42 & \\
+  \midrule
+  MINRES (alternative F) & yes & 172 to 380 & 4.8 to 7.8 \\
+  GMRES, restart 50 (alternative G) & yes & 37 to 99 & 1.0 to 2.1 \\
+  BiCGSTAB, two applications per iteration & yes & 23 to 97, one lost & 0.6 to 2.1 \\
+  COCR (alternative H) & no & 34 to 49 & 1 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+Each iteration of the damped methods works on two real vectors, so it costs twice one without damping.
+
+\begin{itemize}
+  \item \textbf{The two laws agree below the resonance.} Given the same ratio at the first mode, their
+        amplitudes differ by at most 0.2\,\% up to 0.85 of it. Over the eight lowest resonances they
+        differ by up to 20\,\%, where the viscous ratio has moved from 2\,\% to between 1.7 and 3.8\,\%.
+  \item \textbf{The leftover material dissipates little}: at most 3\,\% of the energy in the braced
+        structure, with up to 5\,\% of haze. The exception is the case in which the first mode itself is
+        false (94\,\%), which the modal assessment of the engine already reports.
+  \item \textbf{The reduced model survives.} Beyond rounding, the error stayed below the bound of section
+        4.5 in all cases, resonances included; at a resonance it was $9 \times 10^{-5}$ and $10^{-3}$ in the two structures.
+  \item \textbf{The gradient at a resonance is well defined.} The adjoint formula agreed with finite
+        differences to $2 \times 10^{-5}$ or better, with ratios of 0.1 and 2\,\%.
+\end{itemize}
+
+\dralternatives
+
+\subsection*{First question: how the energy is lost}
+
+\alternative{A}{Viscous, proportional to mass and stiffness}
+$C = \alpha M + \beta K$, known as Rayleigh damping. The user gives the ratio wanted at two frequencies, and
+the engine finds $\alpha$ and $\beta$. Between the two the ratio is somewhat lower, outside them it
+is higher. It has the form fixed by DR-0007 and serves a computation in time as well.
+
+\alternative{B}{Constant loss factor}
+The stiffness is multiplied by $1 + i\eta$. Every mode has the same ratio, $\eta/2$. It is how loss is
+often tabulated for materials. It exists for a harmonic force only: in time it makes the part move
+before it is pushed (it is not causal; Caughey and Crandall, as cited by Chen and Zhang, J. Sound
+Vib., 2008).
+
+\alternative{D}{A ratio chosen for each mode}
+The most direct for a user who has measured each mode. It exists in the reduced model and has no
+matrix-free counterpart in the full equations, where the gradient is computed. (The letter C is left out
+because it names the damping matrix.)
+
+\alternative{E}{A damping law for each material or device}
+A layer of rubber, a damper between two points. The most general. The modes then stop describing the
+damped motion, and the reduced model loses its simple form and its bound. It also asks which damping an
+intermediate density has, a new material law.
+
+\subsection*{Second question: how the equations are solved}
+
+\alternative{F}{MINRES on a symmetric pair of real systems}
+Nothing new in the core. Five to eight times the iterations.
+
+\alternative{G}{GMRES on the pair}
+Nothing new in the core. Up to twice the iterations of H at a resonance, about the same far from it. It
+keeps 50 pairs of vectors: about 570~MB at $96 \times 48 \times 48$ cells, against about 80~MB for H.
+
+\alternative{H}{COCR, a method for complex symmetric matrices}
+A short recurrence, as cheap in memory as conjugate gradients, with the iterations of the undamped
+solve. It is a new method in the core, of about forty lines (Sogabe and Zhang, J. Comput. Appl. Math.
+199, 2007). It does not guarantee that the error falls at every step, and in principle it can break down;
+the engine checks the true residual at the end and reports a lost solve, as it does for every method.
+
+\subsection*{Third question: when a result near a resonance is accepted}
+
+\alternative{I}{Keep the present rule}
+A frequency within 0.02 of a resonance is never safe. Simple, and it forbids the very studies that
+damping makes possible.
+
+\alternative{J}{Accept it with damping, and report how much it rests on the damping value}
+Without damping the present rule stays as it is. With damping, a result near a resonance is accepted if
+the modes converged and no resonance below the frequency is unknown, and it carries one more number: by
+how many percent the amplitude changes when the damping changes by one percent. The number is 0 far from a
+resonance and close to $-1$ at one.
+
+\drmathematics
+
+\subsection*{4.1 The equation}
+
+For a force $\mathbf f\cos\omega t$ the motion is the real part of $\state\, e^{i\omega t}$ with
+\[
+  \big(K - \omega^{2}M + i\omega C\big)\,\state = \mathbf f,
+  \qquad \state = \state_r + i\,\state_i .
+\]
+$|\state|^{2} = |\state_r|^{2} + |\state_i|^{2}$ is the squared amplitude. The objectives of change 0017 use it
+in place of $|\state|^{2}$ and need no other change. With $C = 0$ and a real force $\state_i = 0$ and the present
+problem is recovered.
+
+\subsection*{4.2 The two laws}
+
+Under alternative A the mode of frequency $\omega_i$ has the ratio
+\[
+  \zeta_i = \frac{\alpha}{2\omega_i} + \frac{\beta\omega_i}{2},
+  \qquad
+  \zeta(\omega_a) = \zeta(\omega_b) = \zeta \;\Rightarrow\;
+  \alpha = \frac{2\zeta\,\omega_a\omega_b}{\omega_a + \omega_b}, \quad
+  \beta = \frac{2\zeta}{\omega_a + \omega_b} .
+\]
+Alternative B is $\omega C = \eta K$. For one frequency at a time it equals alternative A with $\alpha = 0$ and
+$\beta = \eta/\omega$. An implementation of A in which $\beta$ may depend on the frequency therefore gives
+B at no further cost, in the frequency domain only.
+
+$M$ includes the fixed mass of the study. If $\alpha M$ left it out, the damping would not be
+proportional and section 4.5 would not hold. The term $\alpha M$ brakes the motion against the ground and not
+within the material; $\alpha = 0$ is available to who does not want it.
+
+\subsection*{4.3 Why damping matters only near a resonance}
+
+A single mode of ratio $\zeta$ driven at $r = \omega/\omega_i$ moves, relative to the same mode without damping,
+by the factor
+\[
+  \Big[\,1 + \Big(\frac{2\zeta r}{1 - r^{2}}\Big)^{2}\Big]^{-1/2} ,
+\]
+and by $1/(2\zeta)$ times its static value at $r = 1$. The factor is within $1\,\%$ of one when
+$|1 - r^{2}| > 14\,\zeta r$: for $\zeta = 2\,\%$, below $0.87$ and above $1.15$ of the resonance. At $r = 1$ an error
+of $20\,\%$ in $\zeta$ is an error of about $20\,\%$ in the amplitude. This is the number alternative J reports,
+$\partial \ln|\state| / \partial \ln\zeta$; it comes from the same adjoint solution as the gradient.
+
+\subsection*{4.4 The solvers}
+
+Write $A = K - \omega^{2}M$ and $B = \omega C$. The preconditioner is the cycle of $K$, applied to $\state_r$ and to
+$\state_i$. Three real or complex forms of the same system:
+\[
+  \begin{pmatrix} A & -B \\ -B & -A \end{pmatrix}\!
+  \begin{pmatrix} \state_r \\ \state_i \end{pmatrix} = \begin{pmatrix} \mathbf f \\ 0 \end{pmatrix},
+  \qquad
+  \begin{pmatrix} A & -B \\ B & A \end{pmatrix}\!
+  \begin{pmatrix} \state_r \\ \state_i \end{pmatrix} = \begin{pmatrix} \mathbf f \\ 0 \end{pmatrix},
+  \qquad
+  (A + iB)\,\state = \mathbf f .
+\]
+With $\mu = 1/\omega_i^{2}$, the matrix $K^{-1}(A + iB)$ has the eigenvalues
+\[
+  \lambda(\mu) = 1 + i\omega\beta - (\omega^{2} - i\omega\alpha)\,\mu .
+\]
+Almost all the $\mu$ are close to zero, so almost all the $\lambda$ sit at one point, $1 + i\omega\beta$, and a
+method that sees them converges as in the static problem. The second form has the $\lambda$ and their
+conjugates: GMRES sees two such points. The first form is symmetric, which MINRES needs, and has
+the eigenvalues $\pm|\lambda|$. For a set symmetric about zero MINRES progresses only at every second
+iteration and at the rate of the squared matrix: this is the factor of five to eight.
+
+$A + iB$ is equal to its transpose, not to its conjugate transpose. COCR uses the product $\mathbf x^{T}\mathbf y$,
+without conjugation, for which the matrix behaves as a symmetric one; hence the short recurrence, and hence
+also the absence of a minimised quantity.
+
+\subsection*{4.5 The reduced model}
+
+Alternatives A and B keep the modes of the undamped problem. In the basis of change 0018, with
+$V^{T}KV = I$ and $V^{T}MV$ diagonal with entries $\theta_j$, each coefficient is one complex division,
+$a_j = g_j / \lambda(\theta_j)$. The argument for the bound is the same with moduli:
+\[
+  \norm{\mathbf r}_{K^{-1}} \;=\; |\omega^{2} - i\omega\alpha|\;|a_s|\;\gamma ,
+  \qquad
+  \norm{\state - V\mathbf a}_K \;\le\;
+  \frac{\norm{\mathbf r}_{K^{-1}}}{\min_{0 \le \mu \le \mu_{n+1}} |\lambda(\mu)|} ,
+\]
+with $a_s$ the coefficient of the static state and $\gamma$ the number per design that change 0018 already
+computes. With damping the minimum is never zero, so the bound also exists above the first mode left out,
+where it is large and says that the result is not to be trusted.
+
+\subsection*{4.6 The derivative}
+
+The adjoint system has the conjugate of the same matrix, so it costs one more solve with the same
+method and the same preconditioner. $\partial C/\partial\rho = \alpha\,\partial M/\partial\rho +
+\beta\,\partial K/\partial\rho$ brings no new material law: the void keeps the damping of its remaining stiffness.
+
+\drunknowns
+
+\begin{itemize}
+  \item Whether a study with the force at a resonance, or with a band across one, converges. The
+        prototype analyses designs; it optimises none. A study at one fixed frequency will probably move the
+        resonance away instead of living with it; a band leaves it less room.
+  \item COCR in the engine: larger 3D grids, contrast beyond $10^{-4}$, single precision, a GPU. The cost
+        above is counted in iterations and not timed.
+  \item The right value of the damping. It comes from a test or from a standard, never from the engine:
+        there will be no default ratio, and a study without a stated value stays undamped.
+  \item How to aggregate the amplitude over a band. The mean over chosen frequencies exists; the
+        largest value would need an aggregate, which is another decision.
+\end{itemize}
+
+\drrecommendation
+
+\textbf{A, H and J.}
+
+\textbf{A} because it has the form approved in DR-0007 and is the only one of the simple laws that will still
+be valid when time is computed (stage 7b). B can be offered through the same operator, in the
+frequency domain, if the owner wants it. E is the natural next step once a design with a real damping layer
+is asked for; nothing in A stands in its way.
+
+\textbf{H} because its cost was the same in every case measured, resonances included, and because in 3D the
+memory of G would weigh. G is the choice if the owner prefers no new method in the core: it is already
+there and never failed here. In either case the tests would compare the two.
+
+\textbf{J} because under I damping could be computed and never used where it matters. J changes the text of
+requirement TEC-VIB-012, which is why it is asked here.
+
+Without damping nothing changes: the same real system, the same MINRES, the same numbers.
+
+\drdecision
+
+\emph{Pending.}
+
+\drverification
+
+\begin{itemize}
+  \item Response against a direct solve of independently assembled matrices, relative error below $10^{-5}$, in
+        2D and 3D: at rest, below, at and above resonances; and against the sum over all the modes.
+  \item One mode: amplitude at resonance against $1/(2\zeta)$ times its static value.
+  \item Damping zero: the undamped result, to the last digit.
+  \item Gradient against central finite differences on 12 cells, below $10^{-4}$, below and \emph{at} a
+        resonance; derivatives in $\alpha$, $\beta$ and the frequency against closed forms.
+  \item The two solvers against each other; a lost solve reported.
+  \item Reduced against full curves through the resonances, the error within the bound.
+  \item The dependence on the damping value against finite differences.
+  \item Complete studies over three seeds, with a force band that contains the first resonance of the
+        initial design, before the capability is declared.
+\end{itemize}
+
+\end{document}

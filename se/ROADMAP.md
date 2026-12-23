@@ -50,12 +50,12 @@ As of 2026-12-23.
 | Requirements | 66, one of them a recorded deviation (TEC-ADJ-004, whose exception for the coarse level of the multigrid is now written; what is left is the spectral constraint); see the verification matrix of the latest CI run |
 | Validation cases | 11; 7 accepted, 2 rejected, 2 never run ([`requirements/validation.yaml`](requirements/validation.yaml)) |
 | Changes accepted | 0001 to 0019: package, releases `v0.2.0` and `v0.3.0`, study file and command line, multigrid measurement, option and default (M1), memory estimate, manifest in the examples, flow with coupled forces, acceptance rules (M2), tolerance (M2), measurement for vibration, revision of the decisions, modal analysis (M2), vibration studies, harmonic response (M2), reduced response (M2), cost and robustness measurements |
-| Changes in progress | None. The GPU measurements of 0019 wait for the owner |
+| Changes in progress | 0020 (measurement for the damping decision, M0). The GPU measurements of 0019 wait for the owner |
 | Release | `v0.3.0` (block 1 closed) |
 | Block in progress | **Block 2, solvers**; stage 7a of block 7, vibration, implemented |
 | Decisions taken | DR-0001 engineering organisation; DR-0002 keep the cold start; DR-0003 units by alternative B; DR-0004 multigrid by alternative B; DR-0005 acceptance rules by alternatives B and F; DR-0006 tolerance by alternative B; DR-0007 vibration by C, E, H, L and J, with eight conditions (its section 9); DR-0008 absolute tolerances stay zero (alternative A). DR-0002 to DR-0006 carry revisions ordered by the owner on 2026-12-23 (section 9 of each) |
 | Gates passed | G1 requirements; G2 design of change 0003; G3 block 1; G4 releases `v0.2.0` and `v0.3.0` |
-| Decisions waiting for the owner | None now. Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
+| Decisions waiting for the owner | **DR-0009, damping**: three choices, proposed on 2026-12-23. Later: confirming the multigrid default after timing on a GPU (DR-0004); the reference scales of a coupled study (DR-0003, section 5) |
 | User interface | Version 3, glass look and a dynamics area, approved by the owner on 2026-12-23: [`../ui/studio-v3/index.html`](../ui/studio-v3/index.html). It shows simulated data. Version 2 is kept as history: [`../ui/prototype/index.html`](../ui/prototype/index.html) |
 
 ## Next actions
@@ -77,8 +77,10 @@ In order. Each is one change unless stated.
 
    - the measurements on a GPU, run by the owner (group `vibracao` of the notebook);
    - decisions of the owner, none urgent: how many seeds make a study accepted (block 3); whether the 1 %
-     tolerance of the reduced response is the right one; whether the next step is damping, a constraint on
-     the distance to a resonance along the study, or stage 7b.
+     tolerance of the reduced response is the right one;
+   - **damping**, chosen by the owner on 2026-12-23 as the next step, ahead of a constraint on the distance
+     to a resonance and of stage 7b. DR-0009 puts three choices to the owner; its implementation is
+     change 0021 (M2) and starts when they are made.
 
    Known limits: no damping; the studies are of one problem, at one resolution per dimension, and those of
    the harmonic response in 2D only; the distance to a resonance is checked at the end of a study, not

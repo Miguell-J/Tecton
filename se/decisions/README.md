@@ -32,7 +32,9 @@ A subsector folder is created when its first record is written.
 
 ## Proposed, awaiting the owner's decision
 
-None.
+| Record | Title | Sector | Class | Recommendation of the implementer | Date |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [DR-0009](math/B-physics/B4-time-frequency/DR-0009-damping.tex) | How damping enters the harmonic response | B4 | M2 | A: viscous, proportional to mass and stiffness; H: COCR, a method for complex symmetric matrices; J: accept results near a resonance and report how much they rest on the damping value | 2026-12-23 |
 
 ## Decided
 
