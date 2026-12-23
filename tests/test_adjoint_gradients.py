@@ -26,10 +26,12 @@ import pytest
 
 from tecton.physics.adjoint import KrylovConfig, SolverConfig
 from tecton.physics.coupler import Coupling, MultiPhysics
+from tecton.physics.eigen import EigenConfig
 from tecton.physics.materials import SIMP, Brinkman, Linear
 from tecton.physics.modules.diffusion import Diffusion
 from tecton.physics.modules.elasticity import LinearElasticity, nodal_point_load
 from tecton.physics.modules.fluid_brinkman import BrinkmanFlow
+from tecton.physics.modules.structural_dynamics import StructuralDynamics, box_mass
 from tecton.physics.modules.transfers import buoyancy_force, lorentz_force
 from tecton.utils import fem
 from tecton.utils.grid import Grid
@@ -233,6 +235,44 @@ def test_elasticity_gradient_wrt_coupled_temperature() -> None:
 
     temp0 = jax.random.uniform(jax.random.PRNGKey(34), grid.node_shape)
     check_gradient_fd(objective, temp0, key=35, rtol=RTOL_MODULE)
+
+
+# --------------------------------------------------------------------------- #
+# Dinâmica estrutural: frequência agregada (DR-0007). O passo é maior do que o dos módulos com
+# solve linear: o erro de um autovalor é quadrático no resíduo, mas o seu arredondamento, cerca de
+# 1e-13 relativo, seria dividido pelo passo.
+# --------------------------------------------------------------------------- #
+def _aggregate(dyn: StructuralDynamics, penalty: float) -> Callable[[jax.Array], jax.Array]:
+    return lambda rho: dyn.aggregate_frequency(dyn.solve(rho, penalty))
+
+
+@pytest.mark.parametrize("n", [(8, 4), (6, 4, 4)])
+def test_modal_gradient_with_separate_frequencies(n: tuple[int, ...]) -> None:
+    """Projeto sem simetria, com massa fixa e células dos dois lados do corte da massa."""
+    elastic = _cantilever(len(n), n)
+    grid = elastic.grid
+    tip = tuple(np.array(grid.upper) * np.array((1.0, 0.0, 0.5)[: grid.ndim]))
+    mass = box_mass(grid, tip, tip, 0.1)
+    dyn = StructuralDynamics(elastic, fixed_mass=mass, eigen=EigenConfig(modes=4, max_modes=8))
+    rho = _rho(grid, 71).at[: n[0] // 2, 0].multiply(0.1)
+    result = dyn.solve(rho, 3.0)
+    assert bool(result.info.converged) and float(jnp.min(rho)) < 0.1
+    check_gradient_fd(_aggregate(dyn, 3.0), rho, key=71, rtol=RTOL_MODULE, step=1e-5)
+
+
+def test_modal_gradient_with_a_double_lowest_frequency() -> None:
+    """Seção quadrada: a menor frequência é dupla, e perturbar uma célula separa o par."""
+    grid = Grid((12, 4, 4), (0.0,) * 3, (3.0, 1.0, 1.0))
+    clamp = np.broadcast_to(
+        np.isclose(grid.nodes_np()[..., 0], 0.0)[..., None], (*grid.node_shape, 3)
+    )
+    dyn = StructuralDynamics(
+        LinearElasticity(grid, dirichlet=clamp), eigen=EigenConfig(modes=4, max_modes=8)
+    )
+    rho = jnp.full(grid.shape, 0.7)
+    mu = dyn.solve(rho, 3.0).inverse_squares
+    np.testing.assert_allclose(mu[1], mu[0], rtol=1e-10)
+    check_gradient_fd(_aggregate(dyn, 3.0), rho, key=72, rtol=RTOL_MODULE, step=1e-5)
 
 
 # --------------------------------------------------------------------------- #
@@ -459,7 +499,9 @@ def test_coupled_cascade_lorentz_force_gradient(convection: bool) -> None:
 
     def objective(rho: jax.Array) -> jax.Array:
         states, _ = system.solve(rho)
-        return fluid.dissipated_power(states["fluid"], rho) + electric.energy(states["electric"], rho)
+        return fluid.dissipated_power(states["fluid"], rho) + electric.energy(
+            states["electric"], rho
+        )
 
     check_gradient_fd(objective, _rho(grid, 61), key=61, rtol=RTOL_COUPLED)
 

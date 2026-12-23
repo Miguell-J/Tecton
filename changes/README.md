@@ -41,3 +41,4 @@ as history.
 | [0012](0012-solver-tolerance/proposal.md) | Solver tolerance 1e-8 in double precision | **M2** | accepted |
 | [0013](0013-vibration-measurement/proposal.md) | Measurement for the vibration decision (DR-0007) | M0 | accepted |
 | [0014](0014-decision-revisions/proposal.md) | Revision of the decisions; a lost solve names its origin | M0 | accepted |
+| [0015](0015-modal-analysis/proposal.md) | Modal analysis: mass, natural frequencies, derivative, false modes | **M2** | in progress |

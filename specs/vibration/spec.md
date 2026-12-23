@@ -1,0 +1,122 @@
+# Vibration
+
+## Purpose
+
+What the modal analysis does: the lowest natural frequencies of an elastic structure, one smooth
+function of them with its gradient, and what must be known before trusting them. Written with change
+0015, on decision DR-0007.
+
+The problem is `K(rho) x = w^2 M(rho) x`, solved as `M x = mu K x` with `mu = 1/w^2`. Quantities are
+dimensionless (DR-0003, section 9). There is no damping. No structure has been optimised for a
+frequency yet: that is change 0016.
+
+## Requirement: mass law (TEC-VIB-001)
+
+The mass of a cell shall be its density above 0.1 and `6e5 rho^6 - 5e6 rho^7` below, continuous in
+value and slope.
+
+### Scenario: around the cut
+- Given densities just below and just above 0.1
+- When mass and slope are computed
+- Then both agree on the two sides, the mass is 0 at density 0 and 1 at density 1, and it never decreases
+
+## Requirement: what a converged mode satisfies (TEC-VIB-002)
+
+Each mode returned as converged shall have a residual `|M x - mu K x| / |M x|` of at most 1e-7 and be
+orthogonal to the others to 1e-7, both computed from the operators.
+
+### Scenario: singular mass
+- Given a stiffness and a singular mass with known frequencies
+- When the four lowest modes are requested
+- Then the values agree to 1e-12 and an independent computation of the residual gives the reported one
+
+## Requirement: a lost analysis says so (TEC-VIB-003)
+
+An analysis that does not converge shall return values that are not finite and print its iterations,
+its largest residual and its orthogonality.
+
+### Scenario: too few iterations
+- Given a limit of two iterations
+- When the aggregate and its gradient are computed
+- Then both are not finite and one message is printed
+
+## Requirement: known frequencies (TEC-VIB-004)
+
+### Scenario: bar
+- Given a clamped bar on 8, 16 and 32 cells
+- When its first axial frequency is computed
+- Then the error against `pi/2` falls four times per refinement
+
+### Scenario: bar with a mass at the end
+- Given a mass at the free end equal to that of the bar
+- When the first frequency is computed
+- Then it satisfies `w tan w = 1` to 2e-3
+
+### Scenario: beam
+- Given a clamped beam of length 20 heights with 8 cells across
+- When the first bending frequency is computed
+- Then it is within 0.6 % of the Timoshenko value
+
+### Scenario: any design
+- Given random densities on both sides of the mass cut, in 2D and in 3D
+- When the frequencies are computed
+- Then they agree to 1e-9 with an independent assembly and a direct solver
+
+## Requirement: groups of close frequencies (TEC-VIB-005)
+
+When the last requested mode belongs to a group of equal or close frequencies, the whole group shall
+be computed up to a stated limit, and reported as incomplete beyond it.
+
+### Scenario: square mast
+- Given a mast of square section, whose bending frequencies come in pairs, and four requested modes
+- When the fourth and the fifth frequencies are equal
+- Then five modes are used
+
+### Scenario: beyond the limit
+- Given a limit of one mode and a double lowest frequency
+- When the analysis is assessed
+- Then the group is reported as incomplete and the result as not valid
+
+## Requirement: aggregate frequency and its gradient (TEC-VIB-006)
+
+The aggregate frequency shall not exceed the lowest one, and its gradient shall agree with central
+finite differences to a relative 1e-4.
+
+### Scenario: double lowest frequency
+- Given a square mast and a change of density in one cell, which separates the pair
+- When the gradient is compared with finite differences on 12 cells
+- Then the relative error is below 1e-4
+
+### Scenario: another base of the same group
+- Given equal frequencies and two different random starts
+- When the gradient is computed from each
+- Then the two agree
+
+## Requirement: memory (TEC-VIB-007)
+
+### Scenario: ten times more iterations
+- Given two limits on the iterations, one ten times the other
+- When the gradient is compiled
+- Then the temporary memory is the same
+
+## Requirement: false modes (TEC-VIB-008)
+
+An analysis shall report the share of strain energy of every mode in cells of density below 0.1, and
+the ratio of the aggregate frequency to that of the same design with every cell below density 0.5
+emptied. It shall mark the result as not valid when a share exceeds one half or the two frequencies
+differ by more than 25 %, and shall not remove any mode.
+
+### Scenario: cleared void
+- Given two structures with an empty void, one of them along the continuation from p = 1 to 3
+- When the six lowest modes are computed
+- Then none is false
+
+### Scenario: leftover material
+- Given the same triangle with 5 % of material left in the void
+- When the four lowest modes are computed
+- Then the first is reported as false, it is still in the list, and the result is not valid
+
+### Scenario: leftover material denser than 0.1
+- Given the same triangle with 12 % or 30 % of material left in the void
+- When the result is assessed
+- Then no energy share exceeds one half, the ratio to the emptied design is below 0.2, and the result is not valid

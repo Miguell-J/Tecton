@@ -14,6 +14,7 @@ CORE = [
     SRC / "physics" / "materials.py",
     SRC / "physics" / "adjoint.py",
     SRC / "physics" / "coupler.py",
+    SRC / "physics" / "eigen.py",
 ]
 # Palavras de aplicações específicas. Termos que também são de matemática ou de física geral
 # (por exemplo "bridge" em teoria de grafos, "sink" e "source" em EDPs) ficam de fora.

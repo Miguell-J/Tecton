@@ -20,6 +20,7 @@ the documents in `docs/`. This keeps the specs true: none is written from memory
 | Study file and command line | [`study-file/spec.md`](study-file/spec.md) | TEC-STF |
 | Linear solvers and preconditioners | [`solvers/spec.md`](solvers/spec.md) | TEC-PRE |
 | Flow and its couplings | [`flow/spec.md`](flow/spec.md) | TEC-FLW |
+| Vibration | [`vibration/spec.md`](vibration/spec.md) | TEC-VIB |
 | Geometry core | not yet written | TEC-GEO |
 | Physics contract and modules | not yet written | TEC-PHY |
 | Linear solvers and adjoint | not yet written | TEC-ADJ |

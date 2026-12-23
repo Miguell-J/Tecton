@@ -27,6 +27,10 @@ the problem being solved.
 
 ### Added
 
+- **Class M2, decision DR-0007.** Modal analysis of an elastic structure: `StructuralDynamics` gives the
+  lowest natural frequencies in 2D and 3D, a smooth aggregate of them with its gradient, also when
+  frequencies coincide, and an assessment that reports modes living in leftover material. New mass law
+  `CutoffLinear`; new core solver `largest_eigenpairs`. No study optimises a frequency yet. (Change 0015.)
 - A lost solve says which one it was: linear, Newton, coupling, adjoint or coupled adjoint. The error of
   the training loop says whether the state or only the gradient was lost. (Change 0014.)
 - Coupling transfers `cell_gradient`, `lorentz_force`, `buoyancy_force` and `Diffusion.cell_flux`,

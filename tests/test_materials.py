@@ -7,7 +7,15 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from tecton.physics.materials import RAMP, SIMP, Brinkman, Constant, Linear, harmonic_mean
+from tecton.physics.materials import (
+    RAMP,
+    SIMP,
+    Brinkman,
+    Constant,
+    CutoffLinear,
+    Linear,
+    harmonic_mean,
+)
 
 RHO = jnp.linspace(0.0, 1.0, 101)
 
@@ -24,6 +32,25 @@ def test_simp_and_ramp_endpoints_monotonicity_and_formula() -> None:
         assert bool(jnp.all(jnp.diff(law(RHO)) > 0))
         g = jax.vmap(jax.grad(lambda r, law=law: law(r)))(RHO[1:-1])
         assert bool(jnp.all(g > 0))
+
+
+@pytest.mark.parametrize("cutoff", [0.1, 0.02])
+def test_mass_law_joins_value_and_slope_at_the_cut(cutoff: float) -> None:
+    """DR-0007, §4.2: linear acima do corte; abaixo, a massa some mais depressa do que a rigidez."""
+    law = CutoffLinear(2.0, cutoff)
+    slope = jax.vmap(jax.grad(lambda r: law(r)))
+    gap = 1e-9
+    around = jnp.array([cutoff * (1 - gap), cutoff * (1 + gap)])
+    np.testing.assert_allclose(law(around), 2.0 * cutoff, rtol=1e-7)
+    np.testing.assert_allclose(slope(around), 2.0, rtol=1e-6)
+    np.testing.assert_allclose(law(jnp.array([0.0, 1.0])), [0.0, 2.0])
+    np.testing.assert_allclose(slope(jnp.array([0.0])), 0.0)
+    fine = jnp.linspace(0.0, 1.0, 2001)
+    assert bool(jnp.all(jnp.diff(law(fine)) > 0))
+    np.testing.assert_allclose(law(fine[fine > cutoff]), 2.0 * fine[fine > cutoff])
+    if cutoff == 0.1:  # a forma escrita na decisão
+        low = fine[fine <= cutoff]
+        np.testing.assert_allclose(law(low), 2.0 * (6e5 * low**6 - 5e6 * low**7), rtol=1e-12)
 
 
 def test_penalty_override_is_traced_and_not_differentiated() -> None:
@@ -53,6 +80,8 @@ def test_density_is_clipped_against_out_of_range_inputs() -> None:
         lambda: RAMP(0.0, 1.0),
         lambda: RAMP(1e-3, 1.0, q=-1.0),
         lambda: SIMP(float("nan"), 1.0),
+        lambda: CutoffLinear(1.0, 0.0),
+        lambda: CutoffLinear(1.0, 1.0),
         lambda: Brinkman(-1.0),
         lambda: Brinkman(1.0, q=-0.1),
         lambda: Brinkman(1.0, q=0.0, normalized=False),

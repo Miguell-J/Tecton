@@ -80,6 +80,30 @@ class Linear(MaterialLaw):
         return self.value_void + _unit(rho) * (self.value_solid - self.value_void)
 
 
+class CutoffLinear(MaterialLaw):
+    """:math:`\\chi(\\rho) = v\\rho` acima do corte e :math:`v\\rho\\,(6t^5 - 5t^6)`, com
+    :math:`t = \\rho/\\rho_c`, abaixo dele.
+
+    Massa na dinâmica (DR-0007, alternativa E): o material residual fica quase sem massa e deixa de
+    vibrar mais devagar do que a peça. Valor e inclinação são contínuos no corte. Não depende da
+    penalização da rigidez.
+    """
+
+    value_solid: float
+    cutoff: float
+
+    def __init__(self, value_solid: float = 1.0, cutoff: float = 0.1):
+        self.value_solid = _as_scalar(value_solid, "value_solid")
+        self.cutoff = _as_scalar(cutoff, "cutoff")
+        if not 0.0 < self.cutoff < 1.0:
+            raise ValueError(f"cutoff deve estar em (0, 1), recebido {cutoff}")
+
+    def __call__(self, rho: jax.Array, penalty: jax.Array | float | None = None) -> jax.Array:
+        r = _unit(rho)
+        t = r / self.cutoff
+        return self.value_solid * jnp.where(t > 1.0, r, r * t**5 * (6.0 - 5.0 * t))
+
+
 def _check_contrast(chi_min: float, chi_max: float) -> None:
     if not chi_min > 0.0:
         raise ValueError(

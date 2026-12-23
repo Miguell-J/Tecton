@@ -696,3 +696,122 @@
   note: >-
     Not met from 2026-12-16 to 2026-12-23: the coupled solve did not converge with the convective
     term on. Met since change 0011 (DR-0005, alternative F).
+
+- id: TEC-VIB-001
+  text: >-
+    The mass of a cell shall be its density above 0.1 and shall follow 6e5 rho^6 - 5e6 rho^7 below,
+    with value and slope continuous at 0.1, zero mass at zero density and unit mass at unit
+    density.
+  rationale: >-
+    Alternative E of DR-0007: leftover material must not vibrate more slowly than the part.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_materials.py::test_mass_law_joins_value_and_slope_at_the_cut
+  status: linked
+
+- id: TEC-VIB-002
+  text: >-
+    Each natural mode returned as converged shall have a residual |M x - mu K x| / |M x| of at most
+    1e-7 and be orthogonal to the others, in the product of the stiffness matrix, to 1e-7, both
+    computed from the operators, in double precision and also when the mass matrix is singular.
+  rationale: >-
+    A mode is judged by the equation it must satisfy, not by the progress of the iteration.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_eigen.py::test_known_spectrum_with_semidefinite_mass
+  status: linked
+
+- id: TEC-VIB-003
+  text: >-
+    A modal analysis that does not converge shall return values that are not finite and shall print
+    its number of iterations, its largest residual and its orthogonality.
+  rationale: >-
+    The rule of TEC-ADJ-005 and TEC-ADJ-010 for eigenvalue problems.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_eigen.py::test_lost_modes_are_not_finite_and_reported
+  status: linked
+
+- id: TEC-VIB-004
+  text: >-
+    The computed frequencies shall converge to the exact frequency of a clamped bar at second
+    order, shall be within 0.6 % of the Timoshenko frequency of a beam of length 20 heights with 8
+    cells across, and shall agree with an independent assembly to a relative 1e-9 in two and in
+    three dimensions.
+  rationale: >-
+    Validation against known solutions, condition of DR-0007, section 8.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_structural_dynamics.py::test_bar_frequency_and_order_of_convergence
+    - tests/test_structural_dynamics.py::test_bar_with_a_fixed_mass_at_the_tip
+    - tests/test_structural_dynamics.py::test_bending_frequency_against_timoshenko
+    - tests/test_structural_dynamics.py::test_square_section_has_a_double_frequency
+    - tests/test_structural_dynamics.py::test_frequencies_of_a_random_design
+  status: linked
+
+- id: TEC-VIB-005
+  text: >-
+    When the last requested mode belongs to a group of equal or close frequencies, the analysis
+    shall compute the whole group up to a stated limit, and shall report the group as incomplete
+    beyond it.
+  rationale: >-
+    A function of part of a group of equal frequencies has no derivative (DR-0007, section 4.3).
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_eigen.py::test_block_grows_until_the_last_group_is_complete
+    - tests/test_eigen.py::test_group_larger_than_the_limit_is_reported
+    - tests/test_structural_dynamics.py::test_square_section_has_a_double_frequency
+    - tests/test_structural_dynamics.py::test_a_group_cut_by_the_limit_is_reported
+  status: linked
+
+- id: TEC-VIB-006
+  text: >-
+    The aggregate frequency shall not exceed the lowest frequency, and its gradient shall agree
+    with central finite differences on at least 10 cells with relative error below 1e-4, for
+    separate frequencies and for a double lowest frequency.
+  rationale: >-
+    Optimising a frequency needs a gradient that survives equal frequencies.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_adjoint_gradients.py::test_modal_gradient_with_separate_frequencies
+    - tests/test_adjoint_gradients.py::test_modal_gradient_with_a_double_lowest_frequency
+    - tests/test_eigen.py::test_aggregate_gradient_with_simple_and_equal_values
+    - tests/test_eigen.py::test_aggregate_bounds_and_empty_positions
+    - tests/test_structural_dynamics.py::test_square_section_has_a_double_frequency
+  status: linked
+
+- id: TEC-VIB-007
+  text: >-
+    The memory used to compute the gradient of the aggregate frequency shall not depend on the
+    number of iterations of the eigenvalue solver.
+  rationale: >-
+    CLAUDE.md, section 3.2, for eigenvalue problems.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_eigen.py::test_memory_is_independent_of_the_iterations
+  status: linked
+
+- id: TEC-VIB-008
+  text: >-
+    A modal analysis shall report, for every mode used, the share of its strain energy in cells of
+    density below 0.1, and the ratio of the aggregate frequency to that of the same design with every
+    cell of density below 0.5 emptied; shall mark the result as not valid when a share exceeds one
+    half or when the two frequencies differ by more than 25 %; and shall not remove any mode.
+  rationale: >-
+    The mass law does not remove every false mode (change 0013), and the energy share alone does not
+    see leftover material denser than 0.1 (change 0015). A study must not rest on either.
+  source: "changes/0015-modal-analysis/proposal.md; se/decisions/math/B-physics/B4-time-frequency/DR-0007-vibration.tex"
+  method: test
+  evidence:
+    - tests/test_structural_dynamics.py::test_no_false_mode_with_a_cleared_void
+    - tests/test_structural_dynamics.py::test_false_modes_are_reported_and_not_dropped
+    - tests/test_structural_dynamics.py::test_leftover_above_the_mass_cut_is_also_caught
+    - tests/test_structural_dynamics.py::test_energy_shares_add_up_and_balance
+  status: linked

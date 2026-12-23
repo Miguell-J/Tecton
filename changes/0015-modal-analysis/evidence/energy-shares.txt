@@ -1,0 +1,30 @@
+p 3 real 186 false 174
+   strain below 0.1: missed 130, wrongly called false 4; real: 95% 0.22 max 0.84; false: min 0.00 5% 0.00
+   strain below 0.2: missed 51, wrongly called false 14; real: 95% 0.66 max 0.87; false: min 0.00 5% 0.00
+   strain below 0.3: missed 26, wrongly called false 21; real: 95% 0.71 max 0.88; false: min 0.00 5% 0.00
+   strain below 0.5: missed 5, wrongly called false 43; real: 95% 0.75 max 0.93; false: min 0.17 5% 0.63
+   kinetic below 0.1: missed 124, wrongly called false 6; real: 95% 0.39 max 0.89; false: min 0.00 5% 0.00
+   kinetic below 0.2: missed 49, wrongly called false 19; real: 95% 0.71 max 0.91; false: min 0.00 5% 0.00
+   kinetic below 0.3: missed 23, wrongly called false 27; real: 95% 0.74 max 0.94; false: min 0.00 5% 0.00
+   kinetic below 0.5: missed 0, wrongly called false 55; real: 95% 0.79 max 0.96; false: min 0.50 5% 0.69
+   both below 0.5: missed 5, wrongly 39
+p 2 real 241 false 119
+   strain below 0.1: missed 93, wrongly called false 4; real: 95% 0.16 max 0.80; false: min 0.00 5% 0.00
+   strain below 0.2: missed 35, wrongly called false 13; real: 95% 0.50 max 0.82; false: min 0.00 5% 0.00
+   strain below 0.3: missed 16, wrongly called false 19; real: 95% 0.56 max 0.83; false: min 0.00 5% 0.00
+   strain below 0.5: missed 0, wrongly called false 90; real: 95% 0.69 max 0.87; false: min 0.53 5% 0.58
+   kinetic below 0.1: missed 90, wrongly called false 4; real: 95% 0.16 max 0.83; false: min 0.00 5% 0.00
+   kinetic below 0.2: missed 33, wrongly called false 17; real: 95% 0.54 max 0.85; false: min 0.00 5% 0.00
+   kinetic below 0.3: missed 14, wrongly called false 25; real: 95% 0.59 max 0.85; false: min 0.00 5% 0.00
+   kinetic below 0.5: missed 3, wrongly called false 66; real: 95% 0.72 max 0.89; false: min 0.44 5% 0.68
+   both below 0.5: missed 3, wrongly 59
+p 1 real 219 false 141
+   strain below 0.1: missed 136, wrongly called false 1; real: 95% 0.18 max 0.51; false: min 0.00 5% 0.00
+   strain below 0.2: missed 111, wrongly called false 9; real: 95% 0.43 max 0.69; false: min 0.00 5% 0.00
+   strain below 0.3: missed 66, wrongly called false 11; real: 95% 0.48 max 0.74; false: min 0.00 5% 0.00
+   strain below 0.5: missed 2, wrongly called false 48; real: 95% 0.69 max 0.79; false: min 0.46 5% 0.55
+   kinetic below 0.1: missed 129, wrongly called false 2; real: 95% 0.11 max 0.54; false: min 0.00 5% 0.00
+   kinetic below 0.2: missed 100, wrongly called false 9; real: 95% 0.42 max 0.69; false: min 0.00 5% 0.00
+   kinetic below 0.3: missed 88, wrongly called false 12; real: 95% 0.51 max 0.70; false: min 0.00 5% 0.00
+   kinetic below 0.5: missed 71, wrongly called false 34; real: 95% 0.62 max 0.74; false: min 0.27 5% 0.32
+   both below 0.5: missed 73, wrongly 19
